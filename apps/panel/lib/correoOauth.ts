@@ -9,7 +9,10 @@ export type Fetch = typeof fetch;
 interface Config { clientId: string; secreto: string }
 
 export function configDe(p: ProveedorCorreo, env: NodeJS.ProcessEnv = process.env): Config | null {
-  const [id, sec] = p === 'google' ? [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET] : [env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET];
+  const [crudoId, crudoSec] = p === 'google' ? [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET] : [env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET];
+  // Se recortan espacios y saltos de línea: al pegar el valor en Vercel es fácil arrastrar uno, y el proveedor lo rechaza.
+  const id = crudoId?.trim();
+  const sec = crudoSec?.trim();
   return id && sec ? { clientId: id, secreto: sec } : null;
 }
 export function proveedoresDisponibles(env: NodeJS.ProcessEnv = process.env): ProveedorCorreo[] {
@@ -20,7 +23,7 @@ export function esProveedor(x: string): x is ProveedorCorreo {
 }
 /** Dirección a la que vuelve el proveedor; debe estar registrada tal cual en Google / Microsoft. */
 export function urlDeRetorno(p: ProveedorCorreo, env: NodeJS.ProcessEnv = process.env): string {
-  const base = (env.CORREO_URL_BASE ?? '').replace(/\/+$/, '');
+  const base = (env.CORREO_URL_BASE ?? '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\//.test(base)) throw new Error('Falta la variable de entorno CORREO_URL_BASE (por ejemplo https://app.midominio.com)');
   return `${base}/api/correo/retorno/${p}`;
 }
@@ -55,6 +58,10 @@ async function pedirToken(p: ProveedorCorreo, cuerpo: Record<string, string>, f:
     body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.secreto, ...cuerpo }),
   });
   const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!r.ok) {
+    // Solo el código y la descripción que devuelve el proveedor (nunca tokens ni secretos), para poder diagnosticar en los registros.
+    console.error(`correo ${p}: el proveedor rechazó el pedido de token (${r.status})`, String(j.error ?? ''), String(j.error_description ?? '').slice(0, 200));
+  }
   if (!r.ok) throw new ErrorDeCorreo(j.error === 'invalid_grant' ? 'La conexión con la casilla venció. Volvé a conectarla en Ajustes → Correo.' : 'No se pudo hablar con el proveedor de correo', j.error === 'invalid_grant');
   return j;
 }
