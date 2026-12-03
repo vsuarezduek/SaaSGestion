@@ -343,3 +343,34 @@ test('un cliente creado en el momento queda listo para vender, con la cuenta cor
   assert.equal(c?.descuento, 5);
   assert.equal(await clienteParaVenta(B, id), null);
 });
+
+test('la condición fiscal del comercio decide el comprobante: Factura A/B si discrimina IVA, Factura C si no (D-043)', async () => {
+  const { guardarEmpresa, obtenerEmpresa } = await import('../lib/empresa.ts');
+  const empresa = (condicionIva: string, cuit = '20123456786') =>
+    guardarEmpresa(A, { nombre: A.comercio, razonSocial: '', cuit, condicionIva, domicilio: '', localidad: '', telefono: '', email: '', web: '', color: '#1c9764' });
+  const cc = { clienteId: clienteCC, cobro: { tipo: 'cuenta_corriente' } };
+  // Sin condición cargada: como siempre (discrimina).
+  assert.equal((await obtenerEmpresa(A)).discriminaIva, true);
+  await assert.rejects(venta(A, { ...cc, comprobante: 'factura_c' }), /Factura C es para comercios que no discriminan/);
+
+  await empresa('Monotributo');
+  const e = await obtenerEmpresa(A);
+  assert.equal(e.condicion, 'monotributo');
+  assert.equal(e.condicionIva, 'Monotributo');
+  assert.equal(e.discriminaIva, false);
+  await assert.rejects(venta(A, { ...cc, comprobante: 'factura_b' }), /no discrimina IVA/);
+  await assert.rejects(venta(A, { ...cc, comprobante: 'factura_a' }), /no discrimina IVA/);
+  const c = await venta(A, { ...cc, comprobante: 'factura_c', nroComprobante: '0001-00000001' });
+  assert.equal((await obtenerVenta(A, c.id))?.comprobante, 'factura_c');
+  assert.equal(c.total, '1000.00'); // los importes no cambian: el precio ya lleva el IVA incluido
+
+  // Una sociedad no puede ser monotributista.
+  await assert.rejects(empresa('monotributo', '30-71440218-4'), /sociedad/);
+  await assert.rejects(empresa('cualquier cosa'), ErrorDeUsuario);
+
+  await empresa('responsable_inscripto', '30714402184');
+  assert.equal((await obtenerEmpresa(A)).discriminaIva, true);
+  await assert.rejects(venta(A, { ...cc, comprobante: 'factura_c' }), ErrorDeUsuario);
+  const b = await venta(A, { ...cc, comprobante: 'factura_b' });
+  assert.equal(b.repetida, false);
+});

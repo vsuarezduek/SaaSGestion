@@ -8,13 +8,13 @@ import ModalNuevoCliente from '../ModalNuevoCliente.tsx';
 import { buscarClientesAccion } from './acciones.ts';
 
 /** Igual que el prototipo: la nota de crédito es un tipo de comprobante más (sin venta de origen). */
-const TIPOS: [string, string][] = [['remito', 'Remito'], ['factura_b', 'Factura B'], ['factura_a', 'Factura A'], ['sin_comprobante', 'Sin comprobante'], ['nota_credito', 'Nota de crédito']];
+const TIPOS: [string, string][] = [['remito', 'Remito'], ['factura_b', 'Factura B'], ['factura_a', 'Factura A'], ['factura_c', 'Factura C'], ['sin_comprobante', 'Sin comprobante'], ['nota_credito', 'Nota de crédito']];
 
 /**
  * «Nueva venta» como en el prototipo: buscar el cliente (por defecto Consumidor final), elegir el comprobante y Continuar.
  * Si el cliente no existe se crea ahí mismo en una ventana emergente. La cuenta corriente se elige dentro de la venta.
  */
-export default function BuscadorNuevaVenta({ categorias }: { categorias: { id: string; nombre: string }[] }) {
+export default function BuscadorNuevaVenta({ categorias, comprobantes }: { categorias: { id: string; nombre: string }[]; comprobantes: string[] }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState('remito');
@@ -49,7 +49,7 @@ export default function BuscadorNuevaVenta({ categorias }: { categorias: { id: s
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente (por defecto: Consumidor final)" style={{ ...campo, flex: '2 1 240px', marginTop: 0 }} />
         <select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Comprobante" style={{ ...campo, flex: '1 1 150px', marginTop: 0 }}>
-          {TIPOS.map(([v, t]) => (<option key={v} value={v}>{t}</option>))}
+          {TIPOS.filter(([v]) => v === 'nota_credito' || comprobantes.includes(v)).map(([v, t]) => (<option key={v} value={v}>{t}</option>))}
         </select>
       </div>
       {q.trim() !== '' && (

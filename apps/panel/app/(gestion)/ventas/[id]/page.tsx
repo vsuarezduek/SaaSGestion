@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { obtenerVenta } from '../../../../lib/ventas.ts';
 import { aviso, boton, tarjeta } from '../../../../lib/estilos.ts';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
-import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
+import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../../../../packages/dominio/src/index.ts';
 import { ETIQUETAS_COMPROBANTE as ETIQUETAS } from '../../../../lib/etiquetas.ts';
 import AnularVenta from './AnularVenta.tsx';
 
@@ -18,7 +18,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
   const $ = (n: string) => formatearPesos(aCentavos(n));
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
   const esNota = v.comprobante === 'nota_credito';
-  const esFactura = v.comprobante === 'factura_a' || v.comprobante === 'factura_b';
+  const esFactura = muestraIvaDetallado(v.comprobante); // Factura A o B: con IVA discriminado (D-043)
   return (
     <main style={{ maxWidth: 900, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>{esNota ? 'Nota de crédito' : 'Venta'} N° {v.numero}{v.estado === 'anulada' ? ' (anulada)' : ''}</h1>

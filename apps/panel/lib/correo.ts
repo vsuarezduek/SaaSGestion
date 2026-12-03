@@ -12,7 +12,7 @@ import { esMailValido } from './mime.ts';
 import { exigir } from './permisos.ts';
 import { obtenerCliente, obtenerProveedor } from './personas.ts';
 import { obtenerVenta } from './ventas.ts';
-import { aCentavos, formatearCantidad, formatearPesos } from '../../../packages/dominio/src/index.ts';
+import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../packages/dominio/src/index.ts';
 
 export const MAX_ENVIOS_POR_HORA = 60;
 const fechaAr = (d: Date) => d.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
@@ -64,7 +64,7 @@ export async function enviosRecientes(s: SesionActiva, limite = 15): Promise<Env
 
 /** En las facturas, neto gravado e IVA por alícuota (los importes ya incluyen el IVA), como el comprobante impreso. */
 function ivaDetallado(v: { comprobante: string; renglones: { iva: string | number; total: string; ivaIncluido: string }[] }): { etiqueta: string; valor: string }[] {
-  if (v.comprobante !== 'factura_a' && v.comprobante !== 'factura_b') return [];
+  if (!muestraIvaDetallado(v.comprobante)) return [];
   const por = new Map<number, { neto: number; iva: number }>();
   for (const r of v.renglones) {
     const a = Number(r.iva), x = por.get(a) ?? { neto: 0, iva: 0 };

@@ -6,7 +6,8 @@ import { cajaEn } from './cajas.ts';
 import { conTenant } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaMedioPago, esquemaNotaCredito, esquemaNotaCreditoLibre, esquemaVenta, primerError, type Borrador } from './validacion.ts';
-import { aCentavos, calcularVenta, comisionDeCobro, deCentavos, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
+import { aCentavos, calcularVenta, comisionDeCobro, comprobantesDeVenta, deCentavos, discriminaIva, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
+import { condicionDelComercio } from './empresa.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -147,6 +148,14 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
     // Doble clic o reintento: la misma clave devuelve la venta ya cerrada, sin duplicar nada.
     const previa = await c.query<{ id: string; numero: number; total: string; comision: string }>('SELECT id, numero, total::text, comision::text FROM ventas WHERE clave = $1', [d.clave]);
     if (previa.rows[0]) return { ...previa.rows[0], avisosStock: [], repetida: true };
+
+    // El comprobante tiene que corresponder a la condición fiscal del comercio (D-043): Factura A/B solo si discrimina IVA, Factura C solo si no.
+    const condicion = await condicionDelComercio(c);
+    if (!(comprobantesDeVenta(condicion) as string[]).includes(d.comprobante)) {
+      throw new ErrorDeUsuario(discriminaIva(condicion)
+        ? 'La Factura C es para comercios que no discriminan IVA: elegí Factura A o B (o cambiá la condición en Ajustes → Empresa)'
+        : 'El comercio no discrimina IVA (Ajustes → Empresa): elegí Factura C, remito o sin comprobante');
+    }
 
     // Si sale de una venta abierta, se bloquea para que dos personas no la cierren a la vez.
     if (d.abiertaId) {

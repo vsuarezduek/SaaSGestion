@@ -5,6 +5,8 @@ import { buscarClientesParaVenta, clienteParaVenta, datosParaEditar, listarMedio
 import { obtenerAbierta } from '../../../../lib/ventasAbiertas.ts';
 import NuevaVenta from './NuevaVenta.tsx';
 import { listarCategorias } from '../../../../lib/personas.ts';
+import { obtenerEmpresa } from '../../../../lib/empresa.ts';
+import { comprobantesDeVenta } from '../../../../../../packages/dominio/src/index.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,10 +16,12 @@ export default async function Nueva({ searchParams }: { searchParams: Promise<{ 
   const abierta = abiertaId ? await obtenerAbierta(s, abiertaId) : null;
   const edicion = editar ? await datosParaEditar(s, editar) : null;
   const elegido = clienteId && !abierta && !edicion ? await clienteParaVenta(s, clienteId) : null;
-  const [listas, medios, cajas, cf, cats] = await Promise.all([
+  const [listas, medios, cajas, cf, cats, empresa] = await Promise.all([
     listasDePrecios(s), listarMediosDePago(s), listarCajas(s), buscarClientesParaVenta(s, ''),
     listarCategorias(s).then((l) => l.filter((c) => c.activa).map((c) => ({ id: c.id, nombre: c.nombre }))).catch(() => []),
+    obtenerEmpresa(s),
   ]);
+  const comprobantes: string[] = comprobantesDeVenta(empresa.condicion);
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>{edicion ? `Editar venta N° ${edicion.numero}` : abierta ? (abierta.datos.pedido ? 'Pedido de cliente' : 'Venta abierta') : 'Nueva venta'}</h1>
@@ -27,7 +31,8 @@ export default async function Nueva({ searchParams }: { searchParams: Promise<{ 
         key={edicion ? `editar-${editar}` : abierta?.id ?? 'nueva'}
         abierta={abierta}
         edicion={edicion ? { ventaId: editar!, numero: edicion.numero, datos: edicion.datos } : null}
-        comprobanteInicial={['remito', 'factura_a', 'factura_b', 'sin_comprobante'].includes(comprobante ?? '') ? comprobante : undefined}
+        comprobanteInicial={comprobantes.includes(comprobante ?? '') ? comprobante : undefined}
+        comprobantes={comprobantes}
         enCuentaCorrienteInicial={cc === '1' && Boolean(elegido?.cuentaCorriente)}
         listas={listas}
         medios={medios.filter((m) => m.activo).map((m) => ({ id: m.id, nombre: m.nombre, comisionPct: m.comisionPct, ivaComision: m.ivaComision, cajaIds: m.cajaIds }))}

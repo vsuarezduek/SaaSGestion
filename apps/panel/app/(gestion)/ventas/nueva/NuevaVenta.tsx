@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from 'react';
-import { aCentavos, calcularVenta, comisionDeCobro, deCentavos, formatearCantidad, formatearPesos, normalizarCantidad, normalizarImporte } from '../../../../../../packages/dominio/src/index.ts';
+import { aCentavos, calcularVenta, comisionDeCobro, deCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado, normalizarCantidad, normalizarImporte } from '../../../../../../packages/dominio/src/index.ts';
+import { ETIQUETAS_COMPROBANTE } from '../../../../lib/etiquetas.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../../lib/estilos.ts';
 import type { Borrador } from '../../../../lib/validacion.ts';
 import ModalNuevoCliente from '../../ModalNuevoCliente.tsx';
@@ -25,13 +26,14 @@ interface Props {
   abierta?: { id: string; version: number; datos: Borrador } | null;
   /** Venta cerrada que se está corrigiendo: al cerrar, esa se anula y la nueva la reemplaza. */
   edicion?: { ventaId: string; numero: number; datos: Borrador } | null;
+  /** Comprobantes que puede emitir el comercio según su condición fiscal (D-043): Factura A/B si discrimina IVA, Factura C si no. */
+  comprobantes: string[];
 }
 
-const COMPROBANTES: [string, string][] = [['remito', 'Remito'], ['factura_b', 'Factura B'], ['factura_a', 'Factura A'], ['sin_comprobante', 'Sin comprobante']];
 const pctNum = (t: string) => Number(t.replace(',', '.') || '0');
 let contador = 0;
 
-export default function NuevaVenta({ listas, medios, cajas, categorias, clienteInicial, comprobanteInicial, enCuentaCorrienteInicial, abierta, edicion }: Props) {
+export default function NuevaVenta({ listas, medios, cajas, categorias, clienteInicial, comprobanteInicial, enCuentaCorrienteInicial, abierta, edicion, comprobantes }: Props) {
   const ini = abierta?.datos ?? edicion?.datos;
   const router = useRouter();
   const [clave] = useState(() => crypto.randomUUID()); // la misma venta no se cierra dos veces
@@ -42,6 +44,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [modalCliente, setModalCliente] = useState<string | null>(null);
   const turnoCliente = useRef(0);
   const [comprobante, setComprobante] = useState(ini?.comprobante ?? comprobanteInicial ?? 'remito');
+  // Si la venta que se edita tiene un comprobante que hoy no corresponde, se muestra igual: el servidor avisa al cerrar.
+  const opcionesComprobante = comprobantes.includes(comprobante) ? comprobantes : [...comprobantes, comprobante];
   const [nroComprobante, setNroComprobante] = useState(ini?.nroComprobante ?? '');
   const [listaId, setListaId] = useState(ini?.listaId ?? clienteInicial.listaId ?? listas[0]?.id ?? '');
   const [fecha, setFecha] = useState(ini?.fecha ?? '');
@@ -261,9 +265,9 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
             {saldoDeuda && <div style={{ color: '#b4571a', fontSize: 13 }}>⚠ Este cliente tiene un saldo pendiente de {$(aCentavos(cliente.saldo))}</div>}
           </div>
           <label style={{ ...etiqueta, flex: '1 1 150px' }}>Comprobante
-            <select style={campo} value={comprobante} onChange={(e) => setComprobante(e.target.value)}>{COMPROBANTES.map(([v, t]) => (<option key={v} value={v}>{t}</option>))}</select>
+            <select style={campo} value={comprobante} onChange={(e) => setComprobante(e.target.value)}>{opcionesComprobante.map((v) => (<option key={v} value={v}>{ETIQUETAS_COMPROBANTE[v] ?? v}</option>))}</select>
           </label>
-          {(comprobante === 'factura_a' || comprobante === 'factura_b') && (
+          {comprobante.startsWith('factura_') && (
             <label style={{ ...etiqueta, flex: '1 1 140px' }}>N° de factura<input style={campo} value={nroComprobante} onChange={(e) => setNroComprobante(e.target.value)} /></label>
           )}
           <label style={{ ...etiqueta, flex: '1 1 150px' }}>Lista de precios
@@ -290,7 +294,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
         </div>
         <div style={{ overflowX: 'auto', marginTop: 10 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={celda}>Producto</th><th style={celda}>Cant.</th><th style={celda}>Precio</th><th style={celda}>Desc. %</th>{(comprobante === 'factura_a' || comprobante === 'factura_b') && <th style={celda}>IVA</th>}<th style={celda}>Total</th><th style={celda}></th></tr></thead>
+            <thead><tr><th style={celda}>Producto</th><th style={celda}>Cant.</th><th style={celda}>Precio</th><th style={celda}>Desc. %</th>{muestraIvaDetallado(comprobante) && <th style={celda}>IVA</th>}<th style={celda}>Total</th><th style={celda}></th></tr></thead>
             <tbody>
               {renglones.map((r, i) => {
                 const negativo = r.stock !== null && Number(r.stock) - Number(r.cantidad.replace(',', '.') || 0) < 0;
@@ -303,7 +307,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
                     <td style={{ ...celda, width: 80 }}><input ref={(el) => { refs.current[r.clave] = el; }} style={chico} inputMode="decimal" value={r.cantidad} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'cantidad', e.target.value)} /></td>
                     <td style={{ ...celda, width: 110 }}><input style={chico} inputMode="decimal" value={r.precio} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'precio', e.target.value)} /></td>
                     <td style={{ ...celda, width: 70 }}><input style={chico} inputMode="decimal" value={r.descuentoPct} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'descuentoPct', e.target.value)} /></td>
-                    {(comprobante === 'factura_a' || comprobante === 'factura_b') && (
+                    {muestraIvaDetallado(comprobante) && (
                       <td style={{ ...celda, width: 70 }}>{r.productoId ? `${r.iva}%` : (
                         <select style={chico} value={r.iva} onChange={(e) => setRenglones((rs) => rs.map((x) => (x.clave === r.clave ? { ...x, iva: Number(e.target.value) } : x)))}>{[0, 10.5, 21, 27].map((a) => (<option key={a} value={a}>{a}%</option>))}</select>
                       )}</td>
@@ -335,7 +339,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
           {calculo.ok && calculo.v.descuentoTotal > 0 && <div>Subtotal {$(calculo.v.subtotal)} · Descuento: −{$(calculo.v.descuentoTotal)} ({String(pctEquivalente).replace('.', ',')} %)</div>}
           {!calculo.ok && modoDesc === 'total' && totalFinal.trim() !== '' && renglones.length > 0 && <div style={{ color: '#b4571a', fontSize: 13 }}>El total final no puede superar al subtotal.</div>}
           <div style={{ fontSize: 24 }}><b>Total {calculo.ok ? $(calculo.v.total) : '—'}</b></div>
-          {calculo.ok && (comprobante === 'factura_a' || comprobante === 'factura_b') && <div style={{ color: '#5c6d66', fontSize: 13 }}>IVA incluido en el total: {$(calculo.v.ivaIncluido)}</div>}
+          {calculo.ok && muestraIvaDetallado(comprobante) && <div style={{ color: '#5c6d66', fontSize: 13 }}>IVA incluido en el total: {$(calculo.v.ivaIncluido)}</div>}
           {calculo.ok && calculo.comision > 0 && <div style={{ color: '#5c6d66', fontSize: 13 }}>Comisión {$(calculo.comision)} · Neto a cobrar {$(calculo.v.total - calculo.comision)}</div>}
         </div>
       </div>
