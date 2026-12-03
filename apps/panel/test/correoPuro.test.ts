@@ -141,3 +141,16 @@ test('MIME con adjunto: multipart/mixed, nombre de archivo sin caracteres peligr
   assert.match(crudo, /JVBERg==/);
   assert.throws(() => armarMime({ ...m, adjuntos: [{ ...m.adjuntos[0]!, tipo: 'text/html\r\nX: y' }] }));
 });
+
+test('oauth: recorta espacios y saltos de línea pegados en las variables de entorno', async () => {
+  const sucio = { GOOGLE_CLIENT_ID: ' gid\n', GOOGLE_CLIENT_SECRET: 'gsec \n', CORREO_URL_BASE: ' https://app.ejemplo.test/\n' } as unknown as NodeJS.ProcessEnv;
+  assert.deepEqual(configDe('google', sucio), { clientId: 'gid', secreto: 'gsec' });
+  assert.equal(urlDeRetorno('google', sucio), 'https://app.ejemplo.test/api/correo/retorno/google');
+  assert.deepEqual(configDe('google', { GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: '  ' } as unknown as NodeJS.ProcessEnv), null);
+  let cuerpo = '';
+  const f = (async (_u: string, init: RequestInit) => { cuerpo = String(init.body); return respuesta({ refresh_token: 'r', id_token: idToken({ email: 'a@b.test' }) }); }) as unknown as typeof fetch;
+  await canjearCodigo('google', 'c', f, sucio);
+  const q = new URLSearchParams(cuerpo);
+  assert.equal(q.get('client_secret'), 'gsec');
+  assert.equal(q.get('redirect_uri'), 'https://app.ejemplo.test/api/correo/retorno/google');
+});
