@@ -110,7 +110,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Función | Estado | Nota |
 |---|---|---|
 | Inicio de sesión seguro, aislamiento por comercio, auditoría | ✅ | |
-| Usuarios, tipos, permisos, cajas visibles: pantallas de administración | ✅ | Ajustes → Usuarios (D-029); actividad por usuario |
+| Usuarios, tipos, permisos, cajas visibles: pantallas de administración | ✅ | Ajustes → Usuarios (D-029); actividad por usuario; alta sin autocompletar del navegador (D-045) |
 | PIN de mostrador / cambio de operador | ✅ | Cambiar de operador con PIN; mi cuenta (contraseña y PIN) |
 | Empresa (logo, datos) | ✅ | Ajustes → Empresa y marca; logo y color en menú, lista de precios y cierre |
 | Condición fiscal de la empresa: discriminar IVA (Factura A/B) o no (Factura C) | ✅ | D-043. Fuera del prototipo, pedido del dueño |
