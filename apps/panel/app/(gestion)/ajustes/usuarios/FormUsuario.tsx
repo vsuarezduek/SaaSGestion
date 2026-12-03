@@ -39,9 +39,10 @@ export default function FormUsuario({ inicial, cajas, esYo, puedeAdministradores
       {msg && <div style={estiloError}>{msg}</div>}
       {ok && <div style={{ background: '#d9f1f2', color: '#1b5f63', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>Guardado.</div>}
       {!editando && <div style={{ marginBottom: 12 }}><BotonEditar onClick={() => { setOk(false); setEditando(true); }} /></div>}
+      {/* Es el alta de OTRA persona: sin autocompletar del navegador. Brave se cerraba al escribir el mail con las sugerencias de autocompletar (D-045). */}
       <Campos editando={editando}>
-      <label style={etiqueta}>Nombre<input style={campo} value={d.nombre} maxLength={60} onChange={(e) => setD({ ...d, nombre: e.target.value })} /></label>
-      <label style={etiqueta}>Mail (para entrar con contraseña)<input style={campo} type="email" value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} /></label>
+      <label style={etiqueta}>Nombre<input style={campo} name="nombre-usuario" autoComplete="off" value={d.nombre} maxLength={60} onChange={(e) => setD({ ...d, nombre: e.target.value })} /></label>
+      <label style={etiqueta}>Mail (para entrar con contraseña)<input style={campo} type="text" inputMode="email" name="email-usuario" autoComplete="off" autoCapitalize="none" spellCheck={false} value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} /></label>
       <label style={etiqueta}>Tipo de usuario
         <select style={campo} value={d.rol} disabled={esYo} onChange={(e) => setD({ ...d, rol: e.target.value })}>
           {ROLES.filter(([v]) => v !== 'administrador' || puedeAdministradores || inicial.rol === 'administrador').map(([v, t]) => <option key={v} value={v}>{t}</option>)}
