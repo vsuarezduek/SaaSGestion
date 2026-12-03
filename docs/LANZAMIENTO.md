@@ -41,3 +41,8 @@ VERCEL_ENV=production DATABASE_URL=… CLAVE_ADMIN=… node --no-warnings script
 ```
 4. A mano en Ajustes: usuarios y permisos, medios de pago y comisiones, empresa y logo, casilla de correo.
 5. Uso en paralelo 2 a 4 semanas comparando cajas y saldos todos los días.
+
+## Notas del lanzamiento de Mística (02/12)
+- **Carga cortada a mitad:** los libros de cuenta corriente y la auditoría no admiten `DELETE`, así que una carga a medias no se borra: se **archiva** el comercio (otro slug y nombre, estado `suspendido`, usuario desactivado) y se carga de nuevo con otro comercio. El intento del 26/11 quedó como `mistica-descartado-2611`.
+- **Correo en producción:** las variables nuevas recién valen después de un deploy. El «Redeploy» desde la web de Vercel pide el código de doble factor del dueño; un merge a `main` despliega sin pedirlo.
+- **Secretos pegados a mano:** copiar solo el valor, sin comillas. Si Google rechaza el canje del permiso, el motivo queda en los registros de Vercel (buscar «el proveedor rechazó»): `invalid_client` = el secreto cargado no es el correcto.
