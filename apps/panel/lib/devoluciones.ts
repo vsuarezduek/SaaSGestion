@@ -78,10 +78,10 @@ export async function anularDevolucion(s: SesionActiva, id: string, motivo: stri
     const concepto = `Anulación devolución de pago N° ${dev.numero}`;
     await c.query(
       `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, revierte_id, usuario_id, devolucion_id)
-       SELECT app.tenant_id(), caja_id, NULL, 'reversion', -importe, $2, id, $3, devolucion_id FROM caja_movimientos WHERE devolucion_id = $1 AND tipo = 'devolucion_pago'`, [id, concepto, s.usuarioId]);
+       SELECT app.tenant_id(), caja_id, NULL, 'reversion', -importe, $2, id, $3, devolucion_id FROM caja_movimientos WHERE devolucion_id = $1 AND NOT EXISTS (SELECT 1 FROM caja_movimientos x WHERE x.revierte_id = caja_movimientos.id) AND tipo = 'devolucion_pago'`, [id, concepto, s.usuarioId]);
     await c.query(
       `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, proveedor_id, tipo, importe, concepto, revierte_id, usuario_id, devolucion_id)
-       SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, devolucion_id FROM cuenta_corriente_movimientos WHERE devolucion_id = $1 AND tipo = 'devolucion_pago'`, [id, concepto, s.usuarioId]);
+       SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, devolucion_id FROM cuenta_corriente_movimientos WHERE devolucion_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo = 'devolucion_pago'`, [id, concepto, s.usuarioId]);
     await c.query(`UPDATE devoluciones_pago SET estado = 'anulada', anulada_en = now(), anulada_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
     await auditar(c, s.usuarioId, 'anular', 'devolucion_pago', { numero: dev.numero, motivo: m }, { entidadId: id, antes: { estado: 'cerrada' } });
   });

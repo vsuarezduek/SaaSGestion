@@ -87,11 +87,11 @@ export async function anularRecibo(s: SesionActiva, id: string, motivo: string):
     await c.query(
       `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, revierte_id, usuario_id, recibo_id)
        SELECT app.tenant_id(), caja_id, NULL, 'reversion', -importe, $2, id, $3, recibo_id FROM caja_movimientos
-        WHERE recibo_id = $1 AND tipo IN ('cobro_recibo', 'comision_recibo')`, [id, concepto, s.usuarioId]);
+        WHERE recibo_id = $1 AND NOT EXISTS (SELECT 1 FROM caja_movimientos x WHERE x.revierte_id = caja_movimientos.id) AND tipo IN ('cobro_recibo', 'comision_recibo')`, [id, concepto, s.usuarioId]);
     await c.query(
       `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, proveedor_id, tipo, importe, concepto, revierte_id, usuario_id, recibo_id)
        SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, recibo_id FROM cuenta_corriente_movimientos
-        WHERE recibo_id = $1 AND tipo = 'recibo'`, [id, concepto, s.usuarioId]);
+        WHERE recibo_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo = 'recibo'`, [id, concepto, s.usuarioId]);
     await c.query(`UPDATE recibos SET estado = 'anulado', anulado_en = now(), anulado_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
     await auditar(c, s.usuarioId, 'anular', 'recibo', { numero: rec.numero, motivo: m }, { entidadId: id, antes: { estado: 'cerrado' } });
   });

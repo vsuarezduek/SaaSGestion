@@ -6,6 +6,8 @@ import { movimientoStockAccion, revertirStockAccion } from './acciones.ts';
 
 export interface FilaStock { id: string; fecha: string; tipo: string; cantidad: string; concepto: string; revertido: boolean; usuario: string }
 const TIPOS: Record<string, string> = { saldo_inicial: 'Stock inicial', ajuste: 'Ajuste', reversion: 'Reversión' };
+/** Los movimientos que vienen de un comprobante o de una elaboración se anulan desde ahí, no desde el stock (D-044). */
+const NO_REVERTIBLES = ['reversion', 'venta', 'devolucion_venta', 'compra', 'devolucion_compra', 'elaboracion'];
 
 export default function StockProducto({ productoId, stock, minimo, unidad, filas }: { productoId: string; stock: string; minimo: string; unidad: string; filas: FilaStock[] }) {
   const [abierta, setAbierta] = useState(false);
@@ -58,7 +60,7 @@ export default function StockProducto({ productoId, stock, minimo, unidad, filas
                 <tr key={m.id} style={{ opacity: m.revertido ? 0.5 : 1 }}>
                   <td style={celda}>{m.fecha}</td><td style={celda}>{TIPOS[m.tipo] ?? m.tipo}{m.revertido ? ' (revertido)' : ''}</td>
                   <td style={celda}>{m.concepto}</td><td style={celda}>{formatearCantidad(m.cantidad)}</td><td style={celda}>{m.usuario}</td>
-                  <td style={celda}>{!m.revertido && m.tipo !== 'reversion' && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => revertir(m.id)}>Revertir</button>)}</td>
+                  <td style={celda}>{!m.revertido && !NO_REVERTIBLES.includes(m.tipo) && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => revertir(m.id)}>Revertir</button>)}</td>
                 </tr>
               ))}
               {filas.length === 0 && (<tr><td style={celda} colSpan={6}>Sin movimientos.</td></tr>)}
