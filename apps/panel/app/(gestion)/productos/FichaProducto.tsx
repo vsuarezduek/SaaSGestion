@@ -1,4 +1,5 @@
 'use client';
+import { BotonEditar } from '../Edicion.tsx';
 import { useState, useTransition, type ComponentProps, type ReactNode } from 'react';
 import { botonSecundario as base, error as estiloError } from '../../../lib/estilos.ts';
 import FormularioProducto from './FormularioProducto.tsx';
@@ -17,8 +18,8 @@ interface Props {
 }
 
 /**
- * La parte de arriba de la ficha del producto como el prototipo: el resumen con «Marcar para pedir», «Modificar»
- * y «Eliminar». «Modificar» cambia el resumen y las tarjetas por el formulario, con la barra fija Guardar / Cancelar.
+ * La parte de arriba de la ficha del producto como el prototipo: el resumen con «Marcar para pedir», «✏️ Editar»
+ * y «Eliminar». «Editar» cambia el resumen y las tarjetas por el formulario, con la barra fija Guardar / Cancelar.
  */
 export default function FichaProducto({ cabecera, numeros, formulario, marcado }: Props) {
   const [editando, setEditando] = useState(false);
@@ -37,7 +38,7 @@ export default function FichaProducto({ cabecera, numeros, formulario, marcado }
               {marcado ? 'Quitar de pedidos' : 'Marcar para pedir'}
             </button>
           )}
-          <button type="button" style={botonSecundario} disabled={pend} onClick={() => setEditando(true)}>Modificar</button>
+          <BotonEditar disabled={pend} onClick={() => setEditando(true)} />
           {!activo && (
             <button type="button" style={botonSecundario} disabled={pend} onClick={() => iniciar(async () => { await archivarProductoAccion(id!, true); })}>Restaurar</button>
           )}

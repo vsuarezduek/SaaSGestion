@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
 import type { CostosFijos as Datos } from '../../../../lib/costosFijos.ts';
 import { botonSecundario, campo, error as estiloError, tarjeta } from '../../../../lib/estilos.ts';
+import { BotonEditar, Campos } from '../../Edicion.tsx';
 import { agregarCostoAccion, buscarCostoAccion, cantidadCostoAccion, configAccion, quitarCostoAccion } from './acciones.ts';
 
 const plata = (t: string) => formatearPesos(aCentavos(t));
@@ -11,6 +12,8 @@ export default function CostosFijos({ cf }: { cf: Datos }) {
   const [activo, setActivo] = useState(cf.activo);
   const [dias, setDias] = useState(String(cf.dias));
   const [base, setBase] = useState<string>(cf.base);
+  // En solo lectura hasta tocar «✏️ Editar» (D-043). Cada cambio se guarda al momento, así que se sale con «Listo».
+  const [editando, setEditando] = useState(false);
   const [q, setQ] = useState('');
   const [hallados, setHallados] = useState<{ id: string; nombre: string; costo: string }[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -26,6 +29,12 @@ export default function CostosFijos({ cf }: { cf: Datos }) {
   return (
     <div style={tarjeta}>
       {msg && <div style={estiloError}>{msg}</div>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        {editando
+          ? <button type="button" style={botonSecundario} disabled={pend} onClick={() => { setEditando(false); setQ(''); setHallados([]); }}>Listo</button>
+          : <BotonEditar onClick={() => setEditando(true)} />}
+      </div>
+      <Campos editando={editando}>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" checked={activo} onChange={(e) => { setActivo(e.target.checked); guardarConfig(e.target.checked, dias, base); }} /> Sumar costo fijo al costo de los elaborados
       </label>
@@ -36,11 +45,11 @@ export default function CostosFijos({ cf }: { cf: Datos }) {
           <span style={{ flex: 1 }}>{i.nombre}<br /><small style={{ color: '#5c6d66' }}>{plata(i.costo)} c/u · cantidad</small></span>
           <input style={{ ...campo, width: 80, marginTop: 0 }} inputMode="decimal" defaultValue={formatearCantidad(i.cantidad)} onBlur={(e) => { if (e.target.value !== formatearCantidad(i.cantidad)) correr(() => cantidadCostoAccion(i.productoId, e.target.value)); }} />
           <b style={{ width: 100, textAlign: 'right' }}>{plata(i.subtotal)}</b>
-          <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => quitarCostoAccion(i.productoId))}>×</button>
+          {editando && <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => quitarCostoAccion(i.productoId))}>×</button>}
         </div>
       ))}
-      <input style={campo} placeholder="Agregar costo fijo (buscar producto: alquiler, luz, personal…)" value={q} onChange={(e) => { setQ(e.target.value); iniciar(async () => setHallados(await buscarCostoAccion(e.target.value))); }} />
-      {hallados.map((h) => (
+      {editando && <input style={campo} placeholder="Agregar costo fijo (buscar producto: alquiler, luz, personal…)" value={q} onChange={(e) => { setQ(e.target.value); iniciar(async () => setHallados(await buscarCostoAccion(e.target.value))); }} />}
+      {editando && hallados.map((h) => (
         <button key={h.id} type="button" style={{ ...botonSecundario, display: 'block', width: '100%', textAlign: 'left', margin: '4px 0' }} onClick={() => correr(() => agregarCostoAccion(h.id), () => { setQ(''); setHallados([]); })}>{h.nombre} <small>· {plata(h.costo)}</small></button>
       ))}
       <div style={{ marginTop: 10, fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}><span>Total mensual</span><span>{plata(cf.totalMensual)}</span></div>
@@ -55,6 +64,7 @@ export default function CostosFijos({ cf }: { cf: Datos }) {
           </select>
         </label>
       </div>
+      </Campos>
       <b style={{ display: 'block', marginTop: 14 }}>Producción de los últimos {cf.dias} días</b>
       {cf.produccion.length === 0 && <p style={{ color: '#5c6d66' }}>Todavía no hay elaboraciones registradas en este período.</p>}
       {cf.produccion.map((p) => (

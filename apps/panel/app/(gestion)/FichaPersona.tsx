@@ -1,4 +1,5 @@
 'use client';
+import { BotonEditar } from './Edicion.tsx';
 import { useState, useTransition, type ReactNode } from 'react';
 import { botonSecundario, error as estiloError, tarjeta } from '../../lib/estilos.ts';
 import FormularioPersona, { type Persona } from './FormularioPersona.tsx';
@@ -53,7 +54,7 @@ export default function FichaPersona({ tipo, persona, grupos, categorias, catego
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-        <button type="button" style={igual} disabled={pend} onClick={() => setEditando(true)}>Editar</button>
+        <BotonEditar disabled={pend} estilo={{ fontSize: 14, fontFamily: 'inherit' }} onClick={() => setEditando(true)} />
         {!persona.esConsumidorFinal && (
           <button type="button" style={igual} disabled={pend} onClick={archivar}>{persona.activo ? 'Archivar' : 'Restaurar'}</button>
         )}
