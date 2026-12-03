@@ -36,4 +36,6 @@ Usar valores distintos en Preview/staging y en Producción.
 - Un envío necesita que el comprobante exista en el comercio de la sesión; los datos del mail se escapan antes de armar el HTML.
 
 ## Alcance actual
-El comprobante viaja **en el cuerpo del mail** (tabla con el detalle y los totales, color y nombre del comercio). Todavía **no se adjunta un PDF**: eso requiere generar PDFs en el servidor (una dependencia nueva, a consultar). El logo tampoco va en el mail, porque Gmail y Outlook bloquean imágenes incrustadas.
+El comprobante viaja **en el cuerpo del mail** (tabla con el detalle y los totales, color y nombre del comercio) y además **adjunto en PDF** (D-041): logo, datos de la empresa, renglones, descuento, en facturas el neto gravado e IVA por alícuota, total y nota. El PDF se arma en el servidor con **pdf-lib** (JavaScript puro, sin binarios ni servicios externos, funciona en Vercel). En Gmail va como `multipart/mixed` y en Outlook como `fileAttachment`. El logo va dentro del PDF; en el cuerpo del mail no, porque Gmail y Outlook bloquean imágenes incrustadas.
+
+Para que el adjunto llegue hace falta que la casilla esté conectada (ver arriba). Si la conexión falla, no sale ningún mail y el error queda en el registro de Ajustes → Correo.
