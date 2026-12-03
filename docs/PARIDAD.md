@@ -21,7 +21,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Datos extras: lista de productos por valor, renombrar valor, quitar valor, agregar productos | ✅ | v44 |
 | **Editar el producto en la misma página** (Editar / Guardar / Cancelar) | ✅ | D-031 |
 | Los datos extras se muestran al final de la página del producto | ✅ | D-041 |
-| Ficha del producto como el prototipo: resumen, etiquetas, tarjetas de stock/costo/precios con utilidad, «Modificar» con barra fija Guardar/Cancelar, «Forma parte de» | ✅ | D-041 |
+| Ficha del producto como el prototipo: resumen, etiquetas, tarjetas de stock/costo/precios con utilidad, «✏️ Editar» (antes «Modificar», D-043) con barra fija Guardar/Cancelar, «Forma parte de» | ✅ | D-041 |
 | Historial de ventas y compras del producto | ✅ | Desplegables en la ficha |
 | Modificación masiva (por proveedor/rubro/lista, % o $) | ✅ | D-025; con vista previa |
 | Exportar/importar CSV (por código, crear inexistentes) | ✅ | Importar con vista previa (D-023) y exportar con columnas elegibles (D-025) |
@@ -113,6 +113,8 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Usuarios, tipos, permisos, cajas visibles: pantallas de administración | ✅ | Ajustes → Usuarios (D-029); actividad por usuario |
 | PIN de mostrador / cambio de operador | ✅ | Cambiar de operador con PIN; mi cuenta (contraseña y PIN) |
 | Empresa (logo, datos) | ✅ | Ajustes → Empresa y marca; logo y color en menú, lista de precios y cierre |
+| Condición fiscal de la empresa: discriminar IVA (Factura A/B) o no (Factura C) | ✅ | D-043. Fuera del prototipo, pedido del dueño |
+| Ajustes y fichas en solo lectura, con «✏️ Editar», Guardar y Cancelar | ✅ | D-043. Fuera del prototipo, pedido del dueño |
 | Retenciones/comisiones por medio | ✅ | Medios de pago |
 | Rubros | ✅ | |
 | Costos fijos | ✅ | Productos → Costos fijos (D-026) |
