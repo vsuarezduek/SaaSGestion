@@ -227,7 +227,7 @@ export async function anularElaboracion(s: SesionActiva, id: string, motivo: str
     await c.query(
       `INSERT INTO stock_movimientos (tenant_id, producto_id, tipo, cantidad, concepto, revierte_id, usuario_id, elaboracion_id)
        SELECT app.tenant_id(), producto_id, 'reversion', -cantidad, $2, id, $3, elaboracion_id FROM stock_movimientos
-        WHERE elaboracion_id = $1 AND tipo = 'elaboracion' ORDER BY id`, [id, `Anulación elaboración N° ${e.numero}`, s.usuarioId]);
+        WHERE elaboracion_id = $1 AND NOT EXISTS (SELECT 1 FROM stock_movimientos x WHERE x.revierte_id = stock_movimientos.id) AND tipo = 'elaboracion' ORDER BY id`, [id, `Anulación elaboración N° ${e.numero}`, s.usuarioId]);
     await c.query(`UPDATE elaboraciones SET estado = 'anulada', anulada_en = now(), anulada_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
     await auditar(c, s.usuarioId, 'anular', 'elaboracion', { numero: e.numero, motivo: m }, { entidadId: id, antes: { estado: 'cerrada' } });
   });

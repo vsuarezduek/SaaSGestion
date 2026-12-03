@@ -121,7 +121,7 @@ export default function DetalleCaja({ caja, resumen, otras, movimientos, verTodo
               <tr key={m.id} style={{ opacity: m.revertido ? 0.5 : 1 }}>
                 <td style={celda}>{m.fecha}</td><td style={celda}>{TIPOS[m.tipo] ?? m.tipo}{m.revertido ? ' (anulado)' : ''}</td><td style={celda}>{m.origen ? <a href={m.origen} style={{ color: '#1c9764' }}>{m.concepto || 'Ver detalle'}</a> : m.concepto}</td>
                 <td style={celda}>{m.importe}</td><td style={celda}>{m.usuario}</td>
-                <td style={celda}>{!m.revertido && m.tipo !== 'reversion' && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => anularAccion(caja.id, m.id))}>Anular</button>)}</td>
+                <td style={celda}>{!m.revertido && m.tipo !== 'reversion' && !m.origen && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => anularAccion(caja.id, m.id))}>Anular</button>)}</td>
               </tr>
             ))}
             {movimientos.length === 0 && (<tr><td style={celda} colSpan={6}>Sin movimientos.</td></tr>)}

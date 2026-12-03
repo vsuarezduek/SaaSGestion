@@ -61,7 +61,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Cerrar venta atómico (caja, comisión, cta. cte., stock) e idempotente | ✅ | |
 | Actualizar precios | ✅ | |
 | Listado y detalle de venta | ✅ | D-038: «Ventas abiertas» y «Últimas 10 ventas» desplegables, columnas ordenables con un click |
-| Anular venta (movimientos inversos, con motivo) | ✅ | En el prototipo "Eliminar" |
+| Anular venta (movimientos inversos, con motivo) | ✅ | En el prototipo "Eliminar". D-044: lo que generó la venta se anula desde la venta, no desde la caja ni el stock |
 | **Descuento único**: un solo parámetro, en % o en $ total, mostrando el ajuste en $ y % | ✅ | v43–v44. Alternador % / $ total, con el ajuste en ambas unidades (D-013 ampliada) |
 | Enter en precio/descuento salta a buscar otro producto | ✅ | |
 | Productos nuevos arriba y cursor en cantidad | ✅ | D-041. Si el producto ya está, suma uno a su cantidad (venta y compra) |

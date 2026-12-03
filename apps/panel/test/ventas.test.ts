@@ -4,12 +4,12 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts';
-import { abrirCaja, cerrarCaja, guardarCaja, obtenerCaja } from '../lib/cajas.ts';
+import { abrirCaja, cerrarCaja, guardarCaja, obtenerCaja, revertirMovimientoCaja } from '../lib/cajas.ts';
 import { archivarProducto, guardarProducto, listasDePrecios, obtenerProducto } from '../lib/catalogo.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { ErrorDePermiso } from '../lib/permisos.ts';
 import { guardarCategoria, guardarCliente, listarClientes, obtenerCliente, ultimosClientesConOperaciones } from '../lib/personas.ts';
-import { registrarStock } from '../lib/stock.ts';
+import { registrarStock, revertirStock } from '../lib/stock.ts';
 import {
   anularVenta, buscarClientesParaVenta, clienteParaVenta, buscarProductosParaVenta, cerrarVenta, guardarMedioDePago, listarVentas, obtenerVenta,
 } from '../lib/ventas.ts';
@@ -278,6 +278,35 @@ test('se puede anular una venta aunque la caja ya esté cerrada', async () => {
   await anularVenta(A, r.id, 'Devolución del cliente');
   assert.equal((await obtenerVenta(A, r.id))?.estado, 'anulada');
   assert.equal(await saldoCaja(A, c), '0.00');
+});
+
+test('anular una venta cuyo cobro ya se había anulado en la caja no lo revierte dos veces', async () => {
+  // Antes se podía anular el cobro desde la caja; después, anular la venta chocaba con esa reversión (una sola por movimiento).
+  const p = await prod(A, 'Mate cocido', '1000', 21);
+  await registrarStock(A, p, { tipo: 'saldo_inicial', cantidad: '5', concepto: '' });
+  const cajaAntes = Number(await saldoCaja(A, efectivo));
+  const r = await venta(A, { clienteId: consumidor, renglones: [renglon(p, '1')] });
+  await conTenant(A.tenantId, (c) => c.query(
+    `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, revierte_id, usuario_id)
+     SELECT app.tenant_id(), caja_id, NULL, 'reversion', -importe, 'Anulación', id, $2 FROM caja_movimientos WHERE venta_id = $1 AND tipo = 'cobro_venta'`, [r.id, A.usuarioId]));
+  await anularVenta(A, r.id, 'Error de carga');
+  assert.equal((await obtenerVenta(A, r.id))?.estado, 'anulada');
+  assert.equal(Number(await saldoCaja(A, efectivo)), cajaAntes); // el cobro salió una sola vez
+  assert.equal(await stockDe(A, p), '5.000');
+  const rev = await conTenant(A.tenantId, (c) => c.query("SELECT count(*)::int AS n FROM caja_movimientos WHERE tipo = 'reversion' AND revierte_id IN (SELECT id FROM caja_movimientos WHERE venta_id = $1)", [r.id]));
+  assert.equal(rev.rows[0].n, 1);
+});
+
+test('lo que generó una venta no se anula desde la caja ni desde el stock, sino desde la venta', async () => {
+  const p = await prod(A, 'Té verde', '1000', 21);
+  await registrarStock(A, p, { tipo: 'saldo_inicial', cantidad: '5', concepto: '' });
+  const r = await venta(A, { clienteId: consumidor, renglones: [renglon(p, '1')] });
+  const cobro = await conTenant(A.tenantId, (c) => c.query<{ id: string }>("SELECT id::text FROM caja_movimientos WHERE venta_id = $1 AND tipo = 'cobro_venta'", [r.id]));
+  await assert.rejects(revertirMovimientoCaja(A, efectivo, cobro.rows[0]!.id), /se anula desde ahí/);
+  const st = await conTenant(A.tenantId, (c) => c.query<{ id: string }>("SELECT id::text FROM stock_movimientos WHERE venta_id = $1", [r.id]));
+  await assert.rejects(revertirStock(A, p, st.rows[0]!.id), /se anula desde ahí/);
+  await anularVenta(A, r.id, 'Se anula desde la venta');
+  assert.equal((await obtenerVenta(A, r.id))?.estado, 'anulada');
 });
 
 test('un comercio no puede anular ventas de otro y la base no deja tocar una venta cerrada', async () => {

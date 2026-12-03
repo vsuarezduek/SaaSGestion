@@ -265,11 +265,15 @@ export async function revertirMovimientoCaja(s: SesionActiva, cajaId: string, mo
   if (!/^\d+$/.test(movimientoId)) throw new ErrorDeUsuario('El movimiento no existe');
   await conTenant(s.tenantId, async (c) => {
     await cajaEn(c, s, cajaId);
-    const o = await c.query<{ id: string; caja_id: string; tipo: string; importe: string; grupo_id: string | null }>(
-      'SELECT id::text, caja_id, tipo, importe::text, grupo_id FROM caja_movimientos WHERE id = $1 AND caja_id = $2', [movimientoId, cajaId]);
+    const o = await c.query<{ id: string; caja_id: string; tipo: string; importe: string; grupo_id: string | null; de_comprobante: boolean }>(
+      `SELECT id::text, caja_id, tipo, importe::text, grupo_id,
+              (venta_id IS NOT NULL OR recibo_id IS NOT NULL OR devolucion_id IS NOT NULL OR compra_id IS NOT NULL OR orden_pago_id IS NOT NULL) AS de_comprobante
+         FROM caja_movimientos WHERE id = $1 AND caja_id = $2`, [movimientoId, cajaId]);
     const orig = o.rows[0];
     if (!orig) throw new ErrorDeUsuario('El movimiento no existe');
     if (orig.tipo === 'reversion') throw new ErrorDeUsuario('Una anulación no se puede anular');
+    // Lo que generó un comprobante se anula desde el comprobante (D-044): así la venta, la compra o el recibo quedan anulados de verdad.
+    if (orig.de_comprobante) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra, recibo, orden de pago o devolución): se anula desde ahí');
     const conjunto = orig.grupo_id
       ? (await c.query<{ id: string; caja_id: string; importe: string }>('SELECT id::text, caja_id, importe::text FROM caja_movimientos WHERE grupo_id = $1', [orig.grupo_id])).rows
       : [orig];

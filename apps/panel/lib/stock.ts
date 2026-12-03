@@ -52,11 +52,15 @@ export async function revertirStock(s: SesionActiva, productoId: string, movimie
   exigir(s, 'productos');
   if (!/^\d+$/.test(movimientoId) || !UUID.test(productoId)) throw new ErrorDeUsuario('El movimiento no existe');
   return conTenant(s.tenantId, async (c) => {
-    const o = await c.query<{ cantidad: string; tipo: string }>('SELECT cantidad::text, tipo FROM stock_movimientos WHERE id = $1 AND producto_id = $2', [movimientoId, productoId]);
+    const o = await c.query<{ cantidad: string; tipo: string; de_comprobante: boolean }>(
+      `SELECT cantidad::text, tipo, (venta_id IS NOT NULL OR compra_id IS NOT NULL OR nota_credito_compra_id IS NOT NULL) AS de_comprobante
+         FROM stock_movimientos WHERE id = $1 AND producto_id = $2`, [movimientoId, productoId]);
     const orig = o.rows[0];
     if (!orig) throw new ErrorDeUsuario('El movimiento no existe');
     if (orig.tipo === 'reversion') throw new ErrorDeUsuario('Una reversión no se puede revertir');
     if (orig.tipo === 'elaboracion') throw new ErrorDeUsuario('Este movimiento es de una elaboración: se anula desde la elaboración');
+    // Lo que movió un comprobante se anula desde el comprobante (D-044).
+    if (orig.de_comprobante) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra o nota de crédito): se anula desde ahí');
     const inversa = orig.cantidad.startsWith('-') ? orig.cantidad.slice(1) : '-' + orig.cantidad;
     try {
       const r = await c.query<{ id: string }>(

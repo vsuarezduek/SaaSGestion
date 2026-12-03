@@ -98,11 +98,11 @@ export async function anularNotaCreditoCompra(s: SesionActiva, id: string, motiv
     await c.query(
       `INSERT INTO stock_movimientos (tenant_id, producto_id, tipo, cantidad, concepto, revierte_id, usuario_id, nota_credito_compra_id)
        SELECT app.tenant_id(), producto_id, 'reversion', -cantidad, $2, id, $3, nota_credito_compra_id FROM stock_movimientos
-        WHERE nota_credito_compra_id = $1 AND tipo = 'devolucion_compra' ORDER BY id`, [id, concepto, s.usuarioId]);
+        WHERE nota_credito_compra_id = $1 AND NOT EXISTS (SELECT 1 FROM stock_movimientos x WHERE x.revierte_id = stock_movimientos.id) AND tipo = 'devolucion_compra' ORDER BY id`, [id, concepto, s.usuarioId]);
     await c.query(
       `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, proveedor_id, tipo, importe, concepto, revierte_id, usuario_id, nota_credito_compra_id)
        SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, nota_credito_compra_id FROM cuenta_corriente_movimientos
-        WHERE nota_credito_compra_id = $1 AND tipo = 'nota_credito_compra' ORDER BY id`, [id, concepto, s.usuarioId]);
+        WHERE nota_credito_compra_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo = 'nota_credito_compra' ORDER BY id`, [id, concepto, s.usuarioId]);
     await c.query(`UPDATE notas_credito_compra SET estado = 'anulada', anulada_en = now(), anulada_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
     await auditar(c, s.usuarioId, 'anular', 'nota_credito_compra', { numero: n.numero, motivo: m }, { entidadId: id, antes: { estado: 'cerrada' } });
   });
