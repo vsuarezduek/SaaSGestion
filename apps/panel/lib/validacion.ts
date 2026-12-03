@@ -1,6 +1,6 @@
 // Validación de entradas con Zod. Los importes entran como texto de una persona y salen como "1234.50".
 import { z } from 'zod';
-import { ALICUOTAS_IVA, normalizarCantidad, normalizarImporte } from '../../../packages/dominio/src/index.ts';
+import { ALICUOTAS_IVA, normalizarCantidad, normalizarCondicionEmpresa, normalizarImporte } from '../../../packages/dominio/src/index.ts';
 
 const importe = (campo: string) =>
   z.string().transform((s, ctx) => {
@@ -205,7 +205,7 @@ export const esquemaCierre = z.object({
 });
 
 // ───────── Ventas ─────────
-export const COMPROBANTES = ['remito', 'factura_b', 'factura_a', 'sin_comprobante'] as const; // la nota de crédito va con las devoluciones
+export const COMPROBANTES = ['remito', 'factura_b', 'factura_a', 'factura_c', 'sin_comprobante'] as const; // la nota de crédito va con las devoluciones
 const pct = (campo: string) => z.number().min(0, `${campo} no puede ser negativo`).max(100, `${campo} no puede pasar de 100`);
 const alicuota = z.number().refine((v) => (ALICUOTAS_IVA as readonly number[]).includes(v), 'El IVA no es válido');
 
@@ -448,7 +448,13 @@ export type DatosUsuario = z.infer<typeof esquemaUsuario>;
 export const esquemaEmpresa = z.object({
   razonSocial: textoOpcional(120),
   cuit,
-  condicionIva: textoOpcional(40),
+  // Se guarda el código (responsable_inscripto, monotributo, exento); se aceptan también los textos de siempre («Responsable Inscripto»).
+  condicionIva: z.string().trim().max(40).nullable().default(null).transform((t, ctx) => {
+    if (!t) return null;
+    const c = normalizarCondicionEmpresa(t);
+    if (!c) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Elegí la condición frente al IVA: Responsable inscripto, Monotributo o Exento' }); return z.NEVER; }
+    return c;
+  }),
   domicilio: textoOpcional(160),
   localidad: textoOpcional(80),
   telefono: textoOpcional(40),

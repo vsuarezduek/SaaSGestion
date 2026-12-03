@@ -6,3 +6,4 @@ export * from './ventas.ts';
 export * from './compras.ts';
 export * from './masiva.ts';
 export * from './recetas.ts';
+export * from './fiscal.ts';

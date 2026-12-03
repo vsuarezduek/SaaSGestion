@@ -10,23 +10,25 @@ import DescartarAbierta from './DescartarAbierta.tsx';
 import UltimasVentas from './UltimasVentas.tsx';
 import { Seccion } from '../Orden.tsx';
 import { listarCategorias } from '../../../lib/personas.ts';
-import { aCentavos, formatearPesos } from '../../../../../packages/dominio/src/index.ts';
+import { aCentavos, comprobantesDeVenta, formatearPesos } from '../../../../../packages/dominio/src/index.ts';
+import { obtenerEmpresa } from '../../../lib/empresa.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Ventas({ searchParams }: { searchParams: Promise<{ q?: string; todas?: string }> }) {
   const p = await searchParams;
   const s = await sesionObligatoria();
-  const [ventas, abiertas, pedidos, cats] = await Promise.all([
+  const [ventas, abiertas, pedidos, cats, empresa] = await Promise.all([
     listarVentas(s, { q: p.q, limite: p.todas || p.q ? 100 : 10 }), listarAbiertas(s), listarPedidos(s),
     // Para el alta de cliente en la ventana emergente; si quien vende no ve Clientes, se crea sin categoría.
     listarCategorias(s).then((l) => l.filter((c) => c.activa).map((c) => ({ id: c.id, nombre: c.nombre }))).catch(() => []),
+    obtenerEmpresa(s),
   ]);
   const hora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Ventas</h1>
-      <BuscadorNuevaVenta categorias={cats} />
+      <BuscadorNuevaVenta categorias={cats} comprobantes={comprobantesDeVenta(empresa.condicion)} />
       <ListaPedidos pedidos={pedidos} />
       <Seccion titulo={`Ventas abiertas (${abiertas.length})`} abiertoInicial estilo={{ ...tarjeta, ...(abiertas.length ? { borderColor: '#f0c36b', background: '#fffaf0' } : {}) }}>
           {abiertas.length === 0 && <div style={{ fontSize: 13, color: '#5c6d66' }}>No hay ventas abiertas.</div>}

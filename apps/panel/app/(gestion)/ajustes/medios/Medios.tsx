@@ -1,23 +1,30 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { boton, campo, error as estiloError, etiqueta, tarjeta } from '../../../../lib/estilos.ts';
+import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../../lib/estilos.ts';
 import { guardarMedioAccion } from '../../ventas/acciones.ts';
+import { BotonEditar, Campos } from '../../Edicion.tsx';
 
 interface Medio { id: string | null; nombre: string; comision: string; iva: number; cajaIds: string[] }
 
 function Editor({ inicial, cajas }: { inicial: Medio; cajas: { id: string; nombre: string }[] }) {
   const [d, setD] = useState(inicial);
+  const [base, setBase] = useState(inicial);
+  // El renglón para agregar uno nuevo siempre se puede escribir; los existentes, con «✏️ Editar» (D-043).
+  const [editando, setEditando] = useState(inicial.id === null);
   const [msg, setMsg] = useState<string | null>(null);
   const [pend, iniciar] = useTransition();
   const guardar = () =>
     iniciar(async () => {
       setMsg(null);
       const r = await guardarMedioAccion(d.id, { nombre: d.nombre, comisionPct: Number(d.comision.replace(',', '.') || '0'), ivaComision: d.iva, cajaIds: d.cajaIds });
-      if (r.error) setMsg(r.error); else if (!d.id) setD(inicial);
+      if (r.error) { setMsg(r.error); return; }
+      if (!d.id) setD(inicial); else { setBase(d); setEditando(false); }
     });
+  const cancelar = () => { setD(base); setMsg(null); setEditando(false); };
   return (
     <div style={{ ...tarjeta, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
       {msg && <div style={{ ...estiloError, width: '100%' }}>{msg}</div>}
+      <Campos editando={editando} estilo={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', flex: '1 1 100%' }}>
       <label style={{ ...etiqueta, flex: '2 1 160px', marginBottom: 0 }}>Nombre<input style={campo} value={d.nombre} onChange={(e) => setD({ ...d, nombre: e.target.value })} /></label>
       <label style={{ ...etiqueta, flex: '0 1 100px', marginBottom: 0 }}>Comisión %<input style={campo} inputMode="decimal" value={d.comision} onChange={(e) => setD({ ...d, comision: e.target.value })} /></label>
       <label style={{ ...etiqueta, flex: '0 1 90px', marginBottom: 0 }}>IVA s/com.
@@ -32,7 +39,11 @@ function Editor({ inicial, cajas }: { inicial: Medio; cajas: { id: string; nombr
         ))}
         {cajas.length === 0 && <i>Primero creá las cajas.</i>}
       </div>
-      <button type="button" style={boton} disabled={pend} onClick={guardar}>{d.id ? 'Guardar' : 'Agregar'}</button>
+      </Campos>
+      {editando ? <>
+        <button type="button" style={boton} disabled={pend} onClick={guardar}>{d.id ? 'Guardar' : 'Agregar'}</button>
+        {d.id && <button type="button" style={botonSecundario} disabled={pend} onClick={cancelar}>Cancelar</button>}
+      </> : <BotonEditar onClick={() => setEditando(true)} />}
     </div>
   );
 }

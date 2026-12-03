@@ -8,7 +8,7 @@ import { obtenerCliente } from '../../../../lib/personas.ts';
 import { obtenerEmpresa } from '../../../../lib/empresa.ts';
 import { obtenerVenta } from '../../../../lib/ventas.ts';
 import EncabezadoEmpresa from '../../EncabezadoEmpresa.tsx';
-import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
+import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../../../../packages/dominio/src/index.ts';
 import BotonImprimir from './BotonImprimir.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,7 @@ export default async function Comprobante({ params }: { params: Promise<{ id: st
   if (!v) notFound();
   const $ = (n: string | number) => formatearPesos(typeof n === 'number' ? n : aCentavos(n));
   const esNota = v.comprobante === 'nota_credito';
-  const esFactura = v.comprobante === 'factura_a' || v.comprobante === 'factura_b';
+  const esFactura = muestraIvaDetallado(v.comprobante); // Factura A o B: con IVA discriminado (D-043)
   // Neto gravado e IVA por alícuota (los importes ya incluyen el IVA).
   const porAlicuota = new Map<number, { neto: number; iva: number }>();
   for (const r of v.renglones) {

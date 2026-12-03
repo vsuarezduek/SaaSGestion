@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { aCentavos, ALICUOTAS_IVA, deCentavos, normalizarImporte, precioDesdeUtilidad, utilidadDesdePrecio } from '../../../../../packages/dominio/src/index.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../lib/estilos.ts';
 import { archivarProductoAccion, eliminarProductoAccion, guardarProductoAccion } from './acciones.ts';
+import { BotonEditar, Campos } from '../Edicion.tsx';
 
 export interface Inicial {
   id: string | null;
@@ -18,7 +19,7 @@ interface Props {
   rubros: { id: string; ruta: string }[];
   proveedores: { id: string; nombre: string }[];
   datosExtra: { id: string; nombre: string; valores: string[] }[];
-  /** Desde la ficha (vista de resumen, «Modificar»): se abre editando, con la barra fija Guardar / Cancelar; al terminar vuelve a la vista. */
+  /** Desde la ficha (vista de resumen, «✏️ Editar»): se abre editando, con la barra fija Guardar / Cancelar; al terminar vuelve a la vista. */
   onTerminar?: () => void;
 }
 
@@ -82,7 +83,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
     )}
     <div style={tarjeta}>
       {msg && <div style={estiloError}>{msg}</div>}
-      <fieldset disabled={!editando} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+      <Campos editando={editando}>
       <label style={etiqueta}>Nombre<input style={campo} value={d.nombre} onChange={(e) => set('nombre', e.target.value)} /></label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <label style={{ ...etiqueta, flex: '1 1 120px' }}>Código<input style={campo} value={d.codigo} onChange={(e) => set('codigo', e.target.value)} /></label>
@@ -153,7 +154,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
           })}
         </>
       )}
-      </fieldset>
+      </Campos>
       {!onTerminar && <div style={{ display: 'flex', gap: 10 }}>
         {editando ? (
           <>
@@ -161,7 +162,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
             {!esNuevo && <button type="button" style={botonSecundario} disabled={pend} onClick={cancelar}>Cancelar</button>}
           </>
         ) : (
-          <button type="button" style={boton} onClick={() => setEditando(true)}>Editar</button>
+          <BotonEditar onClick={() => setEditando(true)} />
         )}
         {d.id && !editando && !d.activo && (
           <button type="button" style={botonSecundario} disabled={pend} onClick={() => iniciar(() => archivarProductoAccion(d.id!, true))}>Restaurar</button>
