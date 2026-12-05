@@ -2,6 +2,22 @@
 
 Registro de lo que se fue agregando al artefacto (`prototipo/mistica.html`) después de escribir `ESPECIFICACION.md`. Cada ítem figura en `PARIDAD.md` hasta que esté en el sistema real.
 
+## Después de la versión 44 (hasta el 03/12/2026)
+Relevado el 05/12/2026. La copia del repo sigue siendo la v44: hay que reemplazarla por el artefacto actual. El detalle y el estado de cada punto están en `PARIDAD.md` («Pendiente del artefacto actual»).
+- Revendedores con comisión en cuenta corriente (Ajustes → Revendedores, ficha, estadísticas).
+- Conciliación de cajas digitales hacia una caja destino, con aviso en el Inicio.
+- Recibos asociados a cada comprobante y «Separar como recibo».
+- Cierre de caja con resumen por concepto, tickets y ticket promedio.
+- Informes dentro de Ventas y Compras.
+- Estadísticas: ingresos/egresos/ganancia, ventas por caja, tocar una barra abre los comprobantes.
+- Historial del producto con cambios de precio, costo, stock y datos (desde el 13/11/2026).
+- Comentarios en clientes y proveedores.
+- Duplicar producto, código automático, filtro por tipo de producto.
+- Listas para distribuidores (precio por kg, teléfono al pie).
+- Movimientos de caja: otra punta de la transferencia, mover a otra caja.
+- Navegación Atrás/Adelante (Alt + flechas).
+- Asistente «Preguntale a la IA» en el Inicio.
+
 ## Versión 44 (29/10/2026)
 - Ventas/compras: **un solo parámetro de descuento** (porcentaje o total en $) con botón para alternar; se muestra el descuento en $ y en %.
 - Ajustes → Datos extras: cada dato abre la lista de productos agrupada por valor (desplegable); por producto solo "Eliminar" (quita el valor); por valor: agregar producto, renombrar valor, quitar a todos; "+ Nuevo valor".
