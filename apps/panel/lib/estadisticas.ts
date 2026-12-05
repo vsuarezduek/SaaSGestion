@@ -83,6 +83,13 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
           AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY 1 HAVING sum(v.total * ${signo}) <> 0 ORDER BY 2 DESC LIMIT ${top}`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
 
+    // Por medio y por caja se reparte por pago (D-046): una venta con 2 medios suma cada parte donde corresponde.
+    const porPago = async (expr: string, join: string): Promise<Punto[]> =>
+      (await q<{ g: string; t: string }>(`SELECT COALESCE(${expr}, '–') AS g, sum(COALESCE(p.importe, v.total) * ${signo}) * 100 AS t
+         FROM ventas v LEFT JOIN venta_pagos p ON p.tenant_id = v.tenant_id AND p.venta_id = v.id ${join} WHERE v.estado = 'cerrada'
+          AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
+        GROUP BY 1 HAVING sum(COALESCE(p.importe, v.total) * ${signo}) <> 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
+
     // Ventas por día (o por mes si el período es largo), con los días sin ventas en cero.
     const serieTiempo = await q<{ d: string; t: string }>(
       porDia
@@ -138,7 +145,8 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
       periodo, ventas, operaciones: ops, ticketPromedio: ops ? Math.round(ventas / ops) : 0, rentabilidad: centavos(rent.r), compras: centavos(comp.t),
       series: [
         { clave: 'tiempo', titulo: porDia ? 'Ventas por día' : 'Ventas por mes', formato: 'pesos', forma: 'columnas', puntos: tiempo },
-        { clave: 'medio', titulo: 'Ventas por medio de pago', formato: 'pesos', forma: 'barras', puntos: await grupo(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE mp.nombre END`, 'LEFT JOIN medios_pago mp ON mp.id = v.medio_pago_id') },
+        { clave: 'medio', titulo: 'Ventas por medio de pago', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE mp.nombre END`, 'LEFT JOIN medios_pago mp ON mp.id = COALESCE(p.medio_pago_id, v.medio_pago_id)') },
+        { clave: 'caja', titulo: 'Ventas por caja', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE kc.nombre END`, 'LEFT JOIN cajas kc ON kc.id = COALESCE(p.caja_id, v.caja_id)') },
         { clave: 'usuario', titulo: 'Ventas por usuario', formato: 'pesos', forma: 'barras', puntos: await grupo('u.nombre', 'LEFT JOIN usuarios u ON u.id = v.usuario_id') },
         { clave: 'semana', titulo: 'Ventas por día de la semana', formato: 'pesos', forma: 'columnas', puntos: porSemana },
         { clave: 'hora', titulo: 'Ventas por hora', formato: 'pesos', forma: 'columnas', puntos: porHora },
