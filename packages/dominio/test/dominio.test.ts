@@ -249,3 +249,16 @@ test('costos fijos: reparto por unidades o por costo de ingredientes; sin produc
   assert.equal(costoFijoPorUnidad(1500000, 'unidades', [], 1000), 0);
   assert.equal(costoFijoPorUnidad(0, 'unidades', prod, 1000), 0);
 });
+
+test('venta con 2 medios: el 1.º pago es lo que falta para el total y la suma es exacta', async () => {
+  const { repartirCobro, comisionDeCobro } = await import('../src/index.ts');
+  assert.deepEqual(repartirCobro(171000, 50000), [121000, 50000]);
+  assert.deepEqual(repartirCobro(1001, 1), [1000, 1]);
+  assert.throws(() => repartirCobro(171000, 0), /mayor a \$ 0/);
+  assert.throws(() => repartirCobro(171000, -100), /mayor a \$ 0/);
+  assert.throws(() => repartirCobro(171000, 171000), /menor al total/);
+  assert.throws(() => repartirCobro(171000, 200000), /menor al total/);
+  // La comisión se calcula por separado sobre cada pago.
+  const [p1, p2] = repartirCobro(171000, 71000);
+  assert.equal(comisionDeCobro(p1, 0, 21) + comisionDeCobro(p2, 3, 21), comisionDeCobro(71000, 3, 21));
+});

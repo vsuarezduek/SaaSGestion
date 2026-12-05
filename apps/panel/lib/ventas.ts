@@ -6,7 +6,7 @@ import { cajaEn } from './cajas.ts';
 import { conTenant } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaMedioPago, esquemaNotaCredito, esquemaNotaCreditoLibre, esquemaVenta, primerError, type Borrador } from './validacion.ts';
-import { aCentavos, calcularVenta, comisionDeCobro, comprobantesDeVenta, deCentavos, discriminaIva, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
+import { aCentavos, calcularVenta, comisionDeCobro, repartirCobro, comprobantesDeVenta, deCentavos, formatearPesos, discriminaIva, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
 import { condicionDelComercio } from './empresa.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,23 +198,38 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
     }
     const descuentoPctGuardado = d.totalFinal !== null ? (calc.subtotal > 0 ? Math.round((calc.descuentoTotal / calc.subtotal) * 10000) / 100 : 0) : d.descuentoTotalPct;
 
-    // Forma de cobro
-    let cajaDestino: Awaited<ReturnType<typeof cajaEn>> | null = null;
-    let medio: { id: string; comision_pct: string; iva_comision: string } | null = null;
-    let comision = 0;
+    // Forma de cobro: cuenta corriente, o uno o dos pagos (D-046), cada uno con su medio, su caja (abierta) y su comisión.
+    type Pago = { medioId: string; caja: Awaited<ReturnType<typeof cajaEn>>; importe: number; comision: number };
+    const pagos: Pago[] = [];
     if (d.cobro.tipo === 'cuenta_corriente') {
       if (!cli.rows[0].cc) throw new ErrorDeUsuario('La categoría de este cliente no tiene cuenta corriente habilitada');
     } else {
-      const m = await c.query<{ id: string; comision_pct: string; iva_comision: string }>(
-        `SELECT m.id, m.comision_pct::text, m.iva_comision::text FROM medios_pago m
-          WHERE m.id = $1 AND m.activo AND EXISTS (SELECT 1 FROM medio_pago_cajas x WHERE x.medio_id = m.id AND x.caja_id = $2)`,
-        [d.cobro.medioPagoId, d.cobro.cajaId]);
-      if (!m.rows[0]) throw new ErrorDeUsuario('Ese medio de pago no está habilitado para esa caja');
-      medio = m.rows[0];
-      cajaDestino = await cajaEn(c, s, d.cobro.cajaId);
-      if (!cajaDestino.turnoId) throw new ErrorDeUsuario(`La caja ${cajaDestino.nombre} está cerrada: abrila para cobrar`);
-      comision = comisionDeCobro(calc.total, Number(medio.comision_pct), Number(medio.iva_comision));
+      const pedidos: { medioPagoId: string; cajaId: string; importe: number }[] = [];
+      if (d.cobro.segundo) {
+        let partes: [number, number];
+        try { partes = repartirCobro(calc.total, aCentavos(d.cobro.segundo.importe)); }
+        catch (e) { throw new ErrorDeUsuario(e instanceof Error ? e.message : 'El 2.º pago es inválido'); }
+        pedidos.push({ medioPagoId: d.cobro.medioPagoId, cajaId: d.cobro.cajaId, importe: partes[0] });
+        pedidos.push({ medioPagoId: d.cobro.segundo.medioPagoId, cajaId: d.cobro.segundo.cajaId, importe: partes[1] });
+        if (d.cobro.segundo.medioPagoId === d.cobro.medioPagoId && d.cobro.segundo.cajaId === d.cobro.cajaId) {
+          throw new ErrorDeUsuario('Los 2 pagos tienen el mismo medio y la misma caja: cobralo como un solo pago');
+        }
+      } else {
+        pedidos.push({ medioPagoId: d.cobro.medioPagoId, cajaId: d.cobro.cajaId, importe: calc.total });
+      }
+      for (const [i, x] of pedidos.entries()) {
+        const cual = pedidos.length > 1 ? ` (${i + 1}.º pago)` : '';
+        const m = await c.query<{ id: string; comision_pct: string; iva_comision: string }>(
+          `SELECT m.id, m.comision_pct::text, m.iva_comision::text FROM medios_pago m
+            WHERE m.id = $1 AND m.activo AND EXISTS (SELECT 1 FROM medio_pago_cajas x WHERE x.medio_id = m.id AND x.caja_id = $2)`,
+          [x.medioPagoId, x.cajaId]);
+        if (!m.rows[0]) throw new ErrorDeUsuario(`Ese medio de pago no está habilitado para esa caja${cual}`);
+        const caja = await cajaEn(c, s, x.cajaId);
+        if (!caja.turnoId) throw new ErrorDeUsuario(`La caja ${caja.nombre} está cerrada: abrila para cobrar`);
+        pagos.push({ medioId: m.rows[0].id, caja, importe: x.importe, comision: comisionDeCobro(x.importe, Number(m.rows[0].comision_pct), Number(m.rows[0].iva_comision)) });
+      }
     }
+    const comision = pagos.reduce((a, p) => a + p.comision, 0);
 
     const numero = await siguienteNumero(c);
     // Edición de una venta cerrada: la vieja se anula (con sus movimientos inversos) y esta la reemplaza, en la misma transacción.
@@ -230,7 +245,7 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
                            total, iva_incluido, en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id)
        VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, $4, $5, $6, COALESCE($7::timestamptz, now()), $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
       [numero, d.clave, d.clienteId, d.comprobante, d.nroComprobante, d.listaId, d.fecha, descuentoPctGuardado, deCentavos(calc.subtotal), deCentavos(calc.descuentoTotal),
-       deCentavos(calc.total), deCentavos(calc.ivaIncluido), d.cobro.tipo === 'cuenta_corriente', medio?.id ?? null, cajaDestino?.id ?? null, deCentavos(comision), d.nota, s.usuarioId],
+       deCentavos(calc.total), deCentavos(calc.ivaIncluido), d.cobro.tipo === 'cuenta_corriente', pagos[0]?.medioId ?? null, pagos[0]?.caja.id ?? null, deCentavos(comision), d.nota, s.usuarioId],
     );
     const ventaId = vr.rows[0]!.id;
     if (d.abiertaId) {
@@ -254,19 +269,27 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       }
     }
 
-    if (cajaDestino && calc.total > 0) { // una venta de $0 (todo descontado) no mueve la caja
-      const fecha = d.fecha;
+    for (const [i, p] of pagos.entries()) {
       await c.query(
-        `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, venta_id, fecha)
-         VALUES (app.tenant_id(), $1, $2, 'cobro_venta', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
-        [cajaDestino.id, cajaDestino.turnoId, deCentavos(calc.total), `Venta N° ${numero}`, s.usuarioId, ventaId, fecha],
-      );
-      if (comision > 0) {
+        `INSERT INTO venta_pagos (tenant_id, venta_id, orden, medio_pago_id, caja_id, importe, comision) VALUES (app.tenant_id(), $1, $2, $3, $4, $5, $6)`,
+        [ventaId, i + 1, p.medioId, p.caja.id, deCentavos(p.importe), deCentavos(p.comision)]);
+    }
+    if (pagos.length && calc.total > 0) { // una venta de $0 (todo descontado) no mueve la caja
+      const fecha = d.fecha;
+      for (const [i, p] of pagos.entries()) {
+        const cual = pagos.length > 1 ? ` (${i + 1}.º pago)` : '';
         await c.query(
           `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, venta_id, fecha)
-           VALUES (app.tenant_id(), $1, $2, 'comision_venta', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
-          [cajaDestino.id, cajaDestino.turnoId, deCentavos(-comision), `Comisión venta N° ${numero}`, s.usuarioId, ventaId, fecha],
+           VALUES (app.tenant_id(), $1, $2, 'cobro_venta', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
+          [p.caja.id, p.caja.turnoId, deCentavos(p.importe), `Venta N° ${numero}${cual}`, s.usuarioId, ventaId, fecha],
         );
+        if (p.comision > 0) {
+          await c.query(
+            `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, venta_id, fecha)
+             VALUES (app.tenant_id(), $1, $2, 'comision_venta', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
+            [p.caja.id, p.caja.turnoId, deCentavos(-p.comision), `Comisión venta N° ${numero}${cual}`, s.usuarioId, ventaId, fecha],
+          );
+        }
       }
     } else if (calc.total > 0) {
       await c.query(
@@ -282,7 +305,7 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
              AND (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = p.id) < 0 ORDER BY lower(p.nombre)`, [ids])
       : { rows: [] as { nombre: string }[] };
 
-    await auditar(c, s.usuarioId, 'cerrar', 'venta', { numero, cliente: d.clienteId, total: deCentavos(calc.total), comprobante: d.comprobante, cobro: d.cobro.tipo, reemplaza: reemplazada }, { entidadId: ventaId });
+    await auditar(c, s.usuarioId, 'cerrar', 'venta', { numero, cliente: d.clienteId, total: deCentavos(calc.total), comprobante: d.comprobante, cobro: d.cobro.tipo, pagos: pagos.length, reemplaza: reemplazada }, { entidadId: ventaId });
     return { id: ventaId, numero, total: deCentavos(calc.total), comision: deCentavos(comision), avisosStock: neg.rows.map((f) => f.nombre), repetida: false };
   });
 }
@@ -300,16 +323,29 @@ export async function listarVentas(s: SesionActiva, f: { q?: string; limite?: nu
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
       `SELECT v.id, v.numero, v.fecha, c.nombre AS cliente, v.comprobante, v.total::text, v.estado,
-              CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') END AS cobro
+              CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') END AS cobro,
+              (SELECT json_agg(json_build_object('medio', pm.nombre, 'caja', pk.nombre, 'importe', p.importe::text, 'comision', p.comision::text) ORDER BY p.orden)
+                 FROM venta_pagos p JOIN medios_pago pm ON pm.id = p.medio_pago_id JOIN cajas pk ON pk.id = p.caja_id WHERE p.venta_id = v.id) AS pagos
          FROM ventas v JOIN clientes c ON c.id = v.cliente_id LEFT JOIN medios_pago m ON m.id = v.medio_pago_id LEFT JOIN cajas k ON k.id = v.caja_id
         ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''} ORDER BY v.numero DESC LIMIT ${Math.min(Math.max(f.limite ?? 10, 1), 200)}`,
       params,
     );
-    return r.rows.map((x) => ({ id: x.id, numero: x.numero, fecha: x.fecha, cliente: x.cliente, comprobante: x.comprobante, total: x.total, estado: x.estado, cobro: x.cobro }));
+    return r.rows.map((x) => ({ id: x.id, numero: x.numero, fecha: x.fecha, cliente: x.cliente, comprobante: x.comprobante, total: x.total, estado: x.estado, cobro: textoCobro(x.cobro, x.pagos) }));
   });
 }
 
+export interface PagoVenta { medio: string; caja: string; importe: string; comision: string }
+const pagosDe = (x: unknown): PagoVenta[] => (Array.isArray(x) ? (x as PagoVenta[]) : []);
+/** «Efectivo · Caja» con un pago; con 2 medios (D-046), cada uno con su importe: «Efectivo · Caja $ 1.000,00 + Tarjeta · Banco $ 500,00». */
+function textoCobro(base: string, pagos: unknown): string {
+  const L = pagosDe(pagos);
+  if (L.length < 2) return base;
+  return L.map((p) => `${p.medio} · ${p.caja} ${formatearPesos(aCentavos(p.importe))}`).join(' + ');
+}
+
 export interface DetalleVenta extends FilaVenta {
+  /** Los pagos de la venta (uno o dos), vacío si quedó en cuenta corriente. */
+  pagos: PagoVenta[];
   nroComprobante: string | null; subtotal: string; descuentoTotal: string; descuentoPct: string; ivaIncluido: string; comision: string; nota: string | null; usuario: string | null;
   clienteId: string; lista: string | null; motivoAnulacion: string | null; anuladaEn: Date | null;
   origen: { id: string; numero: number } | null; notasCredito: { id: string; numero: number; total: string }[];
@@ -323,7 +359,9 @@ export async function obtenerVenta(s: SesionActiva, id: string): Promise<Detalle
     const r = await c.query(
       `SELECT v.*, v.total::text AS total_t, v.subtotal::text AS subtotal_t, v.descuento_total::text AS dtotal_t, v.descuento_pct::text AS dpct_t, v.iva_incluido::text AS iva_t, v.comision::text AS com_t,
               c.nombre AS cliente, u.nombre AS usuario, l.nombre AS lista,
-              CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') END AS cobro
+              CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') END AS cobro,
+              (SELECT json_agg(json_build_object('medio', pm.nombre, 'caja', pk.nombre, 'importe', p.importe::text, 'comision', p.comision::text) ORDER BY p.orden)
+                 FROM venta_pagos p JOIN medios_pago pm ON pm.id = p.medio_pago_id JOIN cajas pk ON pk.id = p.caja_id WHERE p.venta_id = v.id) AS pagos
          FROM ventas v JOIN clientes c ON c.id = v.cliente_id LEFT JOIN usuarios u ON u.id = v.usuario_id LEFT JOIN listas_precios l ON l.id = v.lista_id
          LEFT JOIN medios_pago m ON m.id = v.medio_pago_id LEFT JOIN cajas k ON k.id = v.caja_id WHERE v.id = $1`, [id]);
     const f = r.rows[0];
@@ -334,7 +372,7 @@ export async function obtenerVenta(s: SesionActiva, id: string): Promise<Detalle
     const ncs = await c.query<{ id: string; numero: number; total: string }>("SELECT id, numero, total::text FROM ventas WHERE venta_origen_id = $1 AND estado = 'cerrada' ORDER BY numero", [id]);
     return {
       origen, notasCredito: ncs.rows,
-      id: f.id, numero: f.numero, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, comprobante: f.comprobante, total: f.total_t, estado: f.estado, cobro: f.cobro,
+      id: f.id, numero: f.numero, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, comprobante: f.comprobante, total: f.total_t, estado: f.estado, cobro: textoCobro(f.cobro, f.pagos), pagos: pagosDe(f.pagos),
       nroComprobante: f.nro_comprobante, subtotal: f.subtotal_t, descuentoTotal: f.dtotal_t, descuentoPct: f.dpct_t, ivaIncluido: f.iva_t, comision: f.com_t, nota: f.nota, usuario: f.usuario, lista: f.lista, motivoAnulacion: f.motivo_anulacion, anuladaEn: f.anulada_en,
       renglones: rg.rows.map((x) => ({ descripcion: x.descripcion, cantidad: x.cantidad, precio: x.precio, descuentoPct: x.descuento_pct, iva: x.iva, total: x.total, ivaIncluido: x.iva_incluido })),
     };
@@ -506,6 +544,10 @@ async function registrarNotaCredito(c: PoolClient, s: SesionActiva, p: DatosRegi
      d.cobro.tipo === 'cuenta_corriente', medioId, cajaDestino?.id ?? null, d.nota, s.usuarioId, origen?.id ?? null],
   );
   const ncId = vr.rows[0]!.id;
+  if (cajaDestino && medioId) {
+    await c.query(`INSERT INTO venta_pagos (tenant_id, venta_id, orden, medio_pago_id, caja_id, importe, comision) VALUES (app.tenant_id(), $1, 1, $2, $3, $4, 0)`,
+      [ncId, medioId, cajaDestino.id, deCentavos(calc.total)]);
+  }
   for (const [i, l] of lineas.entries()) {
     const k = calc.renglones[i]!;
     await c.query(
@@ -604,10 +646,14 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
     const x = cl.rows[0];
     if (!x) return null;
     const pct = String(Number(f.dpct_t));
+    const pg = await c.query<{ medio_pago_id: string; caja_id: string; importe: string }>(
+      'SELECT medio_pago_id, caja_id, importe::text FROM venta_pagos WHERE venta_id = $1 AND orden = 2', [ventaId]);
+    const p2 = pg.rows[0];
     const datos: Borrador = {
       clienteId: f.cliente_id, comprobante: f.comprobante, nroComprobante: f.nro_comprobante ?? '', listaId: f.lista_id, fecha: ARG(f.fecha),
       modoDesc: 'pct', descTotal: pct, totalFinal: '', cobroTipo: f.en_cuenta_corriente ? 'cuenta_corriente' : 'caja',
       medioId: f.medio_pago_id ?? '', cajaId: f.caja_id ?? '', nota: f.nota ?? '', total: f.total_t, pedido: false, entrega: '',
+      pago2Medio: p2?.medio_pago_id ?? '', pago2Caja: p2?.caja_id ?? '', pago2Importe: p2?.importe ?? '',
       // Al anular la original, lo vendido vuelve al stock: el aviso de stock negativo se calcula con eso ya devuelto.
       renglones: rg.rows.map((r) => ({
         productoId: r.producto_id, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, descuentoPct: String(Number(r.descuento_pct)), iva: Number(r.iva),

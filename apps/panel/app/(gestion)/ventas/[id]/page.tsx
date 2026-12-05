@@ -38,7 +38,11 @@ export default async function Venta({ params, searchParams }: { params: Promise<
         <div><b>Cliente:</b> <Link href={`/clientes/${v.clienteId}`} style={{ color: '#1c9764' }}>{v.cliente}</Link></div>
         <div><b>Fecha:</b> {v.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</div>
         <div><b>Comprobante:</b> {ETIQUETAS[v.comprobante] ?? v.comprobante}{v.nroComprobante ? ` N° ${v.nroComprobante}` : ''}</div>
-        <div><b>{esNota ? 'Devolución:' : 'Cobro:'}</b> {v.cobro}{aCentavos(v.comision) > 0 ? ` (comisión ${$(v.comision)})` : ''}</div>
+        {v.pagos.length > 1
+          ? v.pagos.map((p, i) => (
+              <div key={i}><b>Pago {i + 1}:</b> {p.medio} · {p.caja} · {$(p.importe)}{aCentavos(p.comision) > 0 ? ` (comisión ${$(p.comision)})` : ''}</div>
+            ))
+          : <div><b>{esNota ? 'Devolución:' : 'Cobro:'}</b> {v.cobro}{aCentavos(v.comision) > 0 ? ` (comisión ${$(v.comision)})` : ''}</div>}
         {v.lista && <div><b>Lista de precios:</b> {v.lista}</div>}
         {v.usuario && <div><b>Cargó:</b> {v.usuario}</div>}
       </div>

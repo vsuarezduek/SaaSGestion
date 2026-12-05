@@ -74,3 +74,12 @@ export function comisionDeCobro(total: Centavos, porcentaje: number, ivaSobreCom
   validarPct(ivaSobreComision);
   return Number(dividir(BigInt(total) * bp(porcentaje) * (10000n + bp(ivaSobreComision)), 100_000_000n));
 }
+
+/** Reparte el cobro de una venta en dos medios (D-046): el 2.º pago lo elige quien vende y el 1.º es lo que falta para el total.
+ *  El 2.º tiene que ser mayor a $0 y menor al total (si fuera igual, sería un solo medio). Todo en centavos enteros: la suma es exacta. */
+export function repartirCobro(total: Centavos, segundo: Centavos): [Centavos, Centavos] {
+  if (!Number.isInteger(total) || !Number.isInteger(segundo)) throw new RangeError('Importe inválido');
+  if (segundo <= 0) throw new RangeError('El 2.º pago tiene que ser mayor a $ 0');
+  if (segundo >= total) throw new RangeError('El 2.º pago tiene que ser menor al total de la venta');
+  return [total - segundo, segundo];
+}

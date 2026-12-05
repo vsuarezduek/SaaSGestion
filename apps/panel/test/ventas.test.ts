@@ -11,7 +11,7 @@ import { ErrorDePermiso } from '../lib/permisos.ts';
 import { guardarCategoria, guardarCliente, listarClientes, obtenerCliente, ultimosClientesConOperaciones } from '../lib/personas.ts';
 import { registrarStock, revertirStock } from '../lib/stock.ts';
 import {
-  anularVenta, buscarClientesParaVenta, clienteParaVenta, buscarProductosParaVenta, cerrarVenta, guardarMedioDePago, listarVentas, obtenerVenta,
+  anularVenta, buscarClientesParaVenta, clienteParaVenta, buscarProductosParaVenta, cerrarVenta, datosParaEditar, guardarMedioDePago, listarVentas, obtenerVenta,
 } from '../lib/ventas.ts';
 
 const sufijo = Date.now().toString(36);
@@ -402,4 +402,66 @@ test('la condición fiscal del comercio decide el comprobante: Factura A/B si di
   await assert.rejects(venta(A, { ...cc, comprobante: 'factura_c' }), ErrorDeUsuario);
   const b = await venta(A, { ...cc, comprobante: 'factura_b' });
   assert.equal(b.repetida, false);
+});
+
+// ───────── Pago con 2 medios (D-046) ─────────
+const dosMedios = (importe: string, over: Record<string, unknown> = {}) =>
+  ({ tipo: 'caja', medioPagoId: medioEfectivo, cajaId: efectivo, segundo: { medioPagoId: medioTarjeta, cajaId: banco, importe }, ...over });
+
+test('2 medios: cada pago entra en su caja con su comisión y la suma es el total', async () => {
+  const ef0 = Number(await saldoCaja(A, efectivo)), bc0 = Number(await saldoCaja(A, banco));
+  const r = await venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '3')], cobro: dosMedios('1000') }); // total 3000: 2000 efectivo + 1000 tarjeta
+  assert.equal(r.comision, '36.30');                       // solo el 2.º pago (tarjeta) paga comisión: 1000 × 3 % × 1,21
+  assert.equal(Number((Number(await saldoCaja(A, efectivo)) - ef0).toFixed(2)), 2000);
+  assert.equal(Number((Number(await saldoCaja(A, banco)) - bc0).toFixed(2)), 963.7);
+  const pg = await conTenant(A.tenantId, (c) => c.query('SELECT orden, caja_id, importe::text, comision::text FROM venta_pagos WHERE venta_id = $1 ORDER BY orden', [r.id]));
+  assert.deepEqual(pg.rows.map((x) => [x.orden, x.caja_id, x.importe, x.comision]), [[1, efectivo, '2000.00', '0.00'], [2, banco, '1000.00', '36.30']]);
+  const m = await conTenant(A.tenantId, (c) => c.query('SELECT caja_id, tipo, importe::text FROM caja_movimientos WHERE venta_id = $1 ORDER BY id', [r.id]));
+  assert.deepEqual(m.rows.map((x) => [x.caja_id, x.tipo, x.importe]), [[efectivo, 'cobro_venta', '2000.00'], [banco, 'cobro_venta', '1000.00'], [banco, 'comision_venta', '-36.30']]);
+  const v = await obtenerVenta(A, r.id);
+  assert.equal(v?.pagos.length, 2);
+  assert.match(v!.cobro, /Efectivo · Efectivo .* \+ Tarjeta · Banco /);
+});
+
+test('2 medios: un solo medio también queda registrado como pago, y cuenta corriente no tiene pagos', async () => {
+  const r = await venta(A, { clienteId: consumidor });
+  const pg = await conTenant(A.tenantId, (c) => c.query('SELECT orden, importe::text FROM venta_pagos WHERE venta_id = $1', [r.id]));
+  assert.deepEqual(pg.rows.map((x) => [x.orden, x.importe]), [[1, '1000.00']]);
+  const cc = await venta(A, { clienteId: clienteCC, cobro: { tipo: 'cuenta_corriente' } });
+  assert.equal((await conTenant(A.tenantId, (c) => c.query('SELECT 1 FROM venta_pagos WHERE venta_id = $1', [cc.id]))).rowCount, 0);
+});
+
+test('2 medios: el 2.º pago tiene que ser mayor a $0 y menor al total, distinto del 1.º y en una caja abierta', async () => {
+  await assert.rejects(venta(A, { clienteId: consumidor, cobro: dosMedios('1000') }), /menor al total/);     // total 1000
+  await assert.rejects(venta(A, { clienteId: consumidor, cobro: dosMedios('1500') }), /menor al total/);
+  await assert.rejects(venta(A, { clienteId: consumidor, cobro: dosMedios('0') }), ErrorDeUsuario);
+  await assert.rejects(venta(A, { clienteId: consumidor, cobro: dosMedios('100', { medioPagoId: medioTarjeta, cajaId: banco }) }), /mismo medio/);
+  await assert.rejects(venta(A, { clienteId: consumidor, cobro: { ...dosMedios('100'), segundo: { medioPagoId: medioTarjeta, cajaId: efectivo, importe: '100' } } }), /no está habilitado/);
+  const c = await guardarCaja(A, null, { nombre: 'Cerrada 2', tipo: 'digital', impuestoTransaccion: 0 });
+  const m = await guardarMedioDePago(A, null, { nombre: 'QR', comisionPct: 0, ivaComision: 21, cajaIds: [c] });
+  await assert.rejects(venta(A, { clienteId: consumidor, cobro: { ...dosMedios('100'), segundo: { medioPagoId: m, cajaId: c, importe: '100' } } }), /está cerrada/);
+  // Nada quedó a medias.
+  const n = await conTenant(A.tenantId, (k) => k.query("SELECT count(*)::int AS n FROM caja_movimientos WHERE caja_id = $1", [c]));
+  assert.equal(n.rows[0].n, 0);
+});
+
+test('2 medios: anular la venta revierte los dos cobros y la comisión', async () => {
+  const ef0 = Number(await saldoCaja(A, efectivo)), bc0 = Number(await saldoCaja(A, banco));
+  const r = await venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '2')], cobro: dosMedios('500') });
+  await anularVenta(A, r.id, 'Prueba de 2 medios');
+  assert.equal(Number(await saldoCaja(A, efectivo)), ef0);
+  assert.equal(Number(await saldoCaja(A, banco)), bc0);
+  const rev = await conTenant(A.tenantId, (c) => c.query("SELECT count(*)::int AS n FROM caja_movimientos WHERE venta_id = $1 AND tipo = 'reversion'", [r.id]));
+  assert.equal(rev.rows[0].n, 3);
+  // El pago es libro: no se modifica ni se borra.
+  await assert.rejects(conTenant(A.tenantId, (c) => c.query('UPDATE venta_pagos SET importe = 1 WHERE venta_id = $1', [r.id])));
+  await assert.rejects(conTenant(A.tenantId, (c) => c.query('DELETE FROM venta_pagos WHERE venta_id = $1', [r.id])));
+});
+
+test('2 medios: al editar una venta se recupera el 2.º pago, y otro comercio no ve los pagos', async () => {
+  const r = await venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '2')], cobro: dosMedios('750') });
+  const e = (await datosParaEditar(A, r.id))!;
+  assert.deepEqual([e.datos.pago2Medio, e.datos.pago2Caja, e.datos.pago2Importe], [medioTarjeta, banco, '750.00']);
+  const otro = await conTenant(B.tenantId, (c) => c.query('SELECT 1 FROM venta_pagos WHERE venta_id = $1', [r.id]));
+  assert.equal(otro.rowCount, 0);
 });

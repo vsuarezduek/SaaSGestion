@@ -242,7 +242,12 @@ export const esquemaVenta = z.object({
     .min(1, 'Agregá al menos un producto')
     .max(200, 'Demasiados renglones'),
   cobro: z.discriminatedUnion('tipo', [
-    z.object({ tipo: z.literal('caja'), medioPagoId: z.string().uuid('Elegí el medio de pago'), cajaId: z.string().uuid('Elegí la caja') }),
+    z.object({
+      tipo: z.literal('caja'), medioPagoId: z.string().uuid('Elegí el medio de pago'), cajaId: z.string().uuid('Elegí la caja'),
+      // 2.º medio de pago (D-046): su importe; el 1.º pago es lo que falta para el total.
+      segundo: z.object({ medioPagoId: z.string().uuid('Elegí el medio del 2.º pago'), cajaId: z.string().uuid('Elegí la caja del 2.º pago'), importe: importePositivo('El 2.º pago') })
+        .nullable().default(null),
+    }),
     z.object({ tipo: z.literal('cuenta_corriente') }),
   ]),
 });
@@ -417,6 +422,10 @@ export const esquemaBorrador = z.object({
   cobroTipo: z.enum(['caja', 'cuenta_corriente']),
   medioId: corto(40),
   cajaId: corto(40),
+  // 2.º medio de pago (D-046): vacíos = un solo medio.
+  pago2Medio: corto(40).default(''),
+  pago2Caja: corto(40).default(''),
+  pago2Importe: corto(20).default(''),
   nota: corto(500),
   total: corto(20),                                    // estimado, para mostrar en la lista
   pedido: z.boolean().default(false),                  // true = pedido de cliente (se entrega más adelante)
