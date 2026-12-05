@@ -59,6 +59,11 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [cobroTipo, setCobroTipo] = useState<'caja' | 'cuenta_corriente'>(ini?.cobroTipo ?? (enCuentaCorrienteInicial ? 'cuenta_corriente' : 'caja'));
   const [medioId, setMedioId] = useState(ini?.medioId ?? '');
   const [cajaId, setCajaId] = useState(ini?.cajaId ?? '');
+  // 2.º medio de pago (D-046): se carga su importe; el 1.º pago es lo que falta para el total.
+  const [dosMedios, setDosMedios] = useState(Boolean(ini?.pago2Medio || ini?.pago2Importe));
+  const [medio2Id, setMedio2Id] = useState(ini?.pago2Medio ?? '');
+  const [caja2Id, setCaja2Id] = useState(ini?.pago2Caja ?? '');
+  const [importe2, setImporte2] = useState(ini?.pago2Importe ?? '');
   const [nota, setNota] = useState(ini?.nota ?? '');
   const [esPedido, setEsPedido] = useState(ini?.pedido ?? false);
   const [entrega] = useState(ini?.entrega ?? ''); // ya no se edita desde la venta; se conserva si venía de un pedido
@@ -73,6 +78,11 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   // En el orden de preferencia del medio: la primera se propone sola.
   const cajasDeMedio = (m: { cajaIds: string[] } | null | undefined) => (m ? m.cajaIds.map((id) => cajas.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c)) : []);
   const cajasDelMedio = cajasDeMedio(medio);
+  const medio2 = medios.find((m) => m.id === medio2Id) ?? null;
+  const cajasDelMedio2 = cajasDeMedio(medio2);
+  const usaDos = cobroTipo === 'caja' && dosMedios;
+  const imp2 = usaDos ? normalizarImporte(importe2 || '') : null;
+  const centavos2 = imp2 !== null && !imp2.startsWith('-') ? aCentavos(imp2) : 0;
 
   const calculo = useMemo(() => {
     try {
@@ -86,12 +96,17 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
       const tf = pideTotal ? normalizarImporte(totalFinal) : null;
       if (pideTotal && tf === null) throw new Error('total inválido');
       const v = calcularVenta(entrada, tf !== null ? { totalFinal: aCentavos(tf) } : modoDesc === 'pct' ? pctNum(descTotal) : 0);
-      const comision = cobroTipo === 'caja' && medio ? comisionDeCobro(v.total, medio.comisionPct, medio.ivaComision) : 0;
-      return { v, comision, ok: true as const };
+      // Con 2 medios, cada parte paga la comisión de su medio.
+      const parte1 = usaDos && centavos2 > 0 && centavos2 < v.total ? v.total - centavos2 : v.total;
+      const parte2 = v.total - parte1;
+      const comision = cobroTipo === 'caja'
+        ? (medio ? comisionDeCobro(parte1, medio.comisionPct, medio.ivaComision) : 0) + (parte2 > 0 && medio2 ? comisionDeCobro(parte2, medio2.comisionPct, medio2.ivaComision) : 0)
+        : 0;
+      return { v, comision, parte1, parte2, ok: true as const };
     } catch {
       return { ok: false as const };
     }
-  }, [renglones, modoDesc, descTotal, totalFinal, cobroTipo, medio]);
+  }, [renglones, modoDesc, descTotal, totalFinal, cobroTipo, medio, usaDos, centavos2, medio2]);
   const pctEquivalente = calculo.ok && calculo.v.subtotal > 0 ? Math.round((calculo.v.descuentoTotal / calculo.v.subtotal) * 10000) / 100 : 0;
   const alternarDescuento = () => {
     if (modoDesc === 'pct') { setTotalFinal(calculo.ok ? deCentavos(calculo.v.total) : ''); setModoDesc('total'); }
@@ -107,7 +122,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const cola = useRef<Promise<unknown>>(Promise.resolve());
   const [guardado, setGuardado] = useState<string>(abierta ? 'Venta abierta recuperada' : '');
   const borrador: Borrador = {
-    clienteId: cliente.id, comprobante, nroComprobante, listaId: listaId || null, fecha, modoDesc, descTotal, totalFinal, cobroTipo, medioId, cajaId, nota, pedido: esPedido, entrega: esPedido ? entrega : '',
+    clienteId: cliente.id, comprobante, nroComprobante, listaId: listaId || null, fecha, modoDesc, descTotal, totalFinal, cobroTipo, medioId, cajaId,
+    pago2Medio: usaDos ? medio2Id : '', pago2Caja: usaDos ? caja2Id : '', pago2Importe: usaDos ? importe2 : '', nota, pedido: esPedido, entrega: esPedido ? entrega : '',
     total: calculo.ok ? deCentavos(calculo.v.total) : '0',
     renglones: renglones.map((r) => ({ productoId: r.productoId, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, descuentoPct: r.descuentoPct, iva: r.iva, stock: r.stock })),
   };
@@ -226,12 +242,19 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
       setMsg(null);
       if (cobroTipo === 'caja' && !medioId) { setMsg('Elegí el medio de pago'); return; }
       if (cobroTipo === 'caja' && !cajaId) { setMsg(medio && cajasDelMedio.length === 0 ? 'No hay cajas abiertas para ese medio de pago. Abrí una caja o elegí otro medio.' : 'Elegí la caja donde entra el cobro'); return; }
+      if (usaDos) {
+        if (!medio2Id) { setMsg('Elegí el medio del 2.º pago'); return; }
+        if (!caja2Id) { setMsg('Elegí la caja del 2.º pago'); return; }
+        if (!(centavos2 > 0)) { setMsg('Cargá el importe del 2.º pago'); return; }
+        if (calculo.ok && centavos2 >= calculo.v.total) { setMsg('El 2.º pago tiene que ser menor al total de la venta'); return; }
+      }
       detenido.current = true;          // ya no se guarda como borrador: se está cerrando
       await cola.current;               // si había un guardado en curso, que termine antes
       const r = await cerrarVentaAccion({
         clave, abiertaId: abiertaRef.current, reemplazaVentaId: edicion?.ventaId ?? null, clienteId: cliente.id, comprobante, nroComprobante, listaId: listaId || null, fecha, descuentoTotalPct: modoDesc === 'pct' ? pctNum(descTotal) : 0, totalFinal: modoDesc === 'total' && totalFinal.trim() !== '' ? totalFinal : null, nota,
         renglones: renglones.map((x) => ({ productoId: x.productoId, descripcion: x.descripcion, cantidad: x.cantidad, precio: x.precio, descuentoPct: pctNum(x.descuentoPct), iva: x.iva })),
-        cobro: cobroTipo === 'cuenta_corriente' ? { tipo: 'cuenta_corriente' } : { tipo: 'caja', medioPagoId: medioId, cajaId },
+        cobro: cobroTipo === 'cuenta_corriente' ? { tipo: 'cuenta_corriente' }
+          : { tipo: 'caja', medioPagoId: medioId, cajaId, segundo: usaDos ? { medioPagoId: medio2Id, cajaId: caja2Id, importe: importe2 } : null },
       });
       if (r.error) { detenido.current = !!edicion; setMsg(r.error); return; }
       router.push(`/ventas/${r.id}${r.avisosStock?.length ? `?avisos=${encodeURIComponent(r.avisosStock.join(', '))}` : ''}`);
@@ -368,6 +391,37 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
                 </select>
               </label>
               {medio && cajasDelMedio.length === 0 && <span style={{ color: '#b4571a', fontSize: 13 }}>No hay cajas abiertas habilitadas para este medio.</span>}
+              {!dosMedios && (
+                <div style={{ flex: '1 1 100%' }}>
+                  <button type="button" style={{ ...botonSecundario, padding: '4px 10px' }}
+                    onClick={() => { const m = medios.find((x) => x.id !== medioId) ?? null; setDosMedios(true); setMedio2Id(m?.id ?? ''); setCaja2Id(cajasDeMedio(m)[0]?.id ?? ''); setImporte2(''); }}>
+                    + Pagar con 2 medios
+                  </button>
+                </div>
+              )}
+              {dosMedios && (
+                <>
+                  <label style={{ ...etiqueta, flex: '1 1 120px', marginBottom: 0 }}>2.º pago: importe
+                    <input style={campo} inputMode="decimal" value={importe2} onChange={(e) => setImporte2(e.target.value)} />
+                  </label>
+                  <label style={{ ...etiqueta, flex: '1 1 160px', marginBottom: 0 }}>Medio del 2.º pago
+                    <select style={campo} value={medio2Id} onChange={(e) => { setMedio2Id(e.target.value); setCaja2Id(cajasDeMedio(medios.find((m) => m.id === e.target.value))[0]?.id ?? ''); }}>
+                      <option value="">Elegir…</option>{medios.map((m) => (<option key={m.id} value={m.id}>{m.nombre}</option>))}
+                    </select>
+                  </label>
+                  <label style={{ ...etiqueta, flex: '1 1 160px', marginBottom: 0 }}>Caja del 2.º pago
+                    <select style={campo} value={caja2Id} onChange={(e) => setCaja2Id(e.target.value)}>
+                      <option value="">Elegir…</option>{cajasDelMedio2.map((c) => (<option key={c.id} value={c.id}>{c.nombre}</option>))}
+                    </select>
+                  </label>
+                  <div style={{ flex: '1 1 100%', fontSize: 13, color: '#5c6d66' }}>
+                    1.º pago: <b>{calculo.ok ? $(calculo.parte1) : '—'}</b> con {medio?.nombre ?? 'el 1.º medio'}
+                    {calculo.ok && centavos2 >= calculo.v.total && calculo.v.total > 0 && <span style={{ color: '#b4571a' }}> · el 2.º pago tiene que ser menor al total</span>}
+                    {' · '}<button type="button" style={{ background: 'none', border: 0, padding: 0, color: '#1c9764', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}
+                      onClick={() => { setDosMedios(false); setMedio2Id(''); setCaja2Id(''); setImporte2(''); }}>Quitar 2.º medio</button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>
