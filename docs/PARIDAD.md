@@ -1,6 +1,6 @@
 # Paridad: prototipo (artefacto) vs. sistema real
 
-Referencia: `prototipo/mistica.html` (versión 44 del artefacto, 29/10/2026). La meta de la Etapa 1 es que el sistema real haga **lo mismo que el prototipo** (ver `ESPECIFICACION.md`).
+Referencia: el artefacto «Mística Natural · Gestión». La copia `prototipo/mistica.html` del repo es la versión 44 (29/10/2026); el artefacto siguió creciendo hasta el 03/12/2026 (ver «Pendiente del artefacto actual» al final y `CAMBIOS-PROTOTIPO.md`). La meta de la Etapa 1 es que el sistema real haga **lo mismo que el prototipo** (ver `ESPECIFICACION.md`).
 Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 
 > **D-033:** menú reordenado, configuración en Ajustes, Estadísticas e Informes unificados, importar con vista previa y confirmación, eliminar producto.
@@ -121,7 +121,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Botones de sección arriba en Ajustes (Empresa, Usuarios, Clientes, Rubros, Retenciones…) | ✅ | D-041 |
 
 ## Orden sugerido
-> **Etapa 1 completa (D-041):** todo lo del prototipo está en el sistema real. Lo único pendiente es la facturación electrónica ARCA, que es de la etapa 3.
+> **Etapa 1 completa contra la versión 44 (D-041).** El relevamiento del 05/12/2026 contra el artefacto actual encontró 17 funciones pendientes: están en la sección siguiente, en orden de prioridad. Además queda la facturación electrónica ARCA (etapa 3).
 
 1. **Ventas, segunda entrega:** ✅ completa.
 2. **Compras** y **órdenes de pago** (espejo de ventas y recibos).
@@ -130,3 +130,26 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 5. **Inicio, estadísticas e informes.**
 6. **Cajas:** detalle de cierres con PDF/mail, reapertura.
 7. **Usuarios, permisos y PIN** (pantallas), empresa/logo.
+
+## Pendiente del artefacto actual (relevamiento 05/12/2026)
+Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad. ⚠️ = cambia el modelo de dinero, stock o cuenta corriente, o suma un servicio pago: se consulta antes de implementar.
+
+| # | Función | Estado | Nota |
+|---|---|---|---|
+| 1 | Pagar una venta con **2 medios de pago** (monto, medio y caja del 2.º pago; comisión de cada uno; detalle con Pago 1 y Pago 2) | ⬜ | ⚠️ Ya estaba en la v44 y no se había pasado |
+| 2 | **Revendedores**: proveedor revendedor con % de comisión, elegido en la venta; la comisión va a su cuenta corriente (al cargar o a medida que se cobra; sobre total con o sin IVA); tarjeta en la ficha, «Pagar comisiones», CSV; Ajustes → Revendedores; estadísticas | ⬜ | ⚠️ |
+| 3 | **Conciliación de cajas digitales**: caja destino y frecuencia, tildar movimientos, neto acreditado, diferencia con motivo, saldo de la app, historial, deshacer, CSV, aviso en el Inicio, conciliados bloqueados | ⬜ | Hoy existe el tipo «Digital», sin el flujo |
+| 4 | **Recibos de un comprobante** en el detalle de venta/compra y «Separar como recibo» | ⬜ | |
+| 5 | **Cierre de caja con resumen por concepto** (ventas por medio, cobros, pagos, comisiones, impuestos, transferencias, arqueo, anulaciones), tickets y ticket promedio | 🟡 | Hoy agrupa en ingresos, egresos y transferencias |
+| 6 | **Informes dentro de Ventas y Compras** (resumen, por medio, caja, usuario, cliente/proveedor, producto, tipo), con período y comprobantes al tocar | ⬜ | |
+| 7 | Estadísticas: **ingresos, egresos y ganancia** (líneas), **ventas por caja**, **tocar una barra abre los comprobantes** | ⬜ | |
+| 8 | **Historial del producto completo**: ventas, compras, elaboraciones y cambios de precio, costo, stock y datos, con usuario y origen; filtros | 🟡 | Hoy solo ventas y compras. Necesita tabla de cambios (migración aditiva) |
+| 9 | **Comentarios** en clientes y proveedores (con usuario y fecha), buscables | ⬜ | |
+| 10 | Ventas y compras **abiertas de esa persona** en su ficha | ⬜ | |
+| 11 | **Duplicar producto** (código siguiente con letra, copia la receta, stock 0) | ⬜ | |
+| 12 | **Código automático** al crear un producto sin código | ⬜ | |
+| 13 | **Listas para distribuidores**: precio por kg en productos por peso, teléfono al pie, columnas rubro/proveedor/costo | ⬜ | |
+| 14 | Filtro por **tipo de producto** en Productos | ⬜ | |
+| 15 | Movimiento de caja: otra punta de la transferencia; editar ambas puntas; pasar un movimiento a otra caja | ⬜ | En el sistema real, con movimientos inversos |
+| 16 | Atrás / Adelante con Alt + ← / → | 🟡 | El navegador lo hace; verificar pantallas con estado |
+| 17 | **«Preguntale a la IA»** en el Inicio (solo lectura, con permisos del usuario) | ⬜ | ⚠️ Usa la API de Claude (servicio pago) |
