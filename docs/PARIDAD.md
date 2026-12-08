@@ -56,6 +56,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Venta: cliente, comprobante, fecha, lista, renglones, ítem libre, descuento por renglón | ✅ | |
 | Medios de pago con cajas habilitadas y comisión; neto a cobrar | ✅ | |
 | Pagar con 2 medios de pago, cada uno con su caja y su comisión | ✅ | D-046 |
+| Revendedores con % de comisión acreditada en su cuenta corriente | ✅ | D-047 |
 | Transferencia elige automáticamente Alias Banco (primera caja preferida del medio) | ✅ | La primera caja que se tilda en el medio es la que se propone (D-030) |
 | Nueva venta: buscar cliente, alta en ventana emergente si no existe, comprobante y Continuar | ✅ | D-038 |
 | Cuenta corriente (solo si la categoría la permite) | ✅ | D-038: dentro de la venta, siempre visible y deshabilitada con la explicación si el cliente no la tiene |
@@ -138,7 +139,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | # | Función | Estado | Nota |
 |---|---|---|---|
 | 1 | Pagar una venta con **2 medios de pago** (monto, medio y caja del 2.º pago; comisión de cada uno; detalle con Pago 1 y Pago 2) | ✅ | D-046. Tabla `venta_pagos` (migración 0028) |
-| 2 | **Revendedores**: proveedor revendedor con % de comisión, elegido en la venta; la comisión va a su cuenta corriente (al cargar o a medida que se cobra; sobre total con o sin IVA); tarjeta en la ficha, «Pagar comisiones», CSV; Ajustes → Revendedores; estadísticas | ⬜ | ⚠️ |
+| 2 | **Revendedores**: proveedor revendedor con % de comisión, elegido en la venta; la comisión va a su cuenta corriente (al cargar o a medida que se cobra; sobre total con o sin IVA); tarjeta en la ficha, «Pagar comisiones», CSV; Ajustes → Revendedores; estadísticas | ✅ | D-047. Migración 0029. Se paga con la orden de pago de siempre |
 | 3 | **Conciliación de cajas digitales**: caja destino y frecuencia, tildar movimientos, neto acreditado, diferencia con motivo, saldo de la app, historial, deshacer, CSV, aviso en el Inicio, conciliados bloqueados | ⬜ | Hoy existe el tipo «Digital», sin el flujo |
 | 4 | **Recibos de un comprobante** en el detalle de venta/compra y «Separar como recibo» | ⬜ | |
 | 5 | **Cierre de caja con resumen por concepto** (ventas por medio, cobros, pagos, comisiones, impuestos, transferencias, arqueo, anulaciones), tickets y ticket promedio | 🟡 | Hoy agrupa en ingresos, egresos y transferencias |

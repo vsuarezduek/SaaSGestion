@@ -141,6 +141,7 @@ Mismo esquema que ventas, con proveedor y "pagar desde" en lugar de cobrar en.
 15. Un cliente/proveedor/producto "eliminado" se oculta pero conserva su historial.
 16. **El stock puede quedar negativo** (no se bloquea la venta), pero el sistema lo **alerta**: aviso al agregar el producto a la venta, y lista de productos con stock negativo en Inicio y en Productos.
 17. Una venta por caja puede cobrarse con **2 medios de pago** (D-046): el 2.º pago es mayor a $ 0 y menor al total, y el 1.º es lo que falta. Cada pago entra en su caja (abierta y habilitada para su medio) con su propia comisión; anular la venta revierte todos los pagos. No se combina con cuenta corriente.
+18. Una venta puede llevar un **revendedor** (proveedor marcado como tal) con su % de comisión, que propone su ficha y se puede cambiar en la venta (D-047). La comisión es lo que se le debe y va a su cuenta corriente, atada a la venta. Se calcula sobre el total sin IVA o con IVA, y en las ventas en cuenta corriente se acredita al cargar la venta o a medida que se cobra con recibos imputados a ella; las dos cosas son configuración del comercio y cada venta conserva las reglas con que se vendió. Una venta cobrada en caja acredita toda la comisión al cerrarse. Una nota de crédito descuenta la parte devuelta, anular un recibo o una nota de crédito la recalcula y anular la venta la revierte, siempre con movimientos nuevos. Se paga con orden de pago.
 
 ## 12. Pendiente / fuera del prototipo
 
