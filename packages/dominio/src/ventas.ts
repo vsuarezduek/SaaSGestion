@@ -83,3 +83,27 @@ export function repartirCobro(total: Centavos, segundo: Centavos): [Centavos, Ce
   if (segundo >= total) throw new RangeError('El 2.º pago tiene que ser menor al total de la venta');
   return [total - segundo, segundo];
 }
+
+export interface DatosComisionRevendedor {
+  total: Centavos; iva: Centavos;                   // de la venta
+  devuelto: Centavos; ivaDevuelto: Centavos;        // notas de crédito cerradas de esa venta
+  pct: number;                                      // % de comisión con que se vendió
+  base: 'sin_iva' | 'con_iva';
+  acredita: 'venta' | 'cobro';
+  enCuentaCorriente: boolean;
+  cobrado: Centavos;                                // recibos vigentes imputados a la venta (solo cuenta si quedó en cuenta corriente)
+}
+
+/** Comisión que le corresponde al revendedor por una venta (D-047), en centavos.
+ *  Sobre el total neto de notas de crédito, con o sin IVA. Si se acredita a medida que se cobra y la venta quedó en cuenta
+ *  corriente, solo la parte cobrada (recibos imputados a la venta, hasta el total). Redondeo al centavo, mitad hacia arriba. */
+export function comisionRevendedor(d: DatosComisionRevendedor): Centavos {
+  validarPct(d.pct);
+  const neto = Math.max(0, d.total - d.devuelto);
+  const base = d.base === 'con_iva' ? neto : Math.max(0, d.total - d.iva - (d.devuelto - d.ivaDevuelto));
+  const completa = dividir(BigInt(base) * bp(d.pct), 10000n);
+  if (d.acredita === 'venta' || !d.enCuentaCorriente) return Number(completa);
+  if (neto === 0) return 0;
+  const cobrado = BigInt(Math.min(Math.max(0, d.cobrado), neto));
+  return Number(dividir(completa * cobrado, BigInt(neto)));
+}

@@ -262,3 +262,19 @@ test('venta con 2 medios: el 1.º pago es lo que falta para el total y la suma e
   const [p1, p2] = repartirCobro(171000, 71000);
   assert.equal(comisionDeCobro(p1, 0, 21) + comisionDeCobro(p2, 3, 21), comisionDeCobro(71000, 3, 21));
 });
+
+test('revendedor: la comisión es sobre el total sin IVA (o con IVA), neta de notas de crédito y, si se acredita al cobrar, solo lo cobrado', async () => {
+  const { comisionRevendedor } = await import('../src/index.ts');
+  const base = { total: 121000, iva: 21000, devuelto: 0, ivaDevuelto: 0, pct: 10, base: 'sin_iva' as const, acredita: 'cobro' as const, enCuentaCorriente: false, cobrado: 0 };
+  assert.equal(comisionRevendedor(base), 10000);                                     // 10 % de $1.000 sin IVA
+  assert.equal(comisionRevendedor({ ...base, base: 'con_iva' }), 12100);
+  assert.equal(comisionRevendedor({ ...base, devuelto: 60500, ivaDevuelto: 10500 }), 5000); // nota de crédito por la mitad
+  assert.equal(comisionRevendedor({ ...base, enCuentaCorriente: true }), 0);          // en cuenta corriente y sin cobrar
+  assert.equal(comisionRevendedor({ ...base, enCuentaCorriente: true, cobrado: 60500 }), 5000);
+  assert.equal(comisionRevendedor({ ...base, enCuentaCorriente: true, cobrado: 500000 }), 10000); // nunca más que la comisión completa
+  assert.equal(comisionRevendedor({ ...base, enCuentaCorriente: true, acredita: 'venta' }), 10000);
+  assert.equal(comisionRevendedor({ ...base, pct: 7.5, total: 1000, iva: 0 }), 75);
+  assert.equal(comisionRevendedor({ ...base, pct: 3, total: 50, iva: 0 }), 2);      // 1,5 centavos → 2
+  assert.equal(comisionRevendedor({ ...base, devuelto: 121000, ivaDevuelto: 21000, enCuentaCorriente: true, cobrado: 0 }), 0);
+  assert.throws(() => comisionRevendedor({ ...base, pct: 120 }));
+});
