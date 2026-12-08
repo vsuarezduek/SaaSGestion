@@ -14,6 +14,7 @@ export function seccionesDeAjustes(s: SesionActiva): SeccionAjustes[] {
     ...(aj ? [
       { href: '/ajustes/rubros', texto: 'Rubros' },
       { href: '/ajustes/medios', texto: 'Retenciones y medios' },
+      { href: '/ajustes/revendedores', texto: 'Revendedores' },
       { href: '/ajustes/cajas', texto: 'Cajas' },
       { href: '/ajustes/extras', texto: 'Datos extras' },
       { href: '/ajustes/costos-fijos', texto: 'Costos fijos' },

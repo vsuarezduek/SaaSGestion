@@ -19,6 +19,8 @@ export interface Serie {
 export interface Estadisticas {
   periodo: Periodo;
   ventas: number; operaciones: number; ticketPromedio: number; rentabilidad: number; compras: number;   // centavos
+  /** Comisiones de revendedores de las ventas del período (D-047), ya descontadas de la rentabilidad. */
+  comisionesRevendedores: number;
   series: Serie[];
 }
 
@@ -139,10 +141,21 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
       `SELECT cl.nombre AS g, sum(m.importe) * 100 AS t FROM cuenta_corriente_movimientos m JOIN clientes cl ON cl.id = m.cliente_id
         GROUP BY cl.id, cl.nombre HAVING sum(m.importe) >= 100 ORDER BY 2 DESC LIMIT 10`)).rows.map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
 
+    // Comisiones de revendedores (D-047): lo acreditado por las ventas del período, con sus ajustes y reversiones.
+    const comisiones = (await q<{ g: string; t: string }>(
+      `SELECT rv.nombre AS g, sum(m.importe) * 100 AS t FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
+         JOIN proveedores rv ON rv.id = v.revendedor_id
+        WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
+        GROUP BY rv.id, rv.nombre HAVING sum(m.importe) <> 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
+    const totalComisiones = (await q<{ t: string }>(
+      `SELECT COALESCE(sum(m.importe), 0) * 100 AS t FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
+        WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`))[0]!;
+
     const ventas = centavos(k.ventas), ops = Number(k.ops);
     const nombreOrden = { unidades: 'unidades', monto: 'monto cobrado', rentabilidad: 'rentabilidad' }[orden];
     return {
-      periodo, ventas, operaciones: ops, ticketPromedio: ops ? Math.round(ventas / ops) : 0, rentabilidad: centavos(rent.r), compras: centavos(comp.t),
+      periodo, ventas, operaciones: ops, ticketPromedio: ops ? Math.round(ventas / ops) : 0, rentabilidad: centavos(rent.r) - centavos(totalComisiones.t), compras: centavos(comp.t),
+      comisionesRevendedores: centavos(totalComisiones.t),
       series: [
         { clave: 'tiempo', titulo: porDia ? 'Ventas por día' : 'Ventas por mes', formato: 'pesos', forma: 'columnas', puntos: tiempo },
         { clave: 'medio', titulo: 'Ventas por medio de pago', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE mp.nombre END`, 'LEFT JOIN medios_pago mp ON mp.id = COALESCE(p.medio_pago_id, v.medio_pago_id)') },
@@ -153,6 +166,7 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
         { clave: 'productos', titulo: `Top 10 productos · ${nombreOrden}`, formato: orden === 'unidades' ? 'unidades' : 'pesos', forma: 'barras', puntos: topProd, nota: orden === 'rentabilidad' ? 'Precio sin IVA menos el costo actual del producto.' : undefined },
         { clave: 'clientes', titulo: 'Top 10 clientes', formato: 'pesos', forma: 'barras', puntos: await grupo('cl.nombre', 'LEFT JOIN clientes cl ON cl.id = v.cliente_id') },
         { clave: 'tipos', titulo: 'Ventas por tipo de producto', formato: 'pesos', forma: 'barras', puntos: porTipo },
+        { clave: 'revendedores', titulo: 'Comisiones por revendedor', formato: 'pesos', forma: 'barras', puntos: comisiones, nota: 'Comisión acreditada por las ventas del período.' },
         { clave: 'proveedores', titulo: 'Compras por proveedor', formato: 'pesos', forma: 'barras', puntos: comprasProv },
         { clave: 'cajas', titulo: 'Saldo actual por caja', formato: 'pesos', forma: 'barras', puntos: cajas, nota: 'Al día de hoy, sin importar el período.' },
         { clave: 'deudores', titulo: 'Clientes con mayor deuda', formato: 'pesos', forma: 'barras', puntos: deudores, nota: 'Saldo de cuenta corriente al día de hoy.' },

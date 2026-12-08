@@ -52,7 +52,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: Pro
         <>
           <p style={{ color: '#5c6d66', marginTop: 0 }}>{datos.periodo.nombre}: {datos.periodo.desde} al {datos.periodo.hasta}</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: 14 }}>
-            {([['Ventas', formatearPesos(datos.ventas)], ['Operaciones', String(datos.operaciones)], ['Ticket promedio', formatearPesos(datos.ticketPromedio)], ['Rentabilidad estimada', formatearPesos(datos.rentabilidad)], ['Compras', formatearPesos(datos.compras)]] as const).map(([t, v]) => (
+            {([['Ventas', formatearPesos(datos.ventas)], ['Operaciones', String(datos.operaciones)], ['Ticket promedio', formatearPesos(datos.ticketPromedio)], ['Rentabilidad estimada', formatearPesos(datos.rentabilidad)], ['Compras', formatearPesos(datos.compras)], ...(datos.comisionesRevendedores ? [['Comisiones revendedores', formatearPesos(datos.comisionesRevendedores)] as const] : [])] as const).map(([t, v]) => (
               <div key={t} style={{ ...tarjeta, marginBottom: 0, padding: 12 }}><div style={{ fontSize: 12, color: '#5c6d66' }}>{t}</div><div style={{ fontSize: 18, fontWeight: 700 }}>{v}</div></div>
             ))}
           </div>

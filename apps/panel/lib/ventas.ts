@@ -8,6 +8,7 @@ import { exigir } from './permisos.ts';
 import { esquemaMedioPago, esquemaNotaCredito, esquemaNotaCreditoLibre, esquemaVenta, primerError, type Borrador } from './validacion.ts';
 import { aCentavos, calcularVenta, comisionDeCobro, repartirCobro, comprobantesDeVenta, deCentavos, formatearPesos, discriminaIva, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
 import { condicionDelComercio } from './empresa.ts';
+import { revendedorDeVenta, sincronizarComision } from './revendedores.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -230,6 +231,7 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       }
     }
     const comision = pagos.reduce((a, p) => a + p.comision, 0);
+    const reventa = await revendedorDeVenta(c, d.revendedor);
 
     const numero = await siguienteNumero(c);
     // Edición de una venta cerrada: la vieja se anula (con sus movimientos inversos) y esta la reemplaza, en la misma transacción.
@@ -242,10 +244,12 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
     }
     const vr = await c.query<{ id: string }>(
       `INSERT INTO ventas (tenant_id, numero, estado, clave, cliente_id, comprobante, nro_comprobante, lista_id, fecha, descuento_pct, subtotal, descuento_total,
-                           total, iva_incluido, en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id)
-       VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, $4, $5, $6, COALESCE($7::timestamptz, now()), $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
+                           total, iva_incluido, en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id,
+                           revendedor_id, revendedor_pct, revendedor_base, revendedor_acredita)
+       VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, $4, $5, $6, COALESCE($7::timestamptz, now()), $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id`,
       [numero, d.clave, d.clienteId, d.comprobante, d.nroComprobante, d.listaId, d.fecha, descuentoPctGuardado, deCentavos(calc.subtotal), deCentavos(calc.descuentoTotal),
-       deCentavos(calc.total), deCentavos(calc.ivaIncluido), d.cobro.tipo === 'cuenta_corriente', pagos[0]?.medioId ?? null, pagos[0]?.caja.id ?? null, deCentavos(comision), d.nota, s.usuarioId],
+       deCentavos(calc.total), deCentavos(calc.ivaIncluido), d.cobro.tipo === 'cuenta_corriente', pagos[0]?.medioId ?? null, pagos[0]?.caja.id ?? null, deCentavos(comision), d.nota, s.usuarioId,
+       reventa?.id ?? null, reventa?.pct ?? null, reventa?.base ?? null, reventa?.acredita ?? null],
     );
     const ventaId = vr.rows[0]!.id;
     if (d.abiertaId) {
@@ -299,13 +303,16 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       );
     }
 
+    // Comisión del revendedor (D-047): si se acredita al vender, o si la venta se cobró en caja, queda acreditada ahora.
+    if (reventa) await sincronizarComision(c, s, ventaId, '');
+
     const neg = ids.length
       ? await c.query<{ nombre: string }>(
           `SELECT p.nombre FROM productos p WHERE p.id = ANY($1::uuid[])
              AND (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = p.id) < 0 ORDER BY lower(p.nombre)`, [ids])
       : { rows: [] as { nombre: string }[] };
 
-    await auditar(c, s.usuarioId, 'cerrar', 'venta', { numero, cliente: d.clienteId, total: deCentavos(calc.total), comprobante: d.comprobante, cobro: d.cobro.tipo, pagos: pagos.length, reemplaza: reemplazada }, { entidadId: ventaId });
+    await auditar(c, s.usuarioId, 'cerrar', 'venta', { numero, cliente: d.clienteId, total: deCentavos(calc.total), comprobante: d.comprobante, cobro: d.cobro.tipo, pagos: pagos.length, reemplaza: reemplazada, revendedor: reventa?.id ?? null }, { entidadId: ventaId });
     return { id: ventaId, numero, total: deCentavos(calc.total), comision: deCentavos(comision), avisosStock: neg.rows.map((f) => f.nombre), repetida: false };
   });
 }
@@ -349,6 +356,8 @@ export interface DetalleVenta extends FilaVenta {
   nroComprobante: string | null; subtotal: string; descuentoTotal: string; descuentoPct: string; ivaIncluido: string; comision: string; nota: string | null; usuario: string | null;
   clienteId: string; lista: string | null; motivoAnulacion: string | null; anuladaEn: Date | null;
   origen: { id: string; numero: number } | null; notasCredito: { id: string; numero: number; total: string }[];
+  /** Revendedor que hizo la venta (D-047): su %, sobre qué y la comisión acreditada hasta hoy en su cuenta corriente. */
+  revendedor: { id: string; nombre: string; pct: string; base: string; acredita: string; acreditada: string } | null;
   renglones: { descripcion: string; cantidad: string; precio: string; descuentoPct: string; iva: string; total: string; ivaIncluido: string }[];
 }
 
@@ -358,12 +367,13 @@ export async function obtenerVenta(s: SesionActiva, id: string): Promise<Detalle
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
       `SELECT v.*, v.total::text AS total_t, v.subtotal::text AS subtotal_t, v.descuento_total::text AS dtotal_t, v.descuento_pct::text AS dpct_t, v.iva_incluido::text AS iva_t, v.comision::text AS com_t,
-              c.nombre AS cliente, u.nombre AS usuario, l.nombre AS lista,
+              c.nombre AS cliente, u.nombre AS usuario, l.nombre AS lista, rv.nombre AS revendedor, v.revendedor_pct::text AS rpct_t,
+              COALESCE((SELECT sum(x.importe) FROM cuenta_corriente_movimientos x WHERE x.venta_id = v.id AND x.proveedor_id = v.revendedor_id), 0)::text AS racreditada,
               CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') END AS cobro,
               (SELECT json_agg(json_build_object('medio', pm.nombre, 'caja', pk.nombre, 'importe', p.importe::text, 'comision', p.comision::text) ORDER BY p.orden)
                  FROM venta_pagos p JOIN medios_pago pm ON pm.id = p.medio_pago_id JOIN cajas pk ON pk.id = p.caja_id WHERE p.venta_id = v.id) AS pagos
          FROM ventas v JOIN clientes c ON c.id = v.cliente_id LEFT JOIN usuarios u ON u.id = v.usuario_id LEFT JOIN listas_precios l ON l.id = v.lista_id
-         LEFT JOIN medios_pago m ON m.id = v.medio_pago_id LEFT JOIN cajas k ON k.id = v.caja_id WHERE v.id = $1`, [id]);
+         LEFT JOIN medios_pago m ON m.id = v.medio_pago_id LEFT JOIN cajas k ON k.id = v.caja_id LEFT JOIN proveedores rv ON rv.id = v.revendedor_id WHERE v.id = $1`, [id]);
     const f = r.rows[0];
     if (!f) return null;
     const rg = await c.query(
@@ -372,6 +382,7 @@ export async function obtenerVenta(s: SesionActiva, id: string): Promise<Detalle
     const ncs = await c.query<{ id: string; numero: number; total: string }>("SELECT id, numero, total::text FROM ventas WHERE venta_origen_id = $1 AND estado = 'cerrada' ORDER BY numero", [id]);
     return {
       origen, notasCredito: ncs.rows,
+      revendedor: f.revendedor_id ? { id: f.revendedor_id, nombre: f.revendedor, pct: f.rpct_t, base: f.revendedor_base, acredita: f.revendedor_acredita, acreditada: f.racreditada } : null,
       id: f.id, numero: f.numero, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, comprobante: f.comprobante, total: f.total_t, estado: f.estado, cobro: textoCobro(f.cobro, f.pagos), pagos: pagosDe(f.pagos),
       nroComprobante: f.nro_comprobante, subtotal: f.subtotal_t, descuentoTotal: f.dtotal_t, descuentoPct: f.dpct_t, ivaIncluido: f.iva_t, comision: f.com_t, nota: f.nota, usuario: f.usuario, lista: f.lista, motivoAnulacion: f.motivo_anulacion, anuladaEn: f.anulada_en,
       renglones: rg.rows.map((x) => ({ descripcion: x.descripcion, cantidad: x.cantidad, precio: x.precio, descuentoPct: x.descuento_pct, iva: x.iva, total: x.total, ivaIncluido: x.iva_incluido })),
@@ -393,7 +404,7 @@ export async function anularVenta(s: SesionActiva, id: string, motivo: string): 
 
 /** El cuerpo de la anulación, para poder hacerla dentro de otra transacción (editar una venta = anular la vieja + crear la nueva, todo o nada). */
 async function anularEnTransaccion(c: PoolClient, s: SesionActiva, id: string, m: string): Promise<void> {
-  const v = await c.query<{ numero: number; estado: string; comprobante: string }>('SELECT numero, estado, comprobante FROM ventas WHERE id = $1 FOR UPDATE', [id]);
+  const v = await c.query<{ numero: number; estado: string; comprobante: string; origen: string | null }>('SELECT numero, estado, comprobante, venta_origen_id AS origen FROM ventas WHERE id = $1 FOR UPDATE', [id]);
   const venta = v.rows[0];
   if (!venta) throw new ErrorDeUsuario('La venta no existe');
   if (venta.estado === 'anulada') throw new ErrorDeUsuario('La venta ya está anulada');
@@ -416,8 +427,10 @@ async function anularEnTransaccion(c: PoolClient, s: SesionActiva, id: string, m
   await c.query(
     `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, proveedor_id, tipo, importe, concepto, revierte_id, usuario_id, venta_id)
      SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, venta_id FROM cuenta_corriente_movimientos
-      WHERE venta_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo IN ('venta', 'nota_credito') ORDER BY id`, [id, concepto, s.usuarioId]);
+      WHERE venta_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo IN ('venta', 'nota_credito', 'comision_revendedor') ORDER BY id`, [id, concepto, s.usuarioId]);
   await c.query(`UPDATE ventas SET estado = 'anulada', anulada_en = now(), anulada_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
+  // Si se anula una nota de crédito, al revendedor de la venta de origen le vuelve a corresponder esa parte (D-047).
+  if (esNota && venta.origen) await sincronizarComision(c, s, venta.origen, concepto);
   await auditar(c, s.usuarioId, 'anular', esNota ? 'nota_credito' : 'venta', { numero: venta.numero, motivo: m }, { entidadId: id, antes: { estado: 'cerrada' } });
 }
 
@@ -578,6 +591,8 @@ async function registrarNotaCredito(c: PoolClient, s: SesionActiva, p: DatosRegi
       );
     }
   }
+  // Lo devuelto deja de comisionar: al revendedor de la venta de origen se le descuenta la parte (D-047).
+  if (origen) await sincronizarComision(c, s, origen.id, `nota de crédito N° ${numero}`);
   await auditar(c, s.usuarioId, 'emitir', 'nota_credito', { numero, origen: origen?.numero ?? null, total: deCentavos(calc.total), cobro: d.cobro.tipo }, { entidadId: ncId });
   return { id: ncId, numero, total: deCentavos(calc.total), repetida: false };
 
@@ -654,6 +669,7 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
       modoDesc: 'pct', descTotal: pct, totalFinal: '', cobroTipo: f.en_cuenta_corriente ? 'cuenta_corriente' : 'caja',
       medioId: f.medio_pago_id ?? '', cajaId: f.caja_id ?? '', nota: f.nota ?? '', total: f.total_t, pedido: false, entrega: '',
       pago2Medio: p2?.medio_pago_id ?? '', pago2Caja: p2?.caja_id ?? '', pago2Importe: p2?.importe ?? '',
+      revendedorId: f.revendedor_id ?? '', revendedorPct: f.revendedor_pct === null ? '' : String(Number(f.revendedor_pct)),
       // Al anular la original, lo vendido vuelve al stock: el aviso de stock negativo se calcula con eso ya devuelto.
       renglones: rg.rows.map((r) => ({
         productoId: r.producto_id, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, descuentoPct: String(Number(r.descuento_pct)), iva: Number(r.iva),

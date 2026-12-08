@@ -5,6 +5,7 @@ import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { cajaEn } from './cajas.ts';
 import { conTenant } from './db.ts';
+import { sincronizarComision } from './revendedores.ts';
 import { exigir } from './permisos.ts';
 import { esquemaRecibo, primerError } from './validacion.ts';
 import { aCentavos, comisionDeCobro, deCentavos } from '../../../packages/dominio/src/index.ts';
@@ -66,6 +67,8 @@ export async function registrarRecibo(s: SesionActiva, entrada: unknown): Promis
        VALUES (app.tenant_id(), $1, 'recibo', $2, $3, $4, $5)`,
       [d.clienteId, '-' + d.importe, `Recibo N° ${numero}`, s.usuarioId, id]);
 
+    // Si el recibo cancela una venta de un revendedor que cobra a medida que se cobra, se le acredita su parte (D-047).
+    if (d.ventaId) await sincronizarComision(c, s, d.ventaId, `cobro recibo N° ${numero}`);
     await auditar(c, s.usuarioId, 'registrar', 'recibo', { numero, cliente: d.clienteId, importe: d.importe, venta: d.ventaId }, { entidadId: id });
     return { id, numero, importe: d.importe, comision: deCentavos(comision), repetido: false };
   });
@@ -79,7 +82,7 @@ export async function anularRecibo(s: SesionActiva, id: string, motivo: string):
   if (m.length > 200) throw new ErrorDeUsuario('El motivo es demasiado largo (máximo 200 caracteres)');
   if (!UUID.test(id)) throw new ErrorDeUsuario('El recibo no existe');
   await conTenant(s.tenantId, async (c) => {
-    const r = await c.query<{ numero: number; estado: string }>('SELECT numero, estado FROM recibos WHERE id = $1 FOR UPDATE', [id]);
+    const r = await c.query<{ numero: number; estado: string; venta_id: string | null }>('SELECT numero, estado, venta_id FROM recibos WHERE id = $1 FOR UPDATE', [id]);
     const rec = r.rows[0];
     if (!rec) throw new ErrorDeUsuario('El recibo no existe');
     if (rec.estado === 'anulado') throw new ErrorDeUsuario('El recibo ya está anulado');
@@ -93,6 +96,7 @@ export async function anularRecibo(s: SesionActiva, id: string, motivo: string):
        SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, recibo_id FROM cuenta_corriente_movimientos
         WHERE recibo_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo = 'recibo'`, [id, concepto, s.usuarioId]);
     await c.query(`UPDATE recibos SET estado = 'anulado', anulado_en = now(), anulado_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
+    if (rec.venta_id) await sincronizarComision(c, s, rec.venta_id, concepto);
     await auditar(c, s.usuarioId, 'anular', 'recibo', { numero: rec.numero, motivo: m }, { entidadId: id, antes: { estado: 'cerrado' } });
   });
 }
