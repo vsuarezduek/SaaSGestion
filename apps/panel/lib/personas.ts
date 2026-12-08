@@ -250,7 +250,7 @@ export async function ultimosProveedoresConOperaciones(s: SesionActiva): Promise
   });
 }
 
-export interface DetalleProveedor extends DatosProveedor { id: string; activo: boolean; saldo: string }
+export interface DetalleProveedor extends Omit<DatosProveedor, 'esRevendedor' | 'comisionRevendedorPct'> { id: string; activo: boolean; saldo: string; esRevendedor: boolean; comisionRevendedorPct: number }
 
 async function proveedorEn(c: PoolClient, id: string): Promise<DetalleProveedor | null> {
   const r = await c.query(
@@ -262,6 +262,7 @@ async function proveedorEn(c: PoolClient, id: string): Promise<DetalleProveedor 
   return {
     id: f.id, nombre: f.nombre, contacto: f.contacto, categoria: f.categoria, telefono: f.telefono, email: f.email, domicilio: f.domicilio,
     localidad: f.localidad, cuit: f.cuit, condicionIva: f.condicion_iva, activo: f.activo, saldo: f.saldo,
+    esRevendedor: f.es_revendedor, comisionRevendedorPct: Number(f.comision_revendedor_pct),
   };
 }
 
@@ -283,16 +284,17 @@ export async function guardarProveedor(s: SesionActiva, id: string | null, entra
   if (!v.success) throw new ErrorDeUsuario(primerError(v.error));
   const d = v.data;
   return conTenant(s.tenantId, async (c) => {
-    const valores = [d.nombre, d.contacto, d.categoria, d.telefono, d.email, d.domicilio, d.localidad, d.cuit, d.condicionIva];
     let pid = id;
-    let antes: DetalleProveedor | null = null;
+    const antes: DetalleProveedor | null = id ? await proveedorEn(c, id) : null;
+    if (id && !antes) throw new ErrorDeUsuario('El proveedor no existe');
+    const esRevendedor = d.esRevendedor ?? antes?.esRevendedor ?? false;
+    const pct = d.comisionRevendedorPct ?? antes?.comisionRevendedorPct ?? 0;
+    const valores = [d.nombre, d.contacto, d.categoria, d.telefono, d.email, d.domicilio, d.localidad, d.cuit, d.condicionIva, esRevendedor, pct.toFixed(2)];
     if (id) {
-      antes = await proveedorEn(c, id);
-      if (!antes) throw new ErrorDeUsuario('El proveedor no existe');
-      await c.query('UPDATE proveedores SET nombre=$2, contacto=$3, categoria=$4, telefono=$5, email=$6, domicilio=$7, localidad=$8, cuit=$9, condicion_iva=$10 WHERE id=$1', [id, ...valores]);
+      await c.query('UPDATE proveedores SET nombre=$2, contacto=$3, categoria=$4, telefono=$5, email=$6, domicilio=$7, localidad=$8, cuit=$9, condicion_iva=$10, es_revendedor=$11, comision_revendedor_pct=$12 WHERE id=$1', [id, ...valores]);
     } else {
       const r = await c.query<{ id: string }>(
-        'INSERT INTO proveedores (tenant_id, nombre, contacto, categoria, telefono, email, domicilio, localidad, cuit, condicion_iva) VALUES (app.tenant_id(),$1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
+        'INSERT INTO proveedores (tenant_id, nombre, contacto, categoria, telefono, email, domicilio, localidad, cuit, condicion_iva, es_revendedor, comision_revendedor_pct) VALUES (app.tenant_id(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',
         valores,
       );
       pid = r.rows[0]!.id;
@@ -377,7 +379,7 @@ export async function revertirMovimiento(s: SesionActiva, t: Titular, movimiento
     const orig = o.rows[0];
     if (!orig) throw new ErrorDeUsuario('El movimiento no existe');
     if (orig.tipo === 'reversion') throw new ErrorDeUsuario('Una reversión no se puede revertir');
-    if (['venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra'].includes(orig.tipo)) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra, recibo, orden de pago, nota de crédito o devolución): se anula desde ahí');
+    if (['venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra', 'comision_revendedor'].includes(orig.tipo)) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra, recibo, orden de pago, nota de crédito, devolución o comisión de revendedor): se anula desde ahí');
     try {
       const inverso = orig.importe.startsWith('-') ? orig.importe.slice(1) : '-' + orig.importe;
       const id = await insertarMovimiento(c, s, t, 'reversion', inverso, concepto?.trim().slice(0, 200) || 'Reversión', movimientoId);

@@ -28,12 +28,15 @@ interface Props {
   edicion?: { ventaId: string; numero: number; datos: Borrador } | null;
   /** Comprobantes que puede emitir el comercio según su condición fiscal (D-043): Factura A/B si discrimina IVA, Factura C si no. */
   comprobantes: string[];
+  /** Revendedores activos (D-047), con el % de su ficha, y sobre qué se calcula la comisión. */
+  revendedores?: { id: string; nombre: string; pct: string }[];
+  baseRevendedor?: 'sin_iva' | 'con_iva';
 }
 
 const pctNum = (t: string) => Number(t.replace(',', '.') || '0');
 let contador = 0;
 
-export default function NuevaVenta({ listas, medios, cajas, categorias, clienteInicial, comprobanteInicial, enCuentaCorrienteInicial, abierta, edicion, comprobantes }: Props) {
+export default function NuevaVenta({ listas, medios, cajas, categorias, clienteInicial, comprobanteInicial, enCuentaCorrienteInicial, abierta, edicion, comprobantes, revendedores = [], baseRevendedor = 'sin_iva' }: Props) {
   const ini = abierta?.datos ?? edicion?.datos;
   const router = useRouter();
   const [clave] = useState(() => crypto.randomUUID()); // la misma venta no se cierra dos veces
@@ -64,6 +67,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [medio2Id, setMedio2Id] = useState(ini?.pago2Medio ?? '');
   const [caja2Id, setCaja2Id] = useState(ini?.pago2Caja ?? '');
   const [importe2, setImporte2] = useState(ini?.pago2Importe ?? '');
+  const [revId, setRevId] = useState(ini?.revendedorId ?? '');
+  const [revPct, setRevPct] = useState(ini?.revendedorPct ?? '');
   const [nota, setNota] = useState(ini?.nota ?? '');
   const [esPedido, setEsPedido] = useState(ini?.pedido ?? false);
   const [entrega] = useState(ini?.entrega ?? ''); // ya no se edita desde la venta; se conserva si venía de un pedido
@@ -123,7 +128,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [guardado, setGuardado] = useState<string>(abierta ? 'Venta abierta recuperada' : '');
   const borrador: Borrador = {
     clienteId: cliente.id, comprobante, nroComprobante, listaId: listaId || null, fecha, modoDesc, descTotal, totalFinal, cobroTipo, medioId, cajaId,
-    pago2Medio: usaDos ? medio2Id : '', pago2Caja: usaDos ? caja2Id : '', pago2Importe: usaDos ? importe2 : '', nota, pedido: esPedido, entrega: esPedido ? entrega : '',
+    pago2Medio: usaDos ? medio2Id : '', pago2Caja: usaDos ? caja2Id : '', pago2Importe: usaDos ? importe2 : '', revendedorId: revId, revendedorPct: revId ? revPct : '', nota, pedido: esPedido, entrega: esPedido ? entrega : '',
     total: calculo.ok ? deCentavos(calculo.v.total) : '0',
     renglones: renglones.map((r) => ({ productoId: r.productoId, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, descuentoPct: r.descuentoPct, iva: r.iva, stock: r.stock })),
   };
@@ -255,6 +260,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
         renglones: renglones.map((x) => ({ productoId: x.productoId, descripcion: x.descripcion, cantidad: x.cantidad, precio: x.precio, descuentoPct: pctNum(x.descuentoPct), iva: x.iva })),
         cobro: cobroTipo === 'cuenta_corriente' ? { tipo: 'cuenta_corriente' }
           : { tipo: 'caja', medioPagoId: medioId, cajaId, segundo: usaDos ? { medioPagoId: medio2Id, cajaId: caja2Id, importe: importe2 } : null },
+        revendedor: revId ? { id: revId, pct: pctNum(revPct) } : null,
       });
       if (r.error) { detenido.current = !!edicion; setMsg(r.error); return; }
       router.push(`/ventas/${r.id}${r.avisosStock?.length ? `?avisos=${encodeURIComponent(r.avisosStock.join(', '))}` : ''}`);
@@ -425,6 +431,28 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
             </>
           )}
         </div>
+        {(revendedores.length > 0 || revId) && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', marginTop: 12 }}>
+            <label style={{ ...etiqueta, flex: '1 1 220px', marginBottom: 0 }}>Revendedor
+              <select style={campo} value={revId} onChange={(e) => { setRevId(e.target.value); const r = revendedores.find((x) => x.id === e.target.value); setRevPct(r ? String(Number(r.pct)) : ''); }}>
+                <option value="">Sin revendedor</option>
+                {revendedores.map((r) => (<option key={r.id} value={r.id}>{r.nombre} ({Number(r.pct)}%)</option>))}
+                {revId && !revendedores.some((r) => r.id === revId) && <option value={revId}>Revendedor archivado</option>}
+              </select>
+            </label>
+            {revId && (
+              <label style={{ ...etiqueta, flex: '0 1 120px', marginBottom: 0 }}>% comisión
+                <input style={campo} inputMode="decimal" value={revPct} onChange={(e) => setRevPct(e.target.value)} />
+              </label>
+            )}
+            {revId && calculo.ok && (
+              <div style={{ fontSize: 13, color: '#5c6d66', flex: '1 1 220px' }}>
+                Comisión {$(Math.round(((baseRevendedor === 'con_iva' ? calculo.v.total : calculo.v.total - calculo.v.ivaIncluido) * pctNum(revPct)) / 100))} ({baseRevendedor === 'con_iva' ? 'con' : 'sin'} IVA)
+                {cobroTipo === 'cuenta_corriente' ? ' · se acredita según Ajustes → Revendedores' : ''}
+              </div>
+            )}
+          </div>
+        )}
         <div style={{ marginTop: 14 }}>
           <button type="button" style={{ ...boton, fontSize: 16, padding: '12px 20px' }} disabled={pend || renglones.length === 0 || !calculo.ok} onClick={cerrar}>{pend ? 'Guardando…' : edicion ? 'Guardar cambios' : 'Cerrar venta'}</button>{' '}
           {!edicion && <button type="button" style={botonSecundario} disabled={pend || renglones.length === 0} onClick={dejarAbierta}>Dejar abierta</button>}{' '}

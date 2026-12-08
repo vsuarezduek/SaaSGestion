@@ -8,6 +8,8 @@ import { BotonEditar, Campos } from './Edicion.tsx';
 export interface Persona {
   id: string | null; nombre: string; telefono: string; email: string; domicilio: string; localidad: string; cuit: string;
   condicionIva: string; categoriaId: string; contacto: string; categoria: string; activo: boolean; esConsumidorFinal: boolean;
+  /** Solo proveedores (D-047): vende por nosotros y cobra este % de comisión. */
+  esRevendedor?: boolean; comisionRevendedorPct?: string;
 }
 interface Props {
   tipo: 'cliente' | 'proveedor';
@@ -44,7 +46,11 @@ export default function FormularioPersona({ tipo, inicial, categorias = [], cate
       const comunes = { nombre: d.nombre, telefono: d.telefono, email: d.email, domicilio: d.domicilio, localidad: d.localidad, cuit: d.cuit };
       const datos = tipo === 'cliente'
         ? { ...comunes, categoriaId: d.categoriaId || null, condicionIva: d.condicionIva || 'consumidor_final' }
-        : { ...comunes, contacto: d.contacto, categoria: d.categoria, condicionIva: d.condicionIva || null };
+        : {
+            ...comunes, contacto: d.contacto, categoria: d.categoria, condicionIva: d.condicionIva || null,
+            esRevendedor: !!d.esRevendedor, comisionRevendedorPct: d.esRevendedor ? Number(String(d.comisionRevendedorPct ?? '0').replace(',', '.')) : 0,
+          };
+      if ('comisionRevendedorPct' in datos && !Number.isFinite(datos.comisionRevendedorPct)) { setMsg('La comisión del revendedor tiene que ser un número'); return; }
       const r = await guardarPersonaAccion(tipo, d.id, datos);
       if (r?.error) { setMsg(r.error); return; }
       setBase(d);
@@ -103,6 +109,19 @@ export default function FormularioPersona({ tipo, inicial, categorias = [], cate
           </select>
         </label>
       </div>
+      {tipo === 'proveedor' && (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <label style={{ ...etiqueta, flex: '1 1 200px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'inherit' }}>
+            <input type="checkbox" checked={!!d.esRevendedor} onChange={(e) => set('esRevendedor', e.target.checked)} />
+            Es revendedor (cobra comisión por lo que vende)
+          </label>
+          {d.esRevendedor && (
+            <label style={{ ...etiqueta, flex: '0 1 180px' }}>% de comisión
+              <input style={campo} inputMode="decimal" value={d.comisionRevendedorPct ?? ''} onChange={(e) => set('comisionRevendedorPct', e.target.value)} />
+            </label>
+          )}
+        </div>
+      )}
       </Campos>
       {editando && (
         <div style={{ display: 'flex', gap: 10 }}>

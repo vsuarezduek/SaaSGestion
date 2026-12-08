@@ -5,6 +5,7 @@ import { listarProductos } from '../../../../lib/catalogo.ts';
 import { listarCajas } from '../../../../lib/cajas.ts';
 import { perfilDe } from '../../../../lib/informes.ts';
 import { categoriasDeProveedor, movimientosDe, obtenerProveedor } from '../../../../lib/personas.ts';
+import { resumenRevendedor } from '../../../../lib/revendedores.ts';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
 import { fechaCorta, TarjetasPerfil, TopProductos } from '../../PerfilPersona.tsx';
@@ -29,12 +30,13 @@ export default async function FichaProveedor({ params, searchParams }: { params:
   const s = await sesionObligatoria();
   const [p, cats, movs, cajas, prods, perfil] = await Promise.all([obtenerProveedor(s, id), categoriasDeProveedor(s), movimientosDe(s, { proveedor: id }), listarCajas(s), listarProductos(s, { proveedorId: id, limite: 200 }), perfilDe(s, 'proveedor', id)]);
   if (!p || !perfil) notFound();
+  const reventa = p.esRevendedor ? await resumenRevendedor(s, p.id) : null;
   const saldo = aCentavos(p.saldo);
   const saldoTexto = formatearPesos(saldo) + (Math.abs(saldo) < 100 ? '' : saldo > 0 ? ' (le debemos)' : ' (a nuestro favor)');
   const cajasPago = cajas.filter((k) => k.abierta).map((k) => ({ id: k.id, nombre: k.nombre }));
   const grupos = [
     { titulo: 'Datos del proveedor', filas: [['Contacto', p.contacto ?? ''], ['Teléfono', p.telefono ?? ''], ['Mail', p.email ?? ''], ['Domicilio', p.domicilio ?? ''], ['Localidad', p.localidad ?? ''], ['CUIT', p.cuit ?? ''], ['Condición de IVA', p.condicionIva ? CONDICION[p.condicionIva] ?? p.condicionIva : '']] as [string, string][] },
-    { titulo: 'Clasificación', filas: [['Categoría', p.categoria ?? '']] as [string, string][] },
+    { titulo: 'Clasificación', filas: [['Categoría', p.categoria ?? ''], ...(p.esRevendedor ? [['Revendedor', `Sí · ${p.comisionRevendedorPct}% de comisión`]] : [])] as [string, string][] },
     { titulo: 'Actividad', filas: [['Proveedor desde', fechaCorta(perfil.desde)], ['Última compra nuestra', fechaCorta(perfil.ultima)], ['Compras realizadas', String(perfil.operaciones)], ['Saldo con el proveedor', saldoTexto]] as [string, string][] },
   ];
   return (
@@ -43,7 +45,7 @@ export default async function FichaProveedor({ params, searchParams }: { params:
       <div style={{ marginTop: 10 }} />
       <FichaPersona
         tipo="proveedor" categoriasProveedor={cats} grupos={grupos}
-        persona={{ id: p.id, nombre: p.nombre, telefono: p.telefono ?? '', email: p.email ?? '', domicilio: p.domicilio ?? '', localidad: p.localidad ?? '', cuit: p.cuit ?? '', condicionIva: p.condicionIva ?? '', categoriaId: '', contacto: p.contacto ?? '', categoria: p.categoria ?? '', activo: p.activo, esConsumidorFinal: false }}
+        persona={{ id: p.id, nombre: p.nombre, telefono: p.telefono ?? '', email: p.email ?? '', domicilio: p.domicilio ?? '', localidad: p.localidad ?? '', cuit: p.cuit ?? '', condicionIva: p.condicionIva ?? '', categoriaId: '', contacto: p.contacto ?? '', categoria: p.categoria ?? '', activo: p.activo, esConsumidorFinal: false, esRevendedor: p.esRevendedor, comisionRevendedorPct: String(p.comisionRevendedorPct) }}
       >
         {p.activo && <Link href={`/compras/nueva?proveedor=${p.id}`} style={{ ...boton, ...igual }}>+ Compra</Link>}
         {p.activo && <Link href={`/compras/nota-de-credito/nueva?proveedor=${p.id}`} style={enlace}>+ Nota de crédito</Link>}
@@ -51,6 +53,28 @@ export default async function FichaProveedor({ params, searchParams }: { params:
         {p.activo && <Link href={`/compras/nueva?proveedor=${p.id}&faltantes=proveedor`} style={enlace}>Cargar compra de faltantes</Link>}
       </FichaPersona>
       <TarjetasPerfil tipo="proveedor" p={perfil} saldo={formatearPesos(saldo)} debe={saldo > 0} />
+      {reventa && (
+        <Seccion titulo={`Revendedor · ${reventa.ventas.length} ventas`} estilo={tarjeta}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 10 }}>
+            {([['Vendido sin IVA', reventa.vendidoSinIva], ['Comisión generada', reventa.generada], ['Pendiente de acreditar', reventa.pendiente], ['Pagado', reventa.pagado], ['Saldo (le debemos)', reventa.saldo]] as [string, string][]).map(([t, v]) => (
+              <div key={t} style={{ border: '1px solid #d3e6de', borderRadius: 8, padding: '8px 10px' }}><div style={gris}>{t}</div><b>{formatearPesos(aCentavos(v))}</b></div>
+            ))}
+          </div>
+          {reventa.ventas.slice(0, 50).map((v) => (
+            <Link key={v.id} href={`/ventas/${v.id}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid #d3e6de', fontSize: 14, color: 'inherit', textDecoration: 'none' }}>
+              <span style={{ flex: 1 }}><span style={{ color: '#1c9764' }}>Venta N° {v.numero}</span> · {v.cliente}
+                <div style={gris}>{fechaCorta(v.fecha)} · {formatearPesos(aCentavos(v.baseImponible))} {v.base === 'con_iva' ? 'con' : 'sin'} IVA · {Number(v.pct)}%{v.pendiente !== '0.00' ? ` · pendiente ${formatearPesos(aCentavos(v.pendiente))}` : ''}</div>
+              </span>
+              <b>{formatearPesos(aCentavos(v.generada))}</b>
+            </Link>
+          ))}
+          {reventa.ventas.length === 0 && <div style={gris}>Todavía no hay ventas de este revendedor. Se eligen al cargar la venta.</div>}
+          <div style={{ marginTop: 8, fontSize: 13 }}>
+            <a href={`/proveedores/${p.id}/comisiones`} style={{ color: '#1c9764' }}>Descargar comisiones (CSV)</a>
+            {' · '}La comisión se paga con <b>+ Orden de pago</b>. Lo pendiente se acredita a medida que el cliente paga con recibos imputados a la venta.
+          </div>
+        </Seccion>
+      )}
       <Seccion titulo={`Productos del proveedor (${prods.total})`} estilo={tarjeta}>
         {prods.filas.map((f) => (
           <Link key={f.id} href={`/productos/${f.id}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid #d3e6de', fontSize: 14, color: 'inherit', textDecoration: 'none' }}>

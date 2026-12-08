@@ -12,7 +12,7 @@ export interface Fila {
   saldo: string; ventaId: string | null; reciboId: string | null; devolucionId: string | null; compraId: string | null; ordenPagoId: string | null; notaCreditoCompraId?: string | null;
 }
 export interface MedioCobro { id: string; nombre: string; cajas: { id: string; nombre: string }[] }
-const TIPOS: Record<string, string> = { saldo_inicial: 'Saldo inicial', ajuste: 'Ajuste', reversion: 'Reversión', venta: 'Venta', recibo: 'Recibo', nota_credito: 'Nota de crédito', devolucion_pago: 'Devolución de pago', compra: 'Compra', orden_pago: 'Orden de pago', nota_credito_compra: 'Nota de crédito de proveedor' };
+const TIPOS: Record<string, string> = { saldo_inicial: 'Saldo inicial', ajuste: 'Ajuste', reversion: 'Reversión', venta: 'Venta', recibo: 'Recibo', nota_credito: 'Nota de crédito', devolucion_pago: 'Devolución de pago', compra: 'Compra', orden_pago: 'Orden de pago', nota_credito_compra: 'Nota de crédito de proveedor', comision_revendedor: 'Comisión revendedor' };
 
 interface Props {
   tipo: 'cliente' | 'proveedor'; id: string; saldo: string; filas: Fila[]; puedeOperar: boolean;
@@ -223,7 +223,7 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
                       {m.devolucionId && <Link href={`/devoluciones/${m.devolucionId}`} style={{ color: '#1c9764', marginRight: 8 }}>Ver devolución</Link>}
                       {conRecibos && m.tipo === 'venta' && !m.revertido && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => abrirRecibo(m)}>Agregar recibo de pago</button>)}
                       {conOrdenes && m.tipo === 'compra' && !m.revertido && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => abrirOrden(m)}>Agregar orden de pago</button>)}
-                      {puedeOperar && !m.revertido && !['reversion', 'venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra'].includes(m.tipo) && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => revertir(m.id)}>Revertir</button>)}
+                      {puedeOperar && !m.revertido && !['reversion', 'venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra', 'comision_revendedor'].includes(m.tipo) && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => revertir(m.id)}>Revertir</button>)}
                     </td>
                   </tr>
                 ))}

@@ -43,6 +43,11 @@ export default async function Venta({ params, searchParams }: { params: Promise<
               <div key={i}><b>Pago {i + 1}:</b> {p.medio} · {p.caja} · {$(p.importe)}{aCentavos(p.comision) > 0 ? ` (comisión ${$(p.comision)})` : ''}</div>
             ))
           : <div><b>{esNota ? 'Devolución:' : 'Cobro:'}</b> {v.cobro}{aCentavos(v.comision) > 0 ? ` (comisión ${$(v.comision)})` : ''}</div>}
+        {v.revendedor && (
+          <div><b>Revendedor:</b> <Link href={`/proveedores/${v.revendedor.id}`} style={{ color: '#1c9764' }}>{v.revendedor.nombre}</Link>
+            {' '}· {Number(v.revendedor.pct)}% {v.revendedor.base === 'con_iva' ? 'con' : 'sin'} IVA · comisión acreditada {$(v.revendedor.acreditada)}
+            {v.revendedor.acredita === 'cobro' ? ' (se acredita a medida que se cobra)' : ''}</div>
+        )}
         {v.lista && <div><b>Lista de precios:</b> {v.lista}</div>}
         {v.usuario && <div><b>Cargó:</b> {v.usuario}</div>}
       </div>

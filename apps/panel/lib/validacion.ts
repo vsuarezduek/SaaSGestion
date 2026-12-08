@@ -101,6 +101,10 @@ export const esquemaProveedor = z.object({
   contacto: textoOpcional(120),
   categoria: textoOpcional(60),
   condicionIva: z.enum(CONDICIONES).nullable(),
+  // Revendedor (D-047): vende por nosotros y cobra un % de comisión, que se le acredita en su cuenta corriente.
+  // Si no vienen (alta rápida desde una compra), un proveedor nuevo no es revendedor y uno existente conserva lo que tenía.
+  esRevendedor: z.boolean().optional(),
+  comisionRevendedorPct: z.number().min(0, 'La comisión no puede ser negativa').max(100, 'La comisión no puede pasar de 100').multipleOf(0.01, 'La comisión admite hasta 2 decimales').optional(),
 });
 export type DatosProveedor = z.infer<typeof esquemaProveedor>;
 
@@ -250,6 +254,9 @@ export const esquemaVenta = z.object({
     }),
     z.object({ tipo: z.literal('cuenta_corriente') }),
   ]),
+  // Revendedor que hizo la venta (D-047) y su % de comisión para esta venta (por defecto el de su ficha).
+  revendedor: z.object({ id: z.string().uuid('Elegí el revendedor'), pct: pct('La comisión del revendedor').multipleOf(0.01, 'La comisión admite hasta 2 decimales') })
+    .nullable().default(null),
 });
 export type DatosVenta = z.infer<typeof esquemaVenta>;
 
@@ -426,6 +433,9 @@ export const esquemaBorrador = z.object({
   pago2Medio: corto(40).default(''),
   pago2Caja: corto(40).default(''),
   pago2Importe: corto(20).default(''),
+  // Revendedor (D-047): vacío = sin revendedor.
+  revendedorId: corto(40).default(''),
+  revendedorPct: corto(20).default(''),
   nota: corto(500),
   total: corto(20),                                    // estimado, para mostrar en la lista
   pedido: z.boolean().default(false),                  // true = pedido de cliente (se entrega más adelante)
@@ -473,3 +483,10 @@ export const esquemaEmpresa = z.object({
   nombre: z.string().trim().min(1, 'Falta el nombre del comercio').max(120, 'El nombre es demasiado largo'),
 });
 export type DatosEmpresa = z.infer<typeof esquemaEmpresa>;
+
+// Cómo se calcula y cuándo se acredita la comisión de los revendedores (D-047), por comercio.
+export const esquemaConfigRevendedores = z.object({
+  base: z.enum(['sin_iva', 'con_iva']),
+  acredita: z.enum(['cobro', 'venta']),
+});
+export type ConfigRevendedores = z.infer<typeof esquemaConfigRevendedores>;
