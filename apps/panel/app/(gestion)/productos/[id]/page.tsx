@@ -26,8 +26,9 @@ const chip = { display: 'inline-block', fontSize: 12, padding: '2px 8px', border
  * Marcar para pedir / Modificar / Eliminar, tarjetas de stock, costo y precios con utilidad, libro de stock, receta,
  * ventas y compras del producto y, al final, los datos extras.
  */
-export default async function FichaDeProducto({ params }: { params: Promise<{ id: string }> }) {
+export default async function FichaDeProducto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ duplicado?: string }> }) {
   const { id } = await params;
+  const { duplicado } = await searchParams;
   const s = await sesionObligatoria();
   const [p, listas, rubros, movs, proveedores, datosExtra, hist, receta, marcado, usos] = await Promise.all([obtenerProducto(s, id), listasDePrecios(s), listarRubros(s), movimientosDeStock(s, id), proveedoresParaProducto(s), datosExtraConValores(s), historialDeProducto(s, id), obtenerReceta(s, id), estaMarcadoParaPedir(s, id), formaParteDe(s, id)]);
   const completo = await historialCompleto(s, id);
@@ -86,6 +87,7 @@ export default async function FichaDeProducto({ params }: { params: Promise<{ id
     <main style={{ maxWidth: 800, margin: '0 auto', padding: 24 }}>
       <Link href="/productos" style={{ ...verde, fontSize: 13 }}>← Productos</Link>
       <div style={{ marginTop: 10 }} />
+      {duplicado && <div style={{ background: '#d9f1f2', color: '#1b5f63', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>Producto duplicado con stock en 0. Revisá el nombre y el código con «Editar».</div>}
       <FichaProducto
         cabecera={cabecera} numeros={numeros} marcado={p.comprable ? marcado : null}
         formulario={{

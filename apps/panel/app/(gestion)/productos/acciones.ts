@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { marcarParaPedir } from '../../../lib/aPedir.ts';
-import { archivarProducto, eliminarProducto, guardarProducto, listarProductos, type FilaProducto } from '../../../lib/catalogo.ts';
+import { archivarProducto, duplicarProducto, eliminarProducto, guardarProducto, listarProductos, type FilaProducto } from '../../../lib/catalogo.ts';
 import { ErrorDeUsuario } from '../../../lib/auth.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { registrarStock, revertirStock } from '../../../lib/stock.ts';
@@ -30,6 +30,20 @@ export async function archivarProductoAccion(id: string, activo: boolean): Promi
   const s = await sesionObligatoria();
   await archivarProducto(s, id, activo);
   redirect('/productos');
+}
+
+/** Duplicar producto (D-057): crea la copia y abre su ficha para revisarla. */
+export async function duplicarProductoAccion(id: string): Promise<Resultado> {
+  const s = await sesionObligatoria();
+  let nuevo: string;
+  try {
+    nuevo = await duplicarProducto(s, id);
+  } catch (e) {
+    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/productos', 'layout');
+  redirect(`/productos/${nuevo}?duplicado=1`);
 }
 
 export async function eliminarProductoAccion(id: string): Promise<Resultado> {
