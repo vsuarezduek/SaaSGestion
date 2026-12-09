@@ -58,7 +58,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: Pro
           </div>
           <Controles csv={`/estadisticas/csv?${params}`} />
           {datos.series.map((s) => (
-            <details key={s.clave} data-grafico open={['tiempo', 'medio', 'productos'].includes(s.clave)} style={tarjeta}>
+            <details key={s.clave} data-grafico open={['resultado', 'tiempo', 'medio', 'productos'].includes(s.clave)} style={tarjeta}>
               <summary style={{ fontWeight: 600, cursor: 'pointer' }}>{s.titulo}</summary>
               <div style={{ marginTop: 10 }}>
                 <Grafico serie={s} />
@@ -66,7 +66,14 @@ export default async function Estadisticas({ searchParams }: { searchParams: Pro
                 <details className="no-imprimir" style={{ marginTop: 8 }}>
                   <summary style={{ fontSize: 12, color: '#5c6d66', cursor: 'pointer' }}>Ver como tabla</summary>
                   <table style={{ width: '100%', fontSize: 13, marginTop: 6 }}>
-                    <tbody>{s.puntos.map((p, i) => <tr key={i}><td>{p.etiqueta}</td><td style={{ textAlign: 'right' }}>{valorTexto(p.valor, s.formato)}</td></tr>)}</tbody>
+                    {s.lineas ? (
+                      <>
+                        <thead><tr><th style={{ textAlign: 'left' }}>Período</th>{s.lineas.map((l) => <th key={l.nombre} style={{ textAlign: 'right' }}>{l.nombre}</th>)}</tr></thead>
+                        <tbody>{s.puntos.map((p, i) => <tr key={i}><td>{p.etiqueta}</td>{s.lineas!.map((l) => <td key={l.nombre} style={{ textAlign: 'right' }}>{valorTexto(l.puntos[i]!.valor, s.formato)}</td>)}</tr>)}</tbody>
+                      </>
+                    ) : (
+                      <tbody>{s.puntos.map((p, i) => <tr key={i}><td>{p.enlace ? <a href={p.enlace} style={{ color: '#1c9764' }}>{p.etiqueta}</a> : p.etiqueta}</td><td style={{ textAlign: 'right' }}>{valorTexto(p.valor, s.formato)}</td></tr>)}</tbody>
+                    )}
                   </table>
                 </details>
                 <span className="no-imprimir">

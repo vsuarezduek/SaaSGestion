@@ -17,7 +17,11 @@ export async function GET(req: Request): Promise<Response> {
     const solo = q.get('serie');
     const series = d.series.filter((x) => !solo || x.clave === solo);
     const filas: string[][] = [['Gráfico', 'Detalle', 'Valor']];
-    for (const x of series) for (const p of x.puntos) filas.push([x.titulo, p.etiqueta, x.formato === 'pesos' ? deCentavos(p.valor).replace('.', ',') : String(p.valor / 1000).replace('.', ',')]);
+    const valor = (formato: string, v: number) => (formato === 'pesos' ? deCentavos(v).replace('.', ',') : String(v / 1000).replace('.', ','));
+    for (const x of series) {
+      if (x.lineas) for (const l of x.lineas) for (const p of l.puntos) filas.push([x.titulo, `${l.nombre} ${p.etiqueta}`, valor(x.formato, p.valor)]);
+      else for (const p of x.puntos) filas.push([x.titulo, p.etiqueta, valor(x.formato, p.valor)]);
+    }
     return new Response(aCsv(filas), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="estadisticas-${d.periodo.desde}_${d.periodo.hasta}.csv"`, 'cache-control': 'no-store' } });
   } catch (e) {
     if (e instanceof ErrorDePermiso || e instanceof ErrorDeUsuario) return new Response(e.message, { status: 403 });
