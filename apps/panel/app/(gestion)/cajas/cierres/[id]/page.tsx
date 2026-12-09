@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import ResumenConceptos from '../../ResumenConceptos.tsx';
 import { detalleDeCierre } from '../../../../../lib/cajas.ts';
 import { botonSecundario, tarjeta } from '../../../../../lib/estilos.ts';
 import { sesionObligatoria } from '../../../../../lib/sesion.ts';
@@ -33,6 +34,7 @@ export default async function DetalleCierre({ params }: { params: Promise<{ id: 
         {fila('Abrió', d.abiertoPor ?? '–')}{fila('Esperado', $(d.aperturaEsperada))}{fila('Contado', $(d.aperturaContada))}
         <b style={{ display: 'block', marginTop: 10 }}>Durante el turno</b>
         {fila('Ingresos', $(d.ingresos))}{fila('Egresos', $(d.egresos))}
+        <div style={{ marginTop: 6 }}><ResumenConceptos r={d.porConcepto} /></div>
         <b style={{ display: 'block', marginTop: 10 }}>Cierre</b>
         {fila('Cerró', d.usuario ?? '–')}{fila('Esperado', $(d.cierreEsperado))}{fila('Contado', $(d.cierreContado))}
         {fila('Diferencia', $(d.diferencia), Number(d.diferencia) < 0)}{fila('Dejado de cambio', $(d.cambioDejado))}
