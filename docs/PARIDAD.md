@@ -156,3 +156,9 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | 15 | Movimiento de caja: otra punta de la transferencia; editar ambas puntas; pasar un movimiento a otra caja | ⬜ | En el sistema real, con movimientos inversos |
 | 16 | Atrás / Adelante con Alt + ← / → | 🟡 | El navegador lo hace; verificar pantallas con estado |
 | 17 | **«Preguntale a la IA»** en el Inicio (solo lectura, con permisos del usuario) | ⬜ | ⚠️ Usa la API de Claude (servicio pago) |
+
+## Más allá del prototipo (Etapa 2: SaaS)
+| Función | Estado | Nota |
+|---|---|---|
+| **Página principal pública** (one page: qué hace, cómo empezar, preguntas) con ingreso | ✅ | D-060. Reemplaza el «Sistema en construcción» de la raíz |
+| **Prueba gratuita**: alta de comercio desde la página, con ingreso automático y bienvenida | 🟡 | D-060. Abierta en staging/Preview; en producción falta aplicar la migración 0034 y poner `PRUEBA_GRATUITA=activa`. Sin vencimiento ni cobro todavía |

@@ -22,7 +22,7 @@ export { ErrorDeUsuario } from './errores.ts';
 import { ErrorDeUsuario } from './errores.ts';
 
 export const normalizarEmail = (s: string): string => s.trim().toLowerCase();
-const hashIp = (ip: string): string =>
+export const hashIp = (ip: string): string =>
   createHash('sha256').update((process.env.IP_SALT ?? '') + ip).digest('hex');
 
 // Hash de relleno: si el usuario no existe igual se hace el cálculo, para no delatar con el tiempo qué correos existen.

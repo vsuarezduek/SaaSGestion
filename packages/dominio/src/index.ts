@@ -9,3 +9,4 @@ export * from './recetas.ts';
 export * from './fiscal.ts';
 export * from './codigos.ts';
 export * from './peso.ts';
+export * from './identificador.ts';
