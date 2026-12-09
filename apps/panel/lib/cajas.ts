@@ -318,7 +318,7 @@ export async function abrirCaja(s: SesionActiva, cajaId: string, entrada: unknow
   });
 }
 
-export interface ResumenTurno { ingresos: string; egresos: string; movimientos: number; apertura: string }
+export interface ResumenTurno { ingresos: string; egresos: string; movimientos: number; apertura: string; porConcepto: ResumenPorConcepto }
 
 export async function resumenDelTurno(s: SesionActiva, cajaId: string): Promise<ResumenTurno | null> {
   exigir(s, 'cajas');
@@ -330,7 +330,7 @@ export async function resumenDelTurno(s: SesionActiva, cajaId: string): Promise<
               count(*)::int AS n, (SELECT apertura_contada::text FROM caja_turnos WHERE id = $1) AS apertura
          FROM caja_movimientos WHERE turno_id = $1`, [caja.turnoId]);
     const f = r.rows[0];
-    return { ingresos: f.ingresos, egresos: f.egresos, movimientos: f.n, apertura: f.apertura };
+    return { ingresos: f.ingresos, egresos: f.egresos, movimientos: f.n, apertura: f.apertura, porConcepto: agruparPorConcepto(await movimientosConMedio(c, caja.turnoId)) };
   });
 }
 
@@ -400,7 +400,7 @@ export interface MovimientoDeTurno { id: string; tipo: string; importe: string; 
 export interface DetalleCierre extends Cierre {
   abiertoPor: string | null; aperturaEsperada: string; aperturaContada: string; cierreEsperado: string; cierreContado: string;
   reabreTurnoId: string | null; reaperturaMotivo: string | null; reabiertoPor: string | null; reabierto: boolean;
-  ingresos: string; egresos: string; movimientos: MovimientoDeTurno[];
+  ingresos: string; egresos: string; movimientos: MovimientoDeTurno[]; porConcepto: ResumenPorConcepto;
 }
 
 /** Todo lo que pasó en un turno cerrado: arqueo de apertura y cierre, totales y cada movimiento. */
@@ -432,7 +432,7 @@ export async function detalleDeCierre(s: SesionActiva, turnoId: string): Promise
       cambioDejado: f.cambio, traspaso: f.traspaso, destino: f.destino, usuario: f.usuario, abiertoPor: f.abierto_por,
       aperturaEsperada: f.ap_esp, aperturaContada: f.ap_con, cierreEsperado: f.esperado, cierreContado: f.contado,
       reabreTurnoId: f.reabre_turno_id, reaperturaMotivo: f.reapertura_motivo, reabiertoPor: f.reabre_turno_id ? f.abierto_por : null, reabierto: f.reabierto_id !== null,
-      ingresos: suma(1), egresos: suma(-1), movimientos,
+      ingresos: suma(1), egresos: suma(-1), movimientos, porConcepto: agruparPorConcepto(await movimientosConMedio(c, turnoId)),
     };
   });
 }
@@ -496,4 +496,66 @@ export async function cierreReabrible(s: SesionActiva, cajaId: string): Promise<
         ORDER BY t.cerrado_en DESC LIMIT 1`, [cajaId]);
     return r.rows[0]?.id ?? null;
   });
+}
+
+// ───────── Resumen del turno por concepto (cierre de caja como el prototipo) ─────────
+export interface ConceptoTurno { clave: string; concepto: string; importe: string; cantidad: number; detalle: { nombre: string; importe: string; cantidad: number }[] }
+export interface ResumenPorConcepto { conceptos: ConceptoTurno[]; tickets: number; ventas: string; ticketPromedio: string }
+
+const CONCEPTOS: [string, string, string[]][] = [
+  ['ventas', 'Ventas', ['cobro_venta']],
+  ['notas_credito', 'Notas de crédito (devoluciones a clientes)', ['devolucion_venta']],
+  ['cobros', 'Cobros a clientes (recibos)', ['cobro_recibo']],
+  ['devoluciones_pago', 'Devoluciones de pago', ['devolucion_pago']],
+  ['pagos', 'Pagos a proveedores', ['pago_compra', 'pago_orden']],
+  ['comisiones', 'Comisiones de medios de pago', ['comision_venta', 'comision_recibo']],
+  ['impuestos', 'Impuestos por transacción', ['impuesto_compra', 'impuesto_orden']],
+  ['ingresos', 'Ingresos manuales', ['ingreso']],
+  ['egresos', 'Egresos manuales', ['egreso']],
+  ['enviadas', 'Transferencias enviadas', ['transferencia_salida', 'traspaso_salida', 'conciliacion_salida']],
+  ['recibidas', 'Transferencias recibidas', ['transferencia_entrada', 'traspaso_entrada', 'conciliacion_entrada']],
+  ['arqueo', 'Diferencias de arqueo', ['apertura_diferencia', 'cierre_diferencia']],
+  ['conciliacion', 'Diferencias de conciliación', ['conciliacion_diferencia']],
+  ['anulaciones', 'Anulaciones', ['reversion']],
+];
+
+/** Agrupa los movimientos de un turno por concepto (las ventas y los cobros, además, por medio de pago). Puro: se prueba sin base.
+ *  Los tickets son las ventas del turno que no se anularon; el ticket promedio es lo vendido (sin las anuladas) sobre esa cantidad. */
+export function agruparPorConcepto(movs: { tipo: string; importe: string; ventaId: string | null; medio: string | null; revertido: boolean }[]): ResumenPorConcepto {
+  const conceptos: ConceptoTurno[] = [];
+  for (const [clave, concepto, tipos] of CONCEPTOS) {
+    const del = movs.filter((m) => tipos.includes(m.tipo));
+    if (del.length === 0) continue;
+    const detalle = new Map<string, { importe: number; cantidad: number }>();
+    if (clave === 'ventas' || clave === 'cobros') {
+      for (const m of del) {
+        const d = detalle.get(m.medio ?? 'Sin medio') ?? { importe: 0, cantidad: 0 };
+        d.importe += aCentavos(m.importe); d.cantidad += 1;
+        detalle.set(m.medio ?? 'Sin medio', d);
+      }
+    }
+    conceptos.push({
+      clave, concepto, cantidad: del.length, importe: deCentavos(del.reduce((a, m) => a + aCentavos(m.importe), 0)),
+      detalle: [...detalle].map(([nombre, d]) => ({ nombre, importe: deCentavos(d.importe), cantidad: d.cantidad })).sort((a, b) => aCentavos(b.importe) - aCentavos(a.importe)),
+    });
+  }
+  const vendidas = movs.filter((m) => m.tipo === 'cobro_venta' && !m.revertido);
+  const tickets = new Set(vendidas.map((m) => m.ventaId ?? '')).size;
+  const ventas = vendidas.reduce((a, m) => a + aCentavos(m.importe), 0);
+  return { conceptos, tickets, ventas: deCentavos(ventas), ticketPromedio: deCentavos(tickets ? Math.round(ventas / tickets) : 0) };
+}
+
+/** Movimientos de un turno (y las anulaciones hechas mientras estuvo abierto) con el medio de pago de cada cobro (venta o recibo), para agrupar por concepto. */
+async function movimientosConMedio(c: PoolClient, turnoId: string) {
+  const r = await c.query<{ tipo: string; importe: string; venta_id: string | null; medio: string | null; revertido: boolean }>(
+    `SELECT m.tipo, m.importe::text, m.venta_id,
+            CASE WHEN m.tipo = 'cobro_venta' THEN (SELECT mp.nombre FROM venta_pagos p JOIN medios_pago mp ON mp.id = p.medio_pago_id
+                                                   WHERE p.venta_id = m.venta_id AND p.caja_id = m.caja_id ORDER BY (p.importe = m.importe) DESC, p.orden LIMIT 1)
+                 WHEN m.tipo = 'cobro_recibo' THEN (SELECT mp.nombre FROM recibos r JOIN medios_pago mp ON mp.id = r.medio_pago_id WHERE r.id = m.recibo_id) END AS medio,
+            EXISTS (SELECT 1 FROM caja_movimientos x WHERE x.revierte_id = m.id) AS revertido
+       FROM caja_movimientos m JOIN caja_turnos t ON t.id = $1
+      -- Las anulaciones no llevan turno: cuentan las que se hicieron en la caja mientras el turno estaba abierto.
+      WHERE m.turno_id = t.id OR (m.tipo = 'reversion' AND m.caja_id = t.caja_id AND m.creado_en >= t.abierto_en AND m.creado_en < COALESCE(t.cerrado_en, now()))
+      ORDER BY m.id`, [turnoId]);
+  return r.rows.map((x) => ({ tipo: x.tipo, importe: x.importe, ventaId: x.venta_id, medio: x.medio, revertido: x.revertido }));
 }

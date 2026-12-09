@@ -350,3 +350,10 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **«Separar como recibo»:** queda para una segunda parte, porque cambia cómo quedan la venta, la caja y la cuenta corriente; se consultó al dueño.
 - **Tests:** `apps/panel/test/recibosDeComprobante.test.ts`.
 
+## D-050 · Cierre de caja con resumen por concepto
+- **Estado:** Aceptada (ítem 5 de la lista de pendientes). Sin cambios en la base.
+- **Qué hace:** el turno abierto (detalle de la caja), el detalle del cierre y su impresión o mail agrupan los movimientos por concepto: ventas (y, dentro, por medio de pago), notas de crédito, cobros a clientes (por medio), devoluciones de pago, pagos a proveedores, comisiones, impuestos, ingresos y egresos manuales, transferencias enviadas y recibidas (incluye traspasos y conciliaciones), diferencias de arqueo, diferencias de conciliación y anulaciones. Suma la cantidad de tickets y el ticket promedio.
+- **Reglas:** cada concepto muestra lo que entró o salió con su signo y la cantidad de movimientos. Las ventas anuladas figuran en «Ventas» y su reversión en «Anulaciones», así la suma de los conceptos es lo que cambió la caja. Las anulaciones no llevan turno: cuentan las hechas en la caja mientras el turno estaba abierto. Los tickets son las ventas del turno no anuladas, y el ticket promedio, lo vendido sin las anuladas dividido por esa cantidad. El medio de cada venta sale de sus pagos (D-046).
+- **Código:** `agruparPorConcepto` (pura, en `lib/cajas.ts`) y el componente `ResumenConceptos`.
+- **Tests:** `apps/panel/test/cierreConceptos.test.ts`.
+

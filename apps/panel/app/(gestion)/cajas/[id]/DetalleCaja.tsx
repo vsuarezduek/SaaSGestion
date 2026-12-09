@@ -1,12 +1,14 @@
 'use client';
 import Link from 'next/link';
+import type { ResumenPorConcepto } from '../../../../lib/cajas.ts';
+import ResumenConceptos from '../ResumenConceptos.tsx';
 import { useState, useTransition } from 'react';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../../lib/estilos.ts';
 import { abrirCajaAccion, anularAccion, cerrarCajaAccion, movimientoCajaAccion, reabrirCajaAccion, transferirAccion } from '../acciones.ts';
 
 interface Props {
   caja: { id: string; nombre: string; tipo: string; abierta: boolean; saldo: string; saldoCrudo: string };
-  resumen: { apertura: string; ingresos: string; egresos: string; movimientos: number } | null;
+  resumen: { apertura: string; ingresos: string; egresos: string; movimientos: number; porConcepto?: ResumenPorConcepto } | null;
   otras: { id: string; nombre: string; abierta: boolean }[];
   movimientos: { id: string; fecha: string; tipo: string; concepto: string; importe: string; usuario: string; revertido: boolean; origen: string | null; conciliado?: boolean }[];
   verTodos: boolean;
@@ -51,6 +53,12 @@ export default function DetalleCaja({ caja, resumen, otras, movimientos, verTodo
           <p style={{ fontSize: 13, color: '#5c6d66', marginBottom: 0 }}>
             Turno: apertura {resumen.apertura} · ingresos {resumen.ingresos} · egresos {resumen.egresos} · {resumen.movimientos} movimientos
           </p>
+        )}
+        {resumen?.porConcepto && (
+          <details style={{ marginTop: 6 }}>
+            <summary style={{ cursor: 'pointer', color: '#1c9764', fontSize: 13 }}>Resumen del turno por concepto</summary>
+            <ResumenConceptos r={resumen.porConcepto} />
+          </details>
         )}
       </div>
 
