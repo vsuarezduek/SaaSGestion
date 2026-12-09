@@ -357,3 +357,11 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Código:** `agruparPorConcepto` (pura, en `lib/cajas.ts`) y el componente `ResumenConceptos`.
 - **Tests:** `apps/panel/test/cierreConceptos.test.ts`.
 
+
+## D-051 · Informes dentro de Ventas y Compras
+- **Estado:** Aceptada (ítem 6 de la lista de pendientes). Sin cambios en la base.
+- **Qué hace:** al pie de Ventas y de Compras hay un desplegable «Informes de ventas» / «Informes de compras» con período rápido (hoy, 7 días, 30 días, este mes, mes anterior, este año) o fechas elegidas. Muestra un resumen (cantidad, total, promedio, descuentos, comisiones o impuestos, cuenta corriente y notas de crédito) y totales agrupados: ventas por medio de pago, caja, usuario, cliente, producto y tipo de producto; compras por caja, categoría, usuario, proveedor, producto y tipo. Cada fila se despliega y lista sus comprobantes (los últimos 100) con enlace a su detalle.
+- **Reglas:** solo comprobantes cerrados (no anulados). Las notas de crédito de venta restan y no cuentan como venta. El medio y la caja de una venta salen de sus pagos (D-046); lo vendido en cuenta corriente va como «Cuenta corriente». En compras, el total del producto es neto + IVA del renglón. Fechas en hora de Argentina, «hasta» incluido.
+- **Permisos:** se ve con el permiso de la sección y el de informes; el servidor lo vuelve a validar en `informeVentas` e `informeCompras`.
+- **Código:** `lib/informesComprobantes.ts` y el componente `InformeComprobantes`. El período va en la URL (`inf`, `inf_desde`, `inf_hasta`) para no pisar la búsqueda.
+- **Tests:** `apps/panel/test/informesComprobantes.test.ts`.

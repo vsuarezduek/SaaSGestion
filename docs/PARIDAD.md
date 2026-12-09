@@ -144,7 +144,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | 3 | **Conciliación de cajas digitales**: caja destino y frecuencia, tildar movimientos, neto acreditado, diferencia con motivo, saldo de la app, historial, deshacer, CSV, aviso en el Inicio, conciliados bloqueados | ✅ | D-048. Migración 0030 |
 | 4 | **Recibos de un comprobante** en el detalle de venta/compra y «Separar como recibo» | 🟡 | D-049: lista de recibos y órdenes de pago con lo pendiente. «Separar como recibo», a definir con el dueño |
 | 5 | **Cierre de caja con resumen por concepto** (ventas por medio, cobros, pagos, comisiones, impuestos, transferencias, arqueo, anulaciones), tickets y ticket promedio | ✅ | D-050 |
-| 6 | **Informes dentro de Ventas y Compras** (resumen, por medio, caja, usuario, cliente/proveedor, producto, tipo), con período y comprobantes al tocar | ⬜ | |
+| 6 | **Informes dentro de Ventas y Compras** (resumen, por medio, caja, usuario, cliente/proveedor, producto, tipo), con período y comprobantes al tocar | ✅ | D-051. Desplegable «Informes de ventas/compras», solo con permiso de informes |
 | 7 | Estadísticas: **ingresos, egresos y ganancia** (líneas), **ventas por caja**, **tocar una barra abre los comprobantes** | 🟡 | «Ventas por caja» hecho (D-046) |
 | 8 | **Historial del producto completo**: ventas, compras, elaboraciones y cambios de precio, costo, stock y datos, con usuario y origen; filtros | 🟡 | Hoy solo ventas y compras. Necesita tabla de cambios (migración aditiva) |
 | 9 | **Comentarios** en clientes y proveedores (con usuario y fecha), buscables | ⬜ | |
