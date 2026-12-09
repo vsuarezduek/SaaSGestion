@@ -125,6 +125,15 @@ test('sin destino el neto queda en la caja (solo se registra la diferencia)', as
   assert.equal((await obtenerConciliacion(A, r.id))?.destino, null);
 });
 
+test('opcional: ajustar la caja al saldo que muestra la app', async () => {
+  await vender('400');
+  await assert.rejects(conc((await pendientes()).map((m) => m.id), '400', { ajustarASaldoApp: true }), /cargá ese saldo/);
+  const r = await conc((await pendientes()).map((m) => m.id), '400', { saldoApp: '5000', ajustarASaldoApp: true });
+  assert.equal(await saldo(mp), 5000);
+  assert.equal((await obtenerConciliacion(A, r.id))?.ajusteApp, r.ajusteApp);
+  assert.notEqual(r.ajusteApp, '0.00');
+});
+
 test('aviso en el Inicio cuando lo pendiente más viejo pasó el plazo de la frecuencia', async () => {
   await vender('700');
   assert.equal((await avisosDeConciliacion(A)).length, 0);                       // recién cargado

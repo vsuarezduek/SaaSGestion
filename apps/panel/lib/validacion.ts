@@ -517,6 +517,7 @@ export const esquemaConciliacion = z.object({
   neto: importeConSigno('Neto acreditado'),
   motivo: textoOpcional(200),
   saldoApp: importeConSignoOpcional('Saldo de la app').default(''),
+  ajustarASaldoApp: z.boolean().default(false),     // registra la diferencia entre la caja y el saldo de la app
   nota: textoOpcional(500),
   fecha: fechaArgentina,
 });

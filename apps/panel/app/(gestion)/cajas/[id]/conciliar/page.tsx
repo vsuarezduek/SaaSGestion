@@ -31,7 +31,7 @@ export default async function ConciliarCaja({ params }: { params: Promise<{ id: 
             caja={{ id: d.caja.id, nombre: d.caja.nombre, saldo: $(d.caja.saldo), abierta: d.caja.abierta }}
             config={d.config} destinos={d.destinos} esAdmin={esAdmin}
             ultima={d.ultima ? fecha(d.ultima) : null}
-            pendientes={d.pendientes.map((m) => ({ id: m.id, fecha: fecha(m.fecha), tipo: m.tipo, concepto: m.concepto ?? '', importe: m.importe, usuario: m.usuario ?? '' }))}
+            pendientes={d.pendientes.map((m) => ({ id: m.id, fecha: fecha(m.fecha), dia: new Date(m.fecha).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, concepto: m.concepto ?? '', importe: m.importe, usuario: m.usuario ?? '' }))}
           />
         )}
       <div style={tarjeta}>

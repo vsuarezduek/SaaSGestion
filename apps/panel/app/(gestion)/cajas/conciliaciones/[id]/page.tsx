@@ -32,7 +32,7 @@ export default async function DetalleConciliacion({ params }: { params: Promise<
         <div><b>Esperado:</b> {$(k.esperado)} ({k.movimientos} movimientos)</div>
         <div><b>Neto acreditado:</b> {$(k.neto)}</div>
         <div style={{ color: aCentavos(k.diferencia) === 0 ? undefined : '#b4571a' }}><b>Diferencia:</b> {$(k.diferencia)}{k.motivo ? ` · ${k.motivo}` : ''}</div>
-        {k.saldoApp !== null && <div><b>Saldo de la app:</b> {$(k.saldoApp)}</div>}
+        {k.saldoApp !== null && <div><b>Saldo de la app:</b> {$(k.saldoApp)}{aCentavos(k.ajusteApp) !== 0 ? ` · caja ajustada en ${$(k.ajusteApp)}` : ''}</div>}
         {k.nota && <div><b>Nota:</b> {k.nota}</div>}
       </div>
       <div style={{ ...tarjeta, overflowX: 'auto' }}>

@@ -85,7 +85,7 @@ async function insertarMovimiento(c: PoolClient, s: SesionActiva, caja: { id: st
     [caja.id, caja.turnoId, tipo, deCentavos(importe), concepto.slice(0, 200), s.usuarioId, conciliacionId, fecha]);
 }
 
-export interface ResultadoConciliacion { id: string; numero: number; esperado: string; neto: string; diferencia: string }
+export interface ResultadoConciliacion { id: string; numero: number; esperado: string; neto: string; diferencia: string; ajusteApp: string }
 
 /** Concilia los movimientos tildados contra lo que la app acreditó. Todo o nada. */
 export async function conciliar(s: SesionActiva, entrada: unknown): Promise<ResultadoConciliacion> {
@@ -107,6 +107,7 @@ export async function conciliar(s: SesionActiva, entrada: unknown): Promise<Resu
     const neto = aCentavos(d.neto);
     const diferencia = neto - esperado;
     if (diferencia !== 0 && !d.motivo) throw new ErrorDeUsuario('Hay diferencia entre lo esperado y lo acreditado: indicá el motivo');
+    if (d.ajustarASaldoApp && d.saldoApp === null) throw new ErrorDeUsuario('Para ajustar la caja al saldo de la app, cargá ese saldo');
     const destino = cfg.destino_id && neto !== 0 ? await cajaEn(c, s, cfg.destino_id) : null;
 
     await c.query("SELECT pg_advisory_xact_lock(hashtext(app.tenant_id()::text || ':conciliaciones'))");
@@ -122,8 +123,15 @@ export async function conciliar(s: SesionActiva, entrada: unknown): Promise<Resu
       await insertarMovimiento(c, s, caja, 'conciliacion_salida', -neto, `Conciliación N° ${numero} → ${destino.nombre}`, id, d.fecha);
       await insertarMovimiento(c, s, destino, 'conciliacion_entrada', neto, `Conciliación N° ${numero} ← ${caja.nombre}`, id, d.fecha);
     }
+    // Opcional: la caja queda con el mismo saldo que muestra la app (la diferencia se registra, con el saldo de la app en el concepto).
+    let ajusteApp = 0;
+    if (d.ajustarASaldoApp && d.saldoApp !== null) {
+      const sal = (await c.query<{ s: string }>('SELECT COALESCE(sum(importe), 0)::text AS s FROM caja_movimientos WHERE caja_id = $1', [d.cajaId])).rows[0]!.s;
+      ajusteApp = aCentavos(d.saldoApp) - aCentavos(sal);
+      if (ajusteApp !== 0) await insertarMovimiento(c, s, caja, 'conciliacion_diferencia', ajusteApp, `Conciliación N° ${numero}: ajuste al saldo de la app (${d.saldoApp})`, id, d.fecha);
+    }
     await auditar(c, s.usuarioId, 'registrar', 'conciliacion', { numero, caja: d.cajaId, movimientos: ids.length, esperado: deCentavos(esperado), neto: d.neto }, { entidadId: id });
-    return { id, numero, esperado: deCentavos(esperado), neto: deCentavos(neto), diferencia: deCentavos(diferencia) };
+    return { id, numero, esperado: deCentavos(esperado), neto: deCentavos(neto), diferencia: deCentavos(diferencia), ajusteApp: deCentavos(ajusteApp) };
   });
 }
 
@@ -173,7 +181,7 @@ export async function historialDeConciliaciones(s: SesionActiva, cajaId: string,
   });
 }
 
-export interface DetalleConciliacion extends FilaConciliacion { nota: string | null; deshechaEn: Date | null; items: MovimientoPendiente[] }
+export interface DetalleConciliacion extends FilaConciliacion { nota: string | null; deshechaEn: Date | null; items: MovimientoPendiente[]; ajusteApp: string }
 
 export async function obtenerConciliacion(s: SesionActiva, id: string): Promise<DetalleConciliacion | null> {
   exigir(s, 'cajas');
@@ -188,12 +196,15 @@ export async function obtenerConciliacion(s: SesionActiva, id: string): Promise<
               u.nombre AS usuario, k.estado, k.motivo_deshacer
          FROM conciliaciones k JOIN cajas cj ON cj.id = k.caja_id LEFT JOIN cajas d ON d.id = k.destino_id LEFT JOIN usuarios u ON u.id = k.usuario_id WHERE k.id = $1`, [id]);
     const x = r.rows[0];
+    const aj = await c.query<{ t: string }>(
+      `SELECT COALESCE(sum(importe), 0)::text AS t FROM caja_movimientos WHERE conciliacion_id = $1 AND tipo = 'conciliacion_diferencia'`, [id]);
     const it = await c.query(
       `SELECT m.id::text, m.tipo, m.importe::text, m.concepto, m.fecha, u.nombre AS usuario FROM conciliacion_movimientos cm JOIN caja_movimientos m ON m.id = cm.movimiento_id
          LEFT JOIN usuarios u ON u.id = m.usuario_id WHERE cm.conciliacion_id = $1 ORDER BY m.fecha, m.id`, [id]);
     return {
       id: x.id, numero: x.numero, fecha: x.fecha, caja: x.caja, cajaId: x.caja_id, destino: x.destino, esperado: x.esperado, neto: x.neto, diferencia: x.diferencia,
       motivo: x.motivo, saldoApp: x.saldo_app, movimientos: it.rows.length, usuario: x.usuario, estado: x.estado, motivoDeshacer: x.motivo_deshacer,
+      ajusteApp: deCentavos(aCentavos(aj.rows[0]!.t) - aCentavos(x.diferencia)),
       nota: f.nota, deshechaEn: f.deshecha_en, items: it.rows.map((m) => ({ id: m.id, tipo: m.tipo, importe: m.importe, concepto: m.concepto, fecha: m.fecha, usuario: m.usuario })),
     };
   });

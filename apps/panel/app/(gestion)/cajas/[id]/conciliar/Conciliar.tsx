@@ -12,7 +12,7 @@ interface Props {
   destinos: { id: string; nombre: string }[];
   esAdmin: boolean;
   ultima: string | null;
-  pendientes: { id: string; fecha: string; tipo: string; concepto: string; importe: string; usuario: string }[];
+  pendientes: { id: string; fecha: string; dia: string; tipo: string; concepto: string; importe: string; usuario: string }[];
 }
 const TIPOS: Record<string, string> = {
   ingreso: 'Ingreso', egreso: 'Egreso', transferencia_salida: 'Transferencia', transferencia_entrada: 'Transferencia', apertura_diferencia: 'Dif. apertura',
@@ -32,12 +32,13 @@ export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pen
   const [motivo, setMotivo] = useState('');
   const [saldoApp, setSaldoApp] = useState('');
   const [nota, setNota] = useState('');
+  const [ajustar, setAjustar] = useState(false);
+  const [hasta, setHasta] = useState('');
 
   const esperado = useMemo(() => pendientes.filter((m) => tildados.has(m.id)).reduce((a, m) => a + aCentavos(m.importe), 0), [pendientes, tildados]);
   const netoC = neto.trim() === '' ? null : (() => { const n = normalizarImporte(neto); return n === null ? NaN : aCentavos(n); })();
   const diferencia = netoC === null || Number.isNaN(netoC) ? null : netoC - esperado;
   const alternar = (id: string) => setTildados((t) => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const todos = tildados.size === pendientes.length && pendientes.length > 0;
   const $ = (c: number) => formatearPesos(c);
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
 
@@ -51,7 +52,7 @@ export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pen
     if (tildados.size === 0) { setMsg({ ok: false, texto: 'Tildá los movimientos que la app liquidó' }); return; }
     if (netoC === null || Number.isNaN(netoC)) { setMsg({ ok: false, texto: 'Cargá el neto que acreditó la app o el banco' }); return; }
     if (diferencia !== 0 && motivo.trim() === '') { setMsg({ ok: false, texto: 'Hay diferencia: indicá el motivo (comisión, retención, contracargo…)' }); return; }
-    const r = await conciliarAccion({ cajaId: caja.id, movimientos: [...tildados], neto, motivo, saldoApp, nota, fecha: '' });
+    const r = await conciliarAccion({ cajaId: caja.id, movimientos: [...tildados], neto, motivo, saldoApp, nota, fecha: '', ajustarASaldoApp: ajustar });
     if (r.error) { setMsg({ ok: false, texto: r.error }); return; }
     router.push(`/cajas/conciliaciones/${r.id}`);
   });
@@ -92,7 +93,12 @@ export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pen
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <b>Movimientos pendientes ({pendientes.length})</b>
           {pendientes.length > 0 && (
-            <button type="button" style={botonSecundario} onClick={() => setTildados(todos ? new Set() : new Set(pendientes.map((m) => m.id)))}>{todos ? 'Destildar todos' : 'Tildar todos'}</button>
+            <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button type="button" style={botonSecundario} onClick={() => setTildados(new Set(pendientes.map((m) => m.id)))}>Todos</button>
+              <button type="button" style={botonSecundario} onClick={() => setTildados(new Set())}>Ninguno</button>
+              <input type="date" style={{ ...campo, marginTop: 0, width: 150 }} value={hasta} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta la fecha" />
+              <button type="button" style={botonSecundario} disabled={!hasta} onClick={() => setTildados(new Set(pendientes.filter((m) => m.dia <= hasta).map((m) => m.id)))}>Hasta esa fecha</button>
+            </span>
           )}
         </div>
         <div style={gris}>Tildá los que la app o el banco ya liquidó. Los conciliados no se pueden anular hasta deshacer la conciliación.</div>
@@ -131,6 +137,11 @@ export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pen
           {diferencia !== null && diferencia !== 0 && (
             <label style={{ ...etiqueta, marginTop: 8 }}>Motivo de la diferencia
               <input style={campo} value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} placeholder="Comisión, retención, contracargo…" />
+            </label>
+          )}
+          {saldoApp.trim() !== '' && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, marginTop: 8 }}>
+              <input type="checkbox" checked={ajustar} onChange={(e) => setAjustar(e.target.checked)} /> Ajustar la caja al saldo de la app (registra la diferencia que quede)
             </label>
           )}
           <label style={{ ...etiqueta, marginTop: 8 }}>Nota (opcional)
