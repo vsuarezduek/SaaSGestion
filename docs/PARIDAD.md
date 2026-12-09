@@ -145,7 +145,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | 4 | **Recibos de un comprobante** en el detalle de venta/compra y «Separar como recibo» | ✅ | D-049: lista de recibos y órdenes de pago con lo pendiente. D-052: «Separar como recibo» y recibo imprimible o por mail |
 | 5 | **Cierre de caja con resumen por concepto** (ventas por medio, cobros, pagos, comisiones, impuestos, transferencias, arqueo, anulaciones), tickets y ticket promedio | ✅ | D-050 |
 | 6 | **Informes dentro de Ventas y Compras** (resumen, por medio, caja, usuario, cliente/proveedor, producto, tipo), con período y comprobantes al tocar | ✅ | D-051. Desplegable «Informes de ventas/compras», solo con permiso de informes |
-| 7 | Estadísticas: **ingresos, egresos y ganancia** (líneas), **ventas por caja**, **tocar una barra abre los comprobantes** | 🟡 | «Ventas por caja» hecho (D-046) |
+| 7 | Estadísticas: **ingresos, egresos y ganancia** (líneas), **ventas por caja**, **tocar una barra abre los comprobantes** | ✅ | D-053. Gráfico de líneas, «Ventas por caja» ya estaba; las barras abren sus comprobantes, la caja, el cliente o el revendedor |
 | 8 | **Historial del producto completo**: ventas, compras, elaboraciones y cambios de precio, costo, stock y datos, con usuario y origen; filtros | 🟡 | Hoy solo ventas y compras. Necesita tabla de cambios (migración aditiva) |
 | 9 | **Comentarios** en clientes y proveedores (con usuario y fecha), buscables | ⬜ | |
 | 10 | Ventas y compras **abiertas de esa persona** en su ficha | ⬜ | |
