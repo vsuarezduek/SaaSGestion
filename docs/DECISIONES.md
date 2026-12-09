@@ -443,3 +443,15 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
   - Un bloqueo por comercio evita que dos altas simultáneas tomen el mismo número. El índice único de la base es la segunda barrera.
 - **Código:** `siguienteCodigoNumerico` (pura, en `packages/dominio/src/codigos.ts`).
 - **Tests:** `packages/dominio/test/codigos.test.ts` y `apps/panel/test/codigoAutomatico.test.ts`.
+
+## D-057 · Duplicar producto
+- **Estado:** Aceptada (ítem 11 de la lista de pendientes). Sin cambios en la base.
+- **Qué hace:** la ficha del producto tiene el botón «Duplicar». Crea una copia con:
+  - nombre «(copia)»;
+  - los mismos datos, costo, IVA, rubro, tipo, unidad, proveedor, datos extras, stock mínimo e ideal, precios de todas las listas, receta (ingredientes, rinde e instrucciones);
+  - **stock en 0**: no se copia ningún movimiento.
+  - La copia no queda publicada en la web.
+  - Al terminar abre la ficha de la copia, con un aviso para revisar el nombre y el código.
+- **Código:** propone el siguiente con letra sobre la raíz del original (123 → 123A → 123B…, también duplicando 123A). Si el original no tiene código, no tiene raíz numérica o ya no hay letra libre, usa el código automático (D-058).
+- **Historial:** el alta queda en el historial del producto (D-054) con origen «Edición manual».
+- **Tests:** `apps/panel/test/duplicarProducto.test.ts` y `packages/dominio/test/codigos.test.ts`.
