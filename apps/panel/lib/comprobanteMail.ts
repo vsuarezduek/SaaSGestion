@@ -1,5 +1,6 @@
 // Cuerpo (HTML y texto) del mail con el comprobante. Todo dato que viene de la base se escapa; solo estilos en línea (los clientes de mail no cargan CSS ni imágenes).
 import type { Empresa } from './empresa.ts';
+import { MARCA } from './marca.ts';
 
 export const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -24,11 +25,13 @@ export function cuerpoDeComprobante(c: ComprobanteParaMail, e: Pick<Empresa, 'no
 <div style="margin-top:10px;">${totales}</div>
 ${c.nota ? `<p style="font-size:13px;"><b>Nota:</b> ${esc(c.nota)}</p>` : ''}
 <p style="font-size:14px;margin-top:16px;">${esc(c.cierre)}</p>
-<div style="font-size:12px;color:#777777;">${contacto}</div></div>`;
+<div style="font-size:12px;color:#777777;">${contacto}</div>
+<div style="margin-top:22px;padding-top:10px;border-top:1px solid #eeeeee;font-size:11px;color:#9a9a9a;">Enviado con <a href="${MARCA.web}" style="color:#1c9764;text-decoration:none;">${MARCA.nombre}</a> · ${MARCA.contacto}</div></div>`;
   const texto = [
     c.saludo, '', `${c.titulo} — ${c.subtitulo}`, `${c.contraparte.etiqueta}: ${c.contraparte.nombre}`, '',
     ...c.renglones.map((r) => `- ${r.cantidad} x ${r.descripcion}: ${r.importe}`), '',
     ...c.totales.map((t) => `${t.etiqueta} ${t.valor}`), ...(c.nota ? ['', `Nota: ${c.nota}`] : []), '', c.cierre, e.nombre,
+    '', '--', `Enviado con ${MARCA.nombre} · ${MARCA.webCorta} · ${MARCA.contacto}`,
   ].join('\n');
   return { texto, html };
 }

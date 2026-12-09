@@ -482,3 +482,11 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Qué es:** un mundo con su órbita. Representa un sistema integral: todo el comercio en un solo lugar y siempre en marcha. Usa los colores de la página (verde #1c9764, turquesa #2bb3a3, verde oscuro #12704a). La órbita pasa por detrás del mundo y vuelve por delante, con un punto que la recorre.
 - **Versiones:** completa (con paralelos) y simple (sin paralelos y con trazos más gruesos) para la pestaña del navegador.
 - **Dónde está:** componente `apps/panel/app/Logo.tsx` (encabezado y pie de la página principal, pantalla de ingreso), ícono de la pestaña `apps/panel/app/icon.svg` y archivo suelto `apps/panel/public/logo.svg` (para mails, redes, etc.). El panel de cada comercio sigue mostrando el logo propio del comercio (Ajustes → Empresa).
+
+## D-062 · Marca SaaS Gestión al pie del sistema y de los mails
+- **Estado:** Aceptada (pedido del dueño del 09/12). Sin cambios en la base.
+- **Qué hace:** al pie de cada pantalla del panel y del ingreso va un pie sutil (gris, letra chica) con el logo, «SaaS Gestión» (vínculo a saasgestion.com.ar) y «¿Consultas? saasgestion.arg@gmail.com». La página principal suma el mismo contacto en su pie.
+- **Mails de comprobantes:** debajo de los datos del comercio, una línea separada: «Enviado con SaaS Gestión · saasgestion.arg@gmail.com» (en el HTML) y lo mismo con la web en la versión de texto. Va sin imagen, porque muchos clientes de mail no cargan imágenes. El PDF adjunto no cambia.
+- **Dónde está:** datos de la marca en `apps/panel/lib/marca.ts` (son de la plataforma, no de un comercio), pie en `apps/panel/app/PieMarca.tsx`.
+- **Logo para descargar:** PNG transparente, sobre blanco y sobre negro (ícono solo y con el nombre), fuera del repo.
+- **Tests:** `apps/panel/test/correoPuro.test.ts` (el pie aparece en HTML y texto).

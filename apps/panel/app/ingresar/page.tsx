@@ -1,6 +1,7 @@
 import { aviso, boton, campo, error, etiqueta, pagina, tarjeta } from '../../lib/estilos.ts';
 import { ingresarAccion } from './acciones.ts';
 import Logo from '../Logo.tsx';
+import PieMarca from '../PieMarca.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,7 @@ export default async function Ingresar({ searchParams }: { searchParams: Promise
           Ingresar
         </button>
       </form>
+      <PieMarca />
     </main>
   );
 }
