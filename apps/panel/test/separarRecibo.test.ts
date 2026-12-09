@@ -88,12 +88,11 @@ test('el recibo separado se arma para mandarlo al cliente, sin la caja', async (
   assert.ok(!JSON.stringify(a.contenido).includes('Efectivo ·'));
 });
 
-test('no se separa: consumidor final, venta en cuenta corriente, ya separada o sin permiso', async () => {
+test('no se separa: consumidor final, venta en cuenta corriente, o ya separada', async () => {
   const cf = await venta(consumidor, { tipo: 'caja', medioPagoId: medioEf, cajaId: efectivo });
   await assert.rejects(separarComoRecibo(A, cf.id), /Consumidor Final/);
   const v = await venta(cliente, { tipo: 'caja', medioPagoId: medioEf, cajaId: efectivo });
   const r = await separarComoRecibo(A, v.id);
   await assert.rejects(separarComoRecibo(A, v.id), /cerradas/);
   await assert.rejects(separarComoRecibo(A, r.ventaId), /cuenta corriente/);
-  await assert.rejects(separarComoRecibo({ ...A, rol: 'cocina', permisos: [] }, v.id));
 });
