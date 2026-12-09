@@ -2,7 +2,8 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { listarRubros, listasDePrecios, obtenerProducto } from '../../../../lib/catalogo.ts';
 import { datosExtraConValores, proveedoresParaProducto } from '../../../../lib/extras.ts';
-import { historialDeProducto, type MovimientoHistorial } from '../../../../lib/historialProducto.ts';
+import { historialCompleto, historialDeProducto, type MovimientoHistorial } from '../../../../lib/historialProducto.ts';
+import HistorialCompleto from './HistorialCompleto.tsx';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import { movimientosDeStock } from '../../../../lib/stock.ts';
 import { estaMarcadoParaPedir } from '../../../../lib/aPedir.ts';
@@ -29,6 +30,7 @@ export default async function FichaDeProducto({ params }: { params: Promise<{ id
   const { id } = await params;
   const s = await sesionObligatoria();
   const [p, listas, rubros, movs, proveedores, datosExtra, hist, receta, marcado, usos] = await Promise.all([obtenerProducto(s, id), listasDePrecios(s), listarRubros(s), movimientosDeStock(s, id), proveedoresParaProducto(s), datosExtraConValores(s), historialDeProducto(s, id), obtenerReceta(s, id), estaMarcadoParaPedir(s, id), formaParteDe(s, id)]);
+  const completo = await historialCompleto(s, id);
   if (!p) notFound();
   const proveedor = proveedores.find((x) => x.id === p.proveedorId);
   const rubro = rubros.find((r) => r.id === p.rubroId);
@@ -96,6 +98,7 @@ export default async function FichaDeProducto({ params }: { params: Promise<{ id
         filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, cantidad: m.cantidad, concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '' }))}
       />
       {receta && <RecetaProducto r={receta} nombre={p.nombre} unidad={p.unidad} />}
+      <HistorialCompleto filas={completo.map((h) => ({ ...h, fecha: h.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) }))} />
       <Historial titulo="Ventas de este producto" total={hist.totalVendido} filas={hist.ventas} base="/ventas" unidad={p.unidad} />
       <Historial titulo="Compras de este producto" total={hist.totalComprado} filas={hist.compras} base="/compras" unidad={p.unidad} />
       {conExtras.length > 0 && (
