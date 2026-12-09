@@ -426,3 +426,9 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
   - Los comentarios no tocan dinero ni stock.
   - Cualquier usuario con acceso a Clientes o Proveedores puede comentar, editar y eliminar, igual que en el prototipo. El servidor valida el permiso de la sección.
 - **Tests:** `apps/panel/test/comentarios.test.ts`.
+
+## D-056 · Ventas y compras abiertas en la ficha
+- **Estado:** Aceptada (ítem 10 de la lista de pendientes). Sin cambios en la base.
+- **Qué hace:** la ficha del cliente lista sus ventas abiertas y la del proveedor, sus compras abiertas. Cada una muestra cantidad de ítems, total, quién la cargó y la última modificación, con «Continuar» (abre la venta o compra para seguir) y «Descartar» (pide confirmación). Antes la ficha del cliente solo tenía «Continuar» y la del proveedor no las mostraba.
+- **Reglas:** son las mismas ventas y compras abiertas de su sección, compartidas entre usuarios; descartar usa la misma acción y el mismo permiso que en Ventas o Compras. Al descartar se actualiza también la ficha.
+- **Tests:** `apps/panel/test/comprasAbiertas.test.ts` (compras abiertas por proveedor).
