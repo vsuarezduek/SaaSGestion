@@ -35,7 +35,7 @@ Estados: **Propuesta** (esperando validación) · **Aceptada** · **Reemplazada*
 - **Motivo:** simple y de costo bajo. La tienda online puede ir a Vercel más adelante si hace falta CDN.
 
 ## D-007 · Facturación ARCA mediante intermediario al inicio
-- **Estado:** Propuesta (se decide en la etapa 3, con pruebas en homologación).
+- **Estado:** Reemplazada por D-063 (integración directa con delegación, pedido del dueño del 09/12/2026).
 
 ## D-008 · Contraseñas con scrypt (incluido en Node) y sesiones con token hasheado
 - **Estado:** Propuesta.
@@ -490,3 +490,15 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Dónde está:** datos de la marca en `apps/panel/lib/marca.ts` (son de la plataforma, no de un comercio), pie en `apps/panel/app/PieMarca.tsx`.
 - **Logo para descargar:** PNG transparente, sobre blanco y sobre negro (ícono solo y con el nombre), fuera del repo.
 - **Tests:** `apps/panel/test/correoPuro.test.ts` (el pie aparece en HTML y texto).
+
+## D-063 · ARCA: cada comercio delega la facturación y suma el gestor como punto de venta
+- **Estado:** Aceptada (pedido del dueño del 09/12). Reemplaza a D-007. Migración 0035, aditiva. Primera parte de la etapa 3: conexión, sin emitir comprobantes todavía.
+- **Decisión:** integración **directa** con los servicios web de ARCA, sin intermediario. SaaS Gestión tiene un solo certificado a nombre de su CUIT; cada comercio le delega el servicio «Facturación electrónica» en el Administrador de Relaciones y crea un punto de venta para web services que usa solo el gestor. Las consultas y, más adelante, los comprobantes van a nombre del CUIT del comercio.
+- **Motivo:** el comercio no tiene que generar certificados ni compartir su clave fiscal (lo hace todo desde la página de ARCA y lo puede revocar); la plataforma no guarda secretos de cada comercio; no hay costo por comprobante.
+- **Pantalla:** Ajustes → ARCA (permiso de ajustes, validado en el servidor) con los dos pasos en ARCA, el CUIT (se propone el de Empresa, con dígito verificador) y el punto de venta, y «Verificar conexión». La verificación comprueba la delegación, que el punto de venta sea de web services y esté activo, y guarda el último número autorizado de cada comprobante que emite el comercio según su condición fiscal (D-043). Cambiar CUIT o punto de venta deja la conexión pendiente. Todo queda auditado.
+- **Ambientes:** Production de Vercel usa producción de ARCA; cualquier otro entorno usa homologación, donde se consulta con el CUIT de la plataforma (ARCA de prueba no ve delegaciones reales).
+- **Ticket de acceso:** ARCA no entrega otro mientras haya uno vigente, así que se guarda uno por ambiente para toda la plataforma, cifrado (AES-256-GCM, `ARCA_CIFRADO`), en una tabla que la aplicación no puede leer: solo la usa con dos funciones `SECURITY DEFINER`. Es la única tabla sin `tenant_id` de esta entrega porque es de la plataforma, no de un comercio.
+- **Sin dependencias:** la firma CMS del pedido de acceso se arma con `node:crypto` y un codificador DER mínimo; openssl la verifica en los tests.
+- **Configuración:** `ARCA_CUIT`, `ARCA_CERT`, `ARCA_CLAVE`, `ARCA_CIFRADO` (ver docs/ARCA.md, con los pasos para sacar los certificados de homologación y producción).
+- **Pendiente:** emisión con `FECAESolicitar` (Factura A/B/C y notas de crédito, CAE, estados y reintentos sin duplicar), QR fiscal en el comprobante y el PDF, y pruebas en homologación antes de habilitarlo en producción.
+- **Tests:** `apps/panel/test/arcaPuro.test.ts`, `apps/panel/test/arca.test.ts` y el dígito verificador del CUIT en `packages/dominio/test/fiscal.test.ts`.

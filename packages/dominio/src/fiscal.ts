@@ -57,3 +57,14 @@ export function comprobantesDeVenta(condicion: CondicionEmpresa | null): Comprob
 export function muestraIvaDetallado(comprobante: string): boolean {
   return comprobante === 'factura_a' || comprobante === 'factura_b';
 }
+
+/** Dígito verificador del CUIT/CUIL (módulo 11, pesos 5432765432). Detecta errores de tipeo antes de consultar a ARCA. */
+export function cuitValido(cuit: string | null | undefined): boolean {
+  const d = (cuit ?? '').replace(/\D/g, '');
+  if (d.length !== 11) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((t, p, i) => t + p * Number(d[i]), 0);
+  const resto = 11 - (suma % 11);
+  if (resto === 10) return false; // ARCA no asigna esos números
+  return (resto === 11 ? 0 : resto) === Number(d[10]);
+}

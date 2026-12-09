@@ -20,6 +20,7 @@ export function seccionesDeAjustes(s: SesionActiva): SeccionAjustes[] {
       { href: '/ajustes/costos-fijos', texto: 'Costos fijos' },
       { href: '/ajustes/importar', texto: 'Importar' },
       { href: '/ajustes/correo', texto: 'Correo' },
+      { href: '/ajustes/arca', texto: 'ARCA' },
     ] : []),
   ];
 }
