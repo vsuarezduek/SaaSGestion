@@ -8,3 +8,4 @@ export * from './masiva.ts';
 export * from './recetas.ts';
 export * from './fiscal.ts';
 export * from './codigos.ts';
+export * from './peso.ts';
