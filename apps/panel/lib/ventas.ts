@@ -9,6 +9,8 @@ import { esquemaMedioPago, esquemaNotaCredito, esquemaNotaCreditoLibre, esquemaV
 import { aCentavos, calcularVenta, comisionDeCobro, repartirCobro, comprobantesDeVenta, deCentavos, formatearPesos, discriminaIva, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
 import { condicionDelComercio } from './empresa.ts';
 import { revendedorDeVenta, sincronizarComision } from './revendedores.ts';
+import { insertarRecibo } from './recibos.ts';
+import { randomUUID } from 'node:crypto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -636,6 +638,78 @@ export async function emitirNotaCreditoLibre(s: SesionActiva, entrada: unknown):
     });
     const calc = calcularVenta(lineas.map((l) => ({ cantidad: l.cantidad, precio: aCentavos(l.precio), descuentoPct: Number(l.descuentoPct), iva: Number(l.iva) })), 0);
     return registrarNotaCredito(c, s, { clienteId: d.clienteId, cli: cli.rows[0], origen: null, d, calc, lineas });
+  });
+}
+
+// ───────── Separar como recibo (D-052) ─────────
+export interface ResultadoSeparar { ventaId: string; numero: number; recibos: { id: string; numero: number }[] }
+
+/**
+ * Una venta cobrada en caja pasa a cuenta corriente y su cobro queda como recibo imputado a ella, para poder darle al cliente
+ * el comprobante del pago. Todo en una transacción: la venta original se anula (movimientos inversos de caja y stock), se rehace
+ * igual pero en cuenta corriente con número nuevo, y cada pago se registra como recibo con su medio, caja y la misma comisión.
+ * El neto de la caja, el stock y el saldo del cliente quedan como estaban.
+ */
+export async function separarComoRecibo(s: SesionActiva, ventaId: string): Promise<ResultadoSeparar> {
+  exigir(s, 'ventas');
+  exigir(s, 'clientes');
+  if (!UUID.test(ventaId)) throw new ErrorDeUsuario('La venta no existe');
+  return conTenant(s.tenantId, async (c) => {
+    const v = await c.query<{ numero: number; estado: string; comprobante: string; cc: boolean; total: string; fecha: Date; cliente_id: string; es_cf: boolean; activo: boolean }>(
+      `SELECT v.numero, v.estado, v.comprobante, v.en_cuenta_corriente AS cc, v.total::text, v.fecha, v.cliente_id, cl.es_consumidor_final AS es_cf, cl.activo
+         FROM ventas v JOIN clientes cl ON cl.id = v.cliente_id WHERE v.id = $1 FOR UPDATE OF v`, [ventaId]);
+    const o = v.rows[0];
+    if (!o) throw new ErrorDeUsuario('La venta no existe');
+    if (o.estado !== 'cerrada') throw new ErrorDeUsuario('Solo se separan ventas cerradas');
+    if (o.comprobante === 'nota_credito') throw new ErrorDeUsuario('Una nota de crédito no se separa como recibo');
+    if (o.cc) throw new ErrorDeUsuario('La venta ya está en cuenta corriente: el cobro se registra con un recibo');
+    if (aCentavos(o.total) <= 0) throw new ErrorDeUsuario('Una venta de $0 no tiene cobro para separar');
+    if (o.es_cf) throw new ErrorDeUsuario('El Consumidor Final no tiene cuenta corriente: elegí el cliente en la venta antes de separar el recibo');
+    if (!o.activo) throw new ErrorDeUsuario('El cliente está archivado');
+    const pg = await c.query<{ medio_pago_id: string; caja_id: string; importe: string; comision: string }>(
+      'SELECT medio_pago_id, caja_id, importe::text, comision::text FROM venta_pagos WHERE venta_id = $1 ORDER BY orden', [ventaId]);
+    if (!pg.rows.length) throw new ErrorDeUsuario('La venta no tiene pagos registrados');
+    // El recibo entra en el turno abierto de cada caja; la venta original se revierte aunque su turno ya esté cerrado.
+    const cajas = [];
+    for (const p of pg.rows) {
+      const caja = await cajaEn(c, s, p.caja_id);
+      if (!caja.turnoId) throw new ErrorDeUsuario(`La caja ${caja.nombre} está cerrada: abrila para registrar el recibo`);
+      cajas.push(caja);
+    }
+
+    const numero = await siguienteNumero(c);
+    await anularEnTransaccion(c, s, ventaId, `Separada como recibo: reemplazada por la venta N° ${numero}`);
+    const nv = await c.query<{ id: string }>(
+      `INSERT INTO ventas (tenant_id, numero, estado, clave, cliente_id, comprobante, nro_comprobante, lista_id, fecha, descuento_pct, subtotal, descuento_total,
+                           total, iva_incluido, en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id,
+                           revendedor_id, revendedor_pct, revendedor_base, revendedor_acredita)
+       SELECT tenant_id, $2, 'cerrada', $3, cliente_id, comprobante, nro_comprobante, lista_id, fecha, descuento_pct, subtotal, descuento_total,
+              total, iva_incluido, true, NULL, NULL, 0, nota, $4, revendedor_id, revendedor_pct, revendedor_base, revendedor_acredita
+         FROM ventas WHERE id = $1 RETURNING id`, [ventaId, numero, randomUUID(), s.usuarioId]);
+    const nuevaId = nv.rows[0]!.id;
+    await c.query(
+      `INSERT INTO venta_renglones (tenant_id, venta_id, orden, producto_id, descripcion, cantidad, precio, descuento_pct, iva, subtotal, total, iva_incluido)
+       SELECT tenant_id, $2, orden, producto_id, descripcion, cantidad, precio, descuento_pct, iva, subtotal, total, iva_incluido FROM venta_renglones WHERE venta_id = $1`,
+      [ventaId, nuevaId]);
+    await c.query(
+      `INSERT INTO stock_movimientos (tenant_id, producto_id, tipo, cantidad, concepto, usuario_id, venta_id)
+       SELECT app.tenant_id(), producto_id, 'venta', -cantidad, $2, $3, $4 FROM venta_renglones WHERE venta_id = $1 AND producto_id IS NOT NULL ORDER BY orden`,
+      [ventaId, `Venta N° ${numero}`, s.usuarioId, nuevaId]);
+    await c.query(
+      `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, tipo, importe, concepto, usuario_id, venta_id)
+       VALUES (app.tenant_id(), $1, 'venta', $2, $3, $4, $5)`,
+      [o.cliente_id, o.total, `Venta N° ${numero}`, s.usuarioId, nuevaId]);
+
+    const recibos = [];
+    for (const [i, p] of pg.rows.entries()) {
+      recibos.push(await insertarRecibo(c, s, {
+        clave: randomUUID(), clienteId: o.cliente_id, ventaId: nuevaId, importe: p.importe, medioPagoId: p.medio_pago_id, cajaId: p.caja_id,
+        turnoId: cajas[i]!.turnoId!, comision: p.comision, fecha: o.fecha.toISOString(), nota: `Cobro de la venta N° ${o.numero}`,
+      }));
+    }
+    await sincronizarComision(c, s, nuevaId, `cobro recibo N° ${recibos.map((r) => r.numero).join(', ')}`);
+    await auditar(c, s.usuarioId, 'separar_recibo', 'venta', { numero, original: o.numero, recibos: recibos.map((r) => r.numero) }, { entidadId: nuevaId });
+    return { ventaId: nuevaId, numero, recibos };
   });
 }
 

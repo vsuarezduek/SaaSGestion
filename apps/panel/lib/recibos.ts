@@ -45,33 +45,45 @@ export async function registrarRecibo(s: SesionActiva, entrada: unknown): Promis
     if (!caja.turnoId) throw new ErrorDeUsuario(`La caja ${caja.nombre} está cerrada: abrila para cobrar`);
     const comision = comisionDeCobro(aCentavos(d.importe), Number(m.rows[0].comision_pct), Number(m.rows[0].iva_comision));
 
-    const numero = await siguienteNumero(c);
-    const r = await c.query<{ id: string }>(
-      `INSERT INTO recibos (tenant_id, numero, clave, cliente_id, venta_id, fecha, importe, medio_pago_id, caja_id, comision, nota, usuario_id)
-       VALUES (app.tenant_id(), $1, $2, $3, $4, COALESCE($5::timestamptz, now()), $6, $7, $8, $9, $10, $11) RETURNING id`,
-      [numero, d.clave, d.clienteId, d.ventaId, d.fecha, d.importe, d.medioPagoId, d.cajaId, deCentavos(comision), d.nota, s.usuarioId]);
-    const id = r.rows[0]!.id;
-
-    await c.query(
-      `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, recibo_id, fecha)
-       VALUES (app.tenant_id(), $1, $2, 'cobro_recibo', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
-      [caja.id, caja.turnoId, d.importe, `Recibo N° ${numero}`, s.usuarioId, id, d.fecha]);
-    if (comision > 0) {
-      await c.query(
-        `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, recibo_id, fecha)
-         VALUES (app.tenant_id(), $1, $2, 'comision_recibo', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
-        [caja.id, caja.turnoId, deCentavos(-comision), `Comisión recibo N° ${numero}`, s.usuarioId, id, d.fecha]);
-    }
-    await c.query(
-      `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, tipo, importe, concepto, usuario_id, recibo_id)
-       VALUES (app.tenant_id(), $1, 'recibo', $2, $3, $4, $5)`,
-      [d.clienteId, '-' + d.importe, `Recibo N° ${numero}`, s.usuarioId, id]);
+    const { id, numero } = await insertarRecibo(c, s, { clave: d.clave, clienteId: d.clienteId, ventaId: d.ventaId, importe: d.importe, medioPagoId: d.medioPagoId,
+      cajaId: caja.id, turnoId: caja.turnoId, comision: deCentavos(comision), fecha: d.fecha, nota: d.nota });
 
     // Si el recibo cancela una venta de un revendedor que cobra a medida que se cobra, se le acredita su parte (D-047).
     if (d.ventaId) await sincronizarComision(c, s, d.ventaId, `cobro recibo N° ${numero}`);
     await auditar(c, s.usuarioId, 'registrar', 'recibo', { numero, cliente: d.clienteId, importe: d.importe, venta: d.ventaId }, { entidadId: id });
     return { id, numero, importe: d.importe, comision: deCentavos(comision), repetido: false };
   });
+}
+
+export interface ReciboAInsertar {
+  clave: string; clienteId: string; ventaId: string | null; importe: string; medioPagoId: string; cajaId: string; turnoId: string;
+  comision: string; fecha: string | null; nota: string | null;
+}
+
+/** El recibo y sus movimientos (ingreso y comisión en la caja, baja de la deuda), dentro de una transacción ya abierta.
+ *  Quien llama valida el cliente, el medio y que la caja esté abierta. */
+export async function insertarRecibo(c: PoolClient, s: SesionActiva, d: ReciboAInsertar): Promise<{ id: string; numero: number }> {
+  const numero = await siguienteNumero(c);
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO recibos (tenant_id, numero, clave, cliente_id, venta_id, fecha, importe, medio_pago_id, caja_id, comision, nota, usuario_id)
+     VALUES (app.tenant_id(), $1, $2, $3, $4, COALESCE($5::timestamptz, now()), $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [numero, d.clave, d.clienteId, d.ventaId, d.fecha, d.importe, d.medioPagoId, d.cajaId, d.comision, d.nota, s.usuarioId]);
+  const id = r.rows[0]!.id;
+  await c.query(
+    `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, recibo_id, fecha)
+     VALUES (app.tenant_id(), $1, $2, 'cobro_recibo', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
+    [d.cajaId, d.turnoId, d.importe, `Recibo N° ${numero}`, s.usuarioId, id, d.fecha]);
+  if (aCentavos(d.comision) > 0) {
+    await c.query(
+      `INSERT INTO caja_movimientos (tenant_id, caja_id, turno_id, tipo, importe, concepto, usuario_id, recibo_id, fecha)
+       VALUES (app.tenant_id(), $1, $2, 'comision_recibo', $3, $4, $5, $6, COALESCE($7::timestamptz, now()))`,
+      [d.cajaId, d.turnoId, deCentavos(-aCentavos(d.comision)), `Comisión recibo N° ${numero}`, s.usuarioId, id, d.fecha]);
+  }
+  await c.query(
+    `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, tipo, importe, concepto, usuario_id, recibo_id)
+     VALUES (app.tenant_id(), $1, 'recibo', $2, $3, $4, $5)`,
+    [d.clienteId, deCentavos(-aCentavos(d.importe)), `Recibo N° ${numero}`, s.usuarioId, id]);
+  return { id, numero };
 }
 
 /** Anula un recibo con motivo: revierte el ingreso (y la comisión) en la caja y devuelve la deuda al cliente. Todo o nada. */
@@ -102,7 +114,7 @@ export async function anularRecibo(s: SesionActiva, id: string, motivo: string):
 }
 
 export interface DetalleRecibo {
-  id: string; numero: number; estado: string; fecha: Date; cliente: string; clienteId: string; importe: string; comision: string; cobro: string;
+  id: string; numero: number; estado: string; fecha: Date; cliente: string; clienteId: string; importe: string; comision: string; cobro: string; medio: string;
   nota: string | null; usuario: string | null; ventaId: string | null; ventaNumero: number | null; motivoAnulacion: string | null; anuladoEn: Date | null;
 }
 
@@ -112,13 +124,13 @@ export async function obtenerRecibo(s: SesionActiva, id: string): Promise<Detall
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
       `SELECT r.*, r.importe::text AS importe_t, r.comision::text AS comision_t, c.nombre AS cliente, u.nombre AS usuario, v.numero AS venta_numero,
-              COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') AS cobro
+              COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') AS cobro, COALESCE(m.nombre, '') AS medio
          FROM recibos r JOIN clientes c ON c.id = r.cliente_id LEFT JOIN usuarios u ON u.id = r.usuario_id LEFT JOIN ventas v ON v.id = r.venta_id
          LEFT JOIN medios_pago m ON m.id = r.medio_pago_id LEFT JOIN cajas k ON k.id = r.caja_id WHERE r.id = $1`, [id]);
     const f = r.rows[0];
     if (!f) return null;
     return {
-      id: f.id, numero: f.numero, estado: f.estado, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, importe: f.importe_t, comision: f.comision_t, cobro: f.cobro,
+      id: f.id, numero: f.numero, estado: f.estado, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, importe: f.importe_t, comision: f.comision_t, cobro: f.cobro, medio: f.medio,
       nota: f.nota, usuario: f.usuario, ventaId: f.venta_id, ventaNumero: f.venta_numero, motivoAnulacion: f.motivo_anulacion, anuladoEn: f.anulado_en,
     };
   });
