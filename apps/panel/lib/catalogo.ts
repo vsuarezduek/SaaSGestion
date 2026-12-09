@@ -5,7 +5,7 @@ import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaProducto, esquemaRubro, primerError, type DatosProducto } from './validacion.ts';
-import { escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
+import { escaparLike, siguienteCodigoNumerico, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
 
 // ───────── Listas de precios ─────────
 export interface Lista {
@@ -299,6 +299,8 @@ export async function guardarProducto(s: SesionActiva, id: string | null, entrad
         );
         pid = id;
       } else {
+        // Código automático (D-058): sin código, toma el siguiente número libre.
+        if (!d.codigo) valores[0] = siguienteCodigoNumerico(await codigosEn(c));
         const r = await c.query<{ id: string }>(
           `INSERT INTO productos (tenant_id, codigo, nombre, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, publicado_web, url_web, stock_minimo, stock_ideal)
            VALUES (app.tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
@@ -332,6 +334,12 @@ export async function guardarProducto(s: SesionActiva, id: string | null, entrad
     if (e instanceof ErrorDeUsuario) throw e;
     return mapearErrorProducto(e);
   }
+}
+
+/** Códigos usados en el comercio, con un bloqueo para que dos altas a la vez no tomen el mismo. */
+async function codigosEn(c: PoolClient): Promise<string[]> {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext(app.tenant_id()::text || ':codigos_producto'))");
+  return (await c.query<{ codigo: string }>('SELECT codigo FROM productos WHERE codigo IS NOT NULL')).rows.map((f) => f.codigo);
 }
 
 /** Los productos no se borran: se archivan y conservan su historial (regla 15). */

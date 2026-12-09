@@ -86,7 +86,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
       <Campos editando={editando}>
       <label style={etiqueta}>Nombre<input style={campo} value={d.nombre} onChange={(e) => set('nombre', e.target.value)} /></label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <label style={{ ...etiqueta, flex: '1 1 120px' }}>Código<input style={campo} value={d.codigo} onChange={(e) => set('codigo', e.target.value)} /></label>
+        <label style={{ ...etiqueta, flex: '1 1 120px' }}>Código<input style={campo} value={d.codigo} placeholder={esNuevo ? 'Automático' : ''} title={esNuevo ? 'Si lo dejás vacío, toma el siguiente número libre' : undefined} onChange={(e) => set('codigo', e.target.value)} /></label>
         <label style={{ ...etiqueta, flex: '2 1 200px' }}>Rubro
           <select style={campo} value={d.rubroId} onChange={(e) => set('rubroId', e.target.value)}>
             <option value="">Sin rubro</option>
