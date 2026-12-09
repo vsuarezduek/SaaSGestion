@@ -400,3 +400,19 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
   - Las barras con enlace también figuran como enlace en «Ver como tabla».
 - **CSV:** el gráfico de líneas exporta una fila por línea y por período.
 - **Tests:** `apps/panel/test/estadisticas.test.ts`.
+
+## D-054 · Historial completo del producto
+- **Estado:** Aceptada (ítem 8 de la lista de pendientes). Migración aditiva 0032: tabla `producto_cambios`, append-only, con RLS.
+- **Qué hace:** la ficha del producto muestra «Historial del producto», del más nuevo al más viejo, con filtros Todo, Ventas, Compras, Stock, Precios y Datos. Incluye:
+  - ventas y notas de crédito, y compras, con enlace al comprobante;
+  - movimientos propios de stock: ajustes, saldo inicial, elaboraciones, devoluciones y anulaciones;
+  - cambios de precio por lista, de costo y de datos (código, nombre, rubro, tipo, unidad, IVA, se vende, se compra, activo, stock mínimo e ideal, proveedor, datos extras y publicación web).
+  - Cada entrada muestra quién lo hizo y, en los cambios, de dónde vino: edición manual, compra, modificación masiva, importación o receta.
+- **Cómo se registra:**
+  - Triggers en `productos` y `producto_precios` anotan cada cambio real (antes → después), así ningún camino del código se lo saltea.
+  - La aplicación indica usuario y origen con `marcarOrigen` (es `set_config` local a la transacción). Si un camino no lo indica, queda con origen «Sistema» y sin usuario.
+  - Guardar sin cambios no anota nada.
+  - Los movimientos de stock de ventas y compras no se repiten: ya figuran como venta o compra.
+  - Ventas, compras y stock siguen leyéndose de sus libros; la tabla nueva solo guarda los cambios de datos, costo y precio.
+- **Sin FK al producto:** así se puede seguir eliminando un producto sin movimientos. Al eliminarlo, el borrado de sus precios no se anota.
+- **Tests:** `apps/panel/test/historialProducto.test.ts`.
