@@ -416,3 +416,13 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
   - Ventas, compras y stock siguen leyéndose de sus libros; la tabla nueva solo guarda los cambios de datos, costo y precio.
 - **Sin FK al producto:** así se puede seguir eliminando un producto sin movimientos. Al eliminarlo, el borrado de sus precios no se anota.
 - **Tests:** `apps/panel/test/historialProducto.test.ts`.
+
+## D-055 · Comentarios en clientes y proveedores
+- **Estado:** Aceptada (ítem 9 de la lista de pendientes). Migración aditiva 0033: tabla `persona_comentarios`, con RLS.
+- **Qué hace:** en la ficha del cliente y del proveedor hay un bloque «Comentarios» para agregar, editar y eliminar notas libres de hasta 1000 caracteres. Cada comentario muestra la fecha, el usuario y, si se editó, cuándo y quién. El buscador de Clientes y de Proveedores también busca en los comentarios vigentes, sin tildes ni mayúsculas.
+- **Reglas:**
+  - Editar actualiza el texto y guarda quién y cuándo. El texto anterior queda en la auditoría.
+  - Eliminar oculta el comentario (`eliminado_en`), sin borrar la fila.
+  - Los comentarios no tocan dinero ni stock.
+  - Cualquier usuario con acceso a Clientes o Proveedores puede comentar, editar y eliminar, igual que en el prototipo. El servidor valida el permiso de la sección.
+- **Tests:** `apps/panel/test/comentarios.test.ts`.
