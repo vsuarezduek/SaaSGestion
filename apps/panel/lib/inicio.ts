@@ -39,6 +39,7 @@ const ENTIDADES: Record<string, [string, string | null]> = {
   devolucion_pago: ['una devolución de pago', '/devoluciones'], productos: ['varios productos', '/productos'],
   usuario: ['un usuario', '/ajustes/usuarios'], empresa: ['los datos de la empresa', '/ajustes/empresa'],
   mercaderia_a_pedir: ['mercadería fuera del catálogo', '/panel'],
+  conciliacion: ['una conciliación de caja', '/cajas'], config_revendedores: ['la configuración de revendedores', '/ajustes/revendedores'],
 };
 const VERBOS: Record<string, string> = {
   crear: 'creó', modificar: 'modificó', anular: 'anuló', archivar: 'archivó', eliminar: 'eliminó', cerrar: 'cerró', abrir: 'abrió', registrar: 'registró', emitir: 'emitió',

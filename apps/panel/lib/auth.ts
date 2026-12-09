@@ -18,7 +18,8 @@ const SLUG = /^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Error con un mensaje que se le puede mostrar al usuario tal cual. */
-export class ErrorDeUsuario extends Error {}
+export { ErrorDeUsuario } from './errores.ts';
+import { ErrorDeUsuario } from './errores.ts';
 
 export const normalizarEmail = (s: string): string => s.trim().toLowerCase();
 const hashIp = (ip: string): string =>

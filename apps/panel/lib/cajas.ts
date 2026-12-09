@@ -150,6 +150,8 @@ export async function moverCaja(s: SesionActiva, id: string, direccion: 'arriba'
 // ───────── Movimientos ─────────
 export interface MovimientoCaja {
   id: string; tipo: string; importe: string; concepto: string | null; fecha: Date; usuario: string | null; revertido: boolean; revierteId: string | null; enTransferencia: boolean; origen: string | null;
+  /** Está en una conciliación vigente (D-048), o la generó una: no se anula desde acá. */
+  conciliado?: boolean;
 }
 
 export async function movimientosDeCaja(s: SesionActiva, cajaId: string, limite = 10): Promise<MovimientoCaja[]> {
@@ -160,13 +162,15 @@ export async function movimientosDeCaja(s: SesionActiva, cajaId: string, limite 
     const soloPropios = s.rol !== 'administrador';
     const r = await c.query(
       `SELECT m.id::text, m.tipo, m.importe::text, m.concepto, m.fecha, u.nombre AS usuario, m.revierte_id::text, m.grupo_id IS NOT NULL AS en_transferencia, m.venta_id, m.recibo_id, m.devolucion_id, m.compra_id, m.orden_pago_id,
-              EXISTS (SELECT 1 FROM caja_movimientos x WHERE x.revierte_id = m.id) AS revertido
+              EXISTS (SELECT 1 FROM caja_movimientos x WHERE x.revierte_id = m.id) AS revertido,
+              (m.conciliacion_id IS NOT NULL OR EXISTS (SELECT 1 FROM conciliacion_movimientos cm JOIN conciliaciones k ON k.tenant_id = cm.tenant_id AND k.id = cm.conciliacion_id
+                                                          WHERE cm.movimiento_id = m.id AND k.estado = 'vigente')) AS conciliado
          FROM caja_movimientos m LEFT JOIN usuarios u ON u.id = m.usuario_id
         WHERE m.caja_id = $1 ${soloPropios ? 'AND m.usuario_id = $2' : ''}
         ORDER BY m.fecha DESC, m.id DESC LIMIT ${Math.min(Math.max(limite, 1), 500)}`,
       soloPropios ? [cajaId, s.usuarioId] : [cajaId],
     );
-    return r.rows.map((f) => ({ id: f.id, tipo: f.tipo, importe: f.importe, concepto: f.concepto, fecha: f.fecha, usuario: f.usuario, revertido: f.revertido, revierteId: f.revierte_id, enTransferencia: f.en_transferencia, origen: enlaceDeOrigen(f) }));
+    return r.rows.map((f) => ({ id: f.id, tipo: f.tipo, importe: f.importe, concepto: f.concepto, fecha: f.fecha, usuario: f.usuario, revertido: f.revertido, revierteId: f.revierte_id, enTransferencia: f.en_transferencia, origen: enlaceDeOrigen(f), conciliado: f.conciliado }));
   });
 }
 
@@ -265,12 +269,14 @@ export async function revertirMovimientoCaja(s: SesionActiva, cajaId: string, mo
   if (!/^\d+$/.test(movimientoId)) throw new ErrorDeUsuario('El movimiento no existe');
   await conTenant(s.tenantId, async (c) => {
     await cajaEn(c, s, cajaId);
-    const o = await c.query<{ id: string; caja_id: string; tipo: string; importe: string; grupo_id: string | null; de_comprobante: boolean }>(
+    const o = await c.query<{ id: string; caja_id: string; tipo: string; importe: string; grupo_id: string | null; de_comprobante: boolean; de_conciliacion: boolean }>(
       `SELECT id::text, caja_id, tipo, importe::text, grupo_id,
-              (venta_id IS NOT NULL OR recibo_id IS NOT NULL OR devolucion_id IS NOT NULL OR compra_id IS NOT NULL OR orden_pago_id IS NOT NULL) AS de_comprobante
+              (venta_id IS NOT NULL OR recibo_id IS NOT NULL OR devolucion_id IS NOT NULL OR compra_id IS NOT NULL OR orden_pago_id IS NOT NULL) AS de_comprobante,
+              conciliacion_id IS NOT NULL AS de_conciliacion
          FROM caja_movimientos WHERE id = $1 AND caja_id = $2`, [movimientoId, cajaId]);
     const orig = o.rows[0];
     if (!orig) throw new ErrorDeUsuario('El movimiento no existe');
+    if (orig.de_conciliacion) throw new ErrorDeUsuario('Este movimiento lo generó una conciliación: se deshace desde la conciliación');
     if (orig.tipo === 'reversion') throw new ErrorDeUsuario('Una anulación no se puede anular');
     // Lo que generó un comprobante se anula desde el comprobante (D-044): así la venta, la compra o el recibo quedan anulados de verdad.
     if (orig.de_comprobante) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra, recibo, orden de pago o devolución): se anula desde ahí');

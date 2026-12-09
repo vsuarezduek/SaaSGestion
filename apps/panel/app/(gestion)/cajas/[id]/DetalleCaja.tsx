@@ -8,13 +8,14 @@ interface Props {
   caja: { id: string; nombre: string; tipo: string; abierta: boolean; saldo: string; saldoCrudo: string };
   resumen: { apertura: string; ingresos: string; egresos: string; movimientos: number } | null;
   otras: { id: string; nombre: string; abierta: boolean }[];
-  movimientos: { id: string; fecha: string; tipo: string; concepto: string; importe: string; usuario: string; revertido: boolean; origen: string | null }[];
+  movimientos: { id: string; fecha: string; tipo: string; concepto: string; importe: string; usuario: string; revertido: boolean; origen: string | null; conciliado?: boolean }[];
   verTodos: boolean;
   reabrible: string | null;
 }
 const TIPOS: Record<string, string> = {
   ingreso: 'Ingreso', egreso: 'Egreso', transferencia_salida: 'Transferencia', transferencia_entrada: 'Transferencia', apertura_diferencia: 'Dif. apertura',
   cierre_diferencia: 'Dif. cierre', traspaso_salida: 'Traspaso', traspaso_entrada: 'Traspaso', reversion: 'Anulación',
+  conciliacion_diferencia: 'Dif. conciliación', conciliacion_salida: 'Conciliación', conciliacion_entrada: 'Conciliación',
 };
 
 export default function DetalleCaja({ caja, resumen, otras, movimientos, verTodos, reabrible }: Props) {
@@ -38,6 +39,12 @@ export default function DetalleCaja({ caja, resumen, otras, movimientos, verTodo
   return (
     <>
       {msg && <div style={estiloError}>{msg}</div>}
+      {caja.tipo === 'digital' && (
+        <div style={{ ...tarjeta, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: 1, fontSize: 14 }}>Caja digital: conciliá lo que la app o el banco acreditó.</span>
+          <Link href={`/cajas/${caja.id}/conciliar`} style={{ ...boton, textDecoration: 'none' }}>Conciliar</Link>
+        </div>
+      )}
       <div style={tarjeta}>
         <b style={{ fontSize: 22 }}>{caja.saldo}</b> <span style={{ color: '#5c6d66' }}>saldo · {caja.tipo === 'digital' ? 'digital' : 'efectivo'} · {caja.abierta ? 'abierta' : 'cerrada'}</span>
         {resumen && (
@@ -119,9 +126,9 @@ export default function DetalleCaja({ caja, resumen, otras, movimientos, verTodo
           <tbody>
             {movimientos.map((m) => (
               <tr key={m.id} style={{ opacity: m.revertido ? 0.5 : 1 }}>
-                <td style={celda}>{m.fecha}</td><td style={celda}>{TIPOS[m.tipo] ?? m.tipo}{m.revertido ? ' (anulado)' : ''}</td><td style={celda}>{m.origen ? <a href={m.origen} style={{ color: '#1c9764' }}>{m.concepto || 'Ver detalle'}</a> : m.concepto}</td>
+                <td style={celda}>{m.fecha}</td><td style={celda}>{TIPOS[m.tipo] ?? m.tipo}{m.revertido ? ' (anulado)' : ''}{m.conciliado && !m.revertido ? ' ✓ conciliado' : ''}</td><td style={celda}>{m.origen ? <a href={m.origen} style={{ color: '#1c9764' }}>{m.concepto || 'Ver detalle'}</a> : m.concepto}</td>
                 <td style={celda}>{m.importe}</td><td style={celda}>{m.usuario}</td>
-                <td style={celda}>{!m.revertido && m.tipo !== 'reversion' && !m.origen && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => anularAccion(caja.id, m.id))}>Anular</button>)}</td>
+                <td style={celda}>{!m.revertido && m.tipo !== 'reversion' && !m.origen && !m.conciliado && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => anularAccion(caja.id, m.id))}>Anular</button>)}</td>
               </tr>
             ))}
             {movimientos.length === 0 && (<tr><td style={celda} colSpan={6}>Sin movimientos.</td></tr>)}
