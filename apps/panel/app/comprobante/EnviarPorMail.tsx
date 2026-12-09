@@ -3,7 +3,7 @@ import { useState, useTransition } from 'react';
 import { boton, campo } from '../../lib/estilos.ts';
 import { enviarPorMailAccion } from './acciones.ts';
 
-interface Props { tipo: 'venta' | 'compra'; id: string; destino: string; cuenta: string }
+interface Props { tipo: 'venta' | 'compra' | 'recibo'; id: string; destino: string; cuenta: string }
 
 /** Envía el comprobante desde la casilla conectada del comercio. */
 export default function EnviarPorMail({ tipo, id, destino, cuenta }: Props) {

@@ -5,7 +5,7 @@ import { enviarComprobante } from '../../lib/correo.ts';
 import { ErrorDePermiso } from '../../lib/permisos.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
 
-const esquema = z.object({ tipo: z.enum(['venta', 'compra']), id: z.string().uuid(), para: z.string().trim().min(3).max(200) });
+const esquema = z.object({ tipo: z.enum(['venta', 'compra', 'recibo']), id: z.string().uuid(), para: z.string().trim().min(3).max(200) });
 
 export async function enviarPorMailAccion(entrada: unknown): Promise<{ error?: string; enviado?: string }> {
   const v = esquema.safeParse(entrada);
