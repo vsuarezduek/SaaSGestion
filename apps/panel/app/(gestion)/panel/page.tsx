@@ -9,6 +9,7 @@ import { mercaderiaManual, proveedoresParaPedir } from '../../../lib/aPedir.ts';
 import { actividadReciente, fraseDelDia, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { listarPedidos } from '../../../lib/ventasAbiertas.ts';
+import { avisosDeConciliacion } from '../../../lib/conciliaciones.ts';
 import FechaYHora from './FechaYHora.tsx';
 import PedirMercaderia, { type GrupoPedir } from './PedirMercaderia.tsx';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
   const verMontos = puede(quien, 'informes');
   const esAdmin = puede(quien, 'ajustes');
   const sinPermiso = (e: unknown) => { if (e instanceof ErrorDePermiso) return null; throw e; };
-  const [resumen, alertas, pedidos, faltantes, actividad, totalHistorial, manuales, provsPedir] = await Promise.all([
+  const [resumen, alertas, pedidos, faltantes, actividad, totalHistorial, manuales, provsPedir, conciliar] = await Promise.all([
     resumenDeHoy(sesion),
     alertasDeStock(sesion),
     listarPedidos(sesion).catch(sinPermiso),
@@ -54,6 +55,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
     esAdmin ? totalActividad(sesion) : Promise.resolve(0),
     mercaderiaManual(sesion).catch(sinPermiso),
     proveedoresParaPedir(sesion).catch(sinPermiso),
+    avisosDeConciliacion(sesion).catch(sinPermiso),
   ]);
   const frase = fraseDelDia();
   const grupos: GrupoPedir[] = [];
@@ -88,6 +90,21 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
         {verMontos && <div style={kpi}><div style={{ fontSize: 14 }}>Ventas de hoy</div><b style={{ fontSize: 18 }}>{resumen.operaciones} · {formatearPesos(resumen.ventas)}</b></div>}
         {verMontos && <div style={kpi}><div style={{ fontSize: 14 }}>Ticket promedio de hoy</div><b style={{ fontSize: 18 }}>{formatearPesos(resumen.ticketPromedio)}</b></div>}
       </div>
+
+      {conciliar && conciliar.length > 0 && (
+        <div style={{ ...tarjeta, background: '#fff8e6' }}>
+          <b>Cajas para conciliar</b>
+          {conciliar.map((a) => (
+            <div key={a.cajaId} style={fila}>
+              <span style={{ flex: '1 1 260px' }}>
+                <b>{a.caja}</b>: {a.pendientes} movimiento{a.pendientes === 1 ? '' : 's'} sin conciliar · {formatearPesos(aCentavos(a.importe))}
+                <div style={gris}>Pendiente desde {cuando(a.desde)} (conciliación {a.frecuencia})</div>
+              </span>
+              <Link href={`/cajas/${a.cajaId}/conciliar`} style={chico}>Conciliar</Link>
+            </div>
+          ))}
+        </div>
+      )}
 
       {pedidos && (
         <Desplegable titulo={`Pedidos de clientes (${pedidos.length})`}>

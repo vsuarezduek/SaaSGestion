@@ -490,3 +490,34 @@ export const esquemaConfigRevendedores = z.object({
   acredita: z.enum(['cobro', 'venta']),
 });
 export type ConfigRevendedores = z.infer<typeof esquemaConfigRevendedores>;
+
+// ───────── Conciliación de cajas digitales (D-048) ─────────
+const importeConSigno = (campo: string) =>
+  z.string().transform((s, ctx) => {
+    const n = normalizarImporte(s);
+    if (n === null) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${campo}: importe inválido` }); return z.NEVER; }
+    return n;
+  });
+const importeConSignoOpcional = (campo: string) =>
+  z.string().transform((s, ctx) => {
+    if (s.trim() === '') return null;
+    const n = normalizarImporte(s);
+    if (n === null) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${campo}: importe inválido` }); return z.NEVER; }
+    return n;
+  });
+
+export const esquemaConfigConciliacion = z.object({
+  destinoId: z.string().uuid().nullable(),
+  frecuencia: z.enum(['diaria', 'semanal', 'quincenal', 'mensual']).nullable(),
+});
+
+export const esquemaConciliacion = z.object({
+  cajaId: z.string().uuid(),
+  movimientos: z.array(z.string().regex(/^\d+$/)).min(1, 'Tildá al menos un movimiento').max(2000, 'Demasiados movimientos'),
+  neto: importeConSigno('Neto acreditado'),
+  motivo: textoOpcional(200),
+  saldoApp: importeConSignoOpcional('Saldo de la app').default(''),
+  ajustarASaldoApp: z.boolean().default(false),     // registra la diferencia entre la caja y el saldo de la app
+  nota: textoOpcional(500),
+  fecha: fechaArgentina,
+});

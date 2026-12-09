@@ -1,3 +1,4 @@
+import { ErrorDeUsuario } from './errores.ts';
 import { Pool, type PoolClient } from 'pg';
 
 /**
@@ -59,6 +60,9 @@ async function enTransaccion<T>(inicio: string, fn: (c: PoolClient) => Promise<T
     return resultado;
   } catch (e) {
     await cliente.query('ROLLBACK').catch(() => undefined);
+    // Las reglas de la base que la persona puede encontrarse usando el sistema (no errores de programación) se muestran tal cual.
+    const err = e as { code?: string; message?: string };
+    if (err.code === '23001' && /conciliad/.test(err.message ?? '')) throw new ErrorDeUsuario(err.message!);
     throw e;
   } finally {
     cliente.release();

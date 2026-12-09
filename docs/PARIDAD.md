@@ -89,6 +89,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Pantalla Cajas: lista con estado y saldo, movimientos de los usuarios (filtro por usuario) e historial de cierres desplegables | ✅ | D-040 |
 | Cajas, apertura con arqueo, cierre, dejar de cambio y traspaso | ✅ | |
 | Configurar cajas y medios de pago desde Ajustes (crear, editar, ordenar, archivar) | ✅ | Ajustes → Cajas y medios de pago (D-030) |
+| Conciliación de cajas digitales con caja destino, diferencia con motivo, deshacer, historial y aviso en el Inicio | ✅ | D-048 |
 | Movimientos manuales, transferencias, anulaciones, caja cerrada bloqueada | ✅ | |
 | Visibilidad por usuario | ✅ | |
 | Historial de cierres | ✅ | Listado y detalle de cada cierre con PDF por imprimir y «Enviar por mail» al mail de la empresa |
@@ -140,7 +141,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 |---|---|---|---|
 | 1 | Pagar una venta con **2 medios de pago** (monto, medio y caja del 2.º pago; comisión de cada uno; detalle con Pago 1 y Pago 2) | ✅ | D-046. Tabla `venta_pagos` (migración 0028) |
 | 2 | **Revendedores**: proveedor revendedor con % de comisión, elegido en la venta; la comisión va a su cuenta corriente (al cargar o a medida que se cobra; sobre total con o sin IVA); tarjeta en la ficha, «Pagar comisiones», CSV; Ajustes → Revendedores; estadísticas | ✅ | D-047. Migración 0029. Se paga con la orden de pago de siempre |
-| 3 | **Conciliación de cajas digitales**: caja destino y frecuencia, tildar movimientos, neto acreditado, diferencia con motivo, saldo de la app, historial, deshacer, CSV, aviso en el Inicio, conciliados bloqueados | ⬜ | Hoy existe el tipo «Digital», sin el flujo |
+| 3 | **Conciliación de cajas digitales**: caja destino y frecuencia, tildar movimientos, neto acreditado, diferencia con motivo, saldo de la app, historial, deshacer, CSV, aviso en el Inicio, conciliados bloqueados | ✅ | D-048. Migración 0030 |
 | 4 | **Recibos de un comprobante** en el detalle de venta/compra y «Separar como recibo» | ⬜ | |
 | 5 | **Cierre de caja con resumen por concepto** (ventas por medio, cobros, pagos, comisiones, impuestos, transferencias, arqueo, anulaciones), tickets y ticket promedio | 🟡 | Hoy agrupa en ingresos, egresos y transferencias |
 | 6 | **Informes dentro de Ventas y Compras** (resumen, por medio, caja, usuario, cliente/proveedor, producto, tipo), con período y comprobantes al tocar | ⬜ | |
