@@ -11,9 +11,13 @@ import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../../
 import { fechaCorta, TarjetasPerfil, TopProductos } from '../../PerfilPersona.tsx';
 import CuentaCorriente from '../../CuentaCorriente.tsx';
 import FichaPersona from '../../FichaPersona.tsx';
+import Comentarios from '../../Comentarios.tsx';
+import { listarComentarios } from '../../../../lib/comentarios.ts';
 import { Seccion } from '../../Orden.tsx';
 
 export const dynamic = 'force-dynamic';
+
+const fechaHora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 const CONDICION: Record<string, string> = { consumidor_final: 'Consumidor final', responsable_inscripto: 'Responsable inscripto', monotributo: 'Monotributo', exento: 'Exento' };
 const igual = { fontSize: 14, fontFamily: 'inherit', textDecoration: 'none' } as const;
@@ -29,6 +33,7 @@ export default async function FichaProveedor({ params, searchParams }: { params:
   const { abrir } = await searchParams;
   const s = await sesionObligatoria();
   const [p, cats, movs, cajas, prods, perfil] = await Promise.all([obtenerProveedor(s, id), categoriasDeProveedor(s), movimientosDe(s, { proveedor: id }), listarCajas(s), listarProductos(s, { proveedorId: id, limite: 200 }), perfilDe(s, 'proveedor', id)]);
+  const comentarios = await listarComentarios(s, 'proveedor', id);
   if (!p || !perfil) notFound();
   const reventa = p.esRevendedor ? await resumenRevendedor(s, p.id) : null;
   const saldo = aCentavos(p.saldo);
@@ -91,6 +96,7 @@ export default async function FichaProveedor({ params, searchParams }: { params:
         filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, importe: formatearPesos(aCentavos(m.importe)), importeCrudo: m.importe.replace('-', ''), concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '', saldo: formatearPesos(aCentavos(m.saldo)), ventaId: m.ventaId, reciboId: m.reciboId, devolucionId: m.devolucionId, compraId: m.compraId, ordenPagoId: m.ordenPagoId, notaCreditoCompraId: m.notaCreditoCompraId }))}
         cajasPago={cajasPago}
       />
+      <Comentarios tipo="proveedor" personaId={id} filas={comentarios.map((k) => ({ id: k.id, texto: k.texto, usuario: k.usuario ?? '', fecha: fechaHora(k.creadoEn), editado: k.editadoEn ? `${fechaHora(k.editadoEn)}${k.editadoPor ? ` por ${k.editadoPor}` : ''}` : null }))} />
       <TopProductos tipo="proveedor" p={perfil} />
     </main>
   );

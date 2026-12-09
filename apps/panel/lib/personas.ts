@@ -101,7 +101,8 @@ export async function listarClientes(s: SesionActiva, f: { q?: string; estado?: 
   const cond: string[] = [];
   if ((f.estado ?? 'activos') === 'activos') cond.push('c.activo');
   if (f.estado === 'archivados') cond.push('NOT c.activo');
-  cond.push(...buscar(f.q, "c.nombre || ' ' || coalesce(c.cuit,'') || ' ' || coalesce(c.telefono,'') || ' ' || coalesce(c.localidad,'') || ' ' || coalesce(c.email::text,'')", params));
+  // También busca en los comentarios vigentes del cliente (D-055).
+  cond.push(...buscar(f.q, "c.nombre || ' ' || coalesce(c.cuit,'') || ' ' || coalesce(c.telefono,'') || ' ' || coalesce(c.localidad,'') || ' ' || coalesce(c.email::text,'') || ' ' || coalesce((SELECT string_agg(pc.texto, ' ') FROM persona_comentarios pc WHERE pc.cliente_id = c.id AND pc.eliminado_en IS NULL), '')", params));
   const donde = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const limite = Math.min(Math.max(f.limite ?? 50, 1), 5000);
   return conTenant(s.tenantId, async (c) => {
@@ -216,7 +217,8 @@ export async function listarProveedores(s: SesionActiva, f: { q?: string; estado
   const cond: string[] = [];
   if ((f.estado ?? 'activos') === 'activos') cond.push('p.activo');
   if (f.estado === 'archivados') cond.push('NOT p.activo');
-  cond.push(...buscar(f.q, "p.nombre || ' ' || coalesce(p.contacto,'') || ' ' || coalesce(p.categoria,'') || ' ' || coalesce(p.cuit,'') || ' ' || coalesce(p.telefono,'') || ' ' || coalesce(p.email::text,'')", params));
+  // También busca en los comentarios vigentes del proveedor (D-055).
+  cond.push(...buscar(f.q, "p.nombre || ' ' || coalesce(p.contacto,'') || ' ' || coalesce(p.categoria,'') || ' ' || coalesce(p.cuit,'') || ' ' || coalesce(p.telefono,'') || ' ' || coalesce(p.email::text,'') || ' ' || coalesce((SELECT string_agg(pc.texto, ' ') FROM persona_comentarios pc WHERE pc.proveedor_id = p.id AND pc.eliminado_en IS NULL), '')", params));
   const donde = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const limite = Math.min(Math.max(f.limite ?? 50, 1), 5000);
   return conTenant(s.tenantId, async (c) => {
