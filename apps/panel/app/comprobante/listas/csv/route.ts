@@ -11,7 +11,8 @@ export async function GET(req: Request): Promise<Response> {
   const s = await sesionActual();
   if (!s) return new Response('Ingresá para descargar', { status: 401 });
   const q = new URL(req.url).searchParams;
-  const p: ParamsLista = { listas: q.getAll('listas'), rubro: q.get('rubro') ?? '', proveedor: q.get('proveedor') ?? '', extra: q.get('extra') ?? '', valor: q.get('valor') ?? '', stock: q.get('stock') ?? '', mstock: q.get('mstock') ?? '' };
+  const p: ParamsLista = { listas: q.getAll('listas'), rubro: q.get('rubro') ?? '', proveedor: q.get('proveedor') ?? '', extra: q.get('extra') ?? '', valor: q.get('valor') ?? '', stock: q.get('stock') ?? '', mstock: q.get('mstock') ?? '',
+    f: q.get('f') ?? '', dist: q.get('dist') ?? '', crubro: q.get('crubro') ?? '', cprov: q.get('cprov') ?? '', ccosto: q.get('ccosto') ?? '' };
   try {
     const todas = await listasDePrecios(s);
     const csv = listaDePreciosCsv(await listaDePrecios(s, filtroDe(p, todas)));
