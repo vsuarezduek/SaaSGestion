@@ -23,10 +23,6 @@
 }
 .encabezado .contenedor { display: flex; align-items: center; gap: 24px; height: 64px; }
 .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 17px; }
-.marcaIcono {
-  width: 32px; height: 32px; border-radius: 9px; background: var(--verde); color: #fff;
-  display: grid; place-items: center; font: 700 14px Georgia, serif; letter-spacing: -0.5px;
-}
 .nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
 .nav a { text-decoration: none; color: var(--gris); }
 .nav a:hover { color: var(--verde); }
@@ -162,6 +158,7 @@
 /* Pie */
 .pie { background: var(--tinta); color: #c9d6d0; padding: 40px 0; font-size: 14px; }
 .pie .contenedor { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+.pieMarca { display: flex; align-items: center; gap: 10px; }
 .pie a { color: #fff; text-decoration: none; }
 
 @media (max-width: 980px) {
