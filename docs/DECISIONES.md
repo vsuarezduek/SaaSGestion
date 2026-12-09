@@ -383,3 +383,20 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Base:** la migración 0031 amplía `correo_envios.tipo` para aceptar `recibo`. Es aditiva y solo amplía los valores permitidos.
 - **Código:** `separarComoRecibo` (en `lib/ventas.ts`), `insertarRecibo` (en `lib/recibos.ts`, compartido con `registrarRecibo`) y `armarRecibo` (en `lib/correo.ts`).
 - **Tests:** `apps/panel/test/separarRecibo.test.ts`.
+
+## D-053 · Estadísticas que faltaban
+- **Estado:** Aceptada (ítem 7 de la lista de pendientes). Sin cambios en la base.
+- **Ingresos, egresos y ganancia:** nuevo gráfico de líneas por día (o por mes si el período supera los 62 días).
+  - **Ingresos:** ventas cerradas (las notas de crédito restan) más ingresos manuales de caja.
+  - **Egresos:** compras cerradas más egresos manuales de caja (gastos).
+  - **Ganancia:** ingresos menos egresos.
+  - Los movimientos manuales anulados no cuentan.
+  - Es un resultado de caja simple, distinto de la «rentabilidad estimada», que usa el costo de lo vendido.
+- **Ventas por caja:** ya existía; reparte por pago (D-046).
+- **Tocar una barra abre su detalle:**
+  - En medio, caja, usuario, productos, clientes, tipo y proveedores lleva a `/estadisticas/comprobantes`, que lista los comprobantes de esa barra usando el informe de Ventas o Compras (D-051) con el mismo período.
+  - En las ventas por día o por mes abre el informe de Ventas de ese día o mes.
+  - En los gráficos de saldo y deuda lleva a la caja, al cliente o al revendedor.
+  - Las barras con enlace también figuran como enlace en «Ver como tabla».
+- **CSV:** el gráfico de líneas exporta una fila por línea y por período.
+- **Tests:** `apps/panel/test/estadisticas.test.ts`.
