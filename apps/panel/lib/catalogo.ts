@@ -5,7 +5,7 @@ import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaProducto, esquemaRubro, primerError, type DatosProducto } from './validacion.ts';
-import { escaparLike, siguienteCodigoNumerico, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
+import { escaparLike, siguienteCodigoConLetra, siguienteCodigoNumerico, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
 
 // ───────── Listas de precios ─────────
 export interface Lista {
@@ -340,6 +340,33 @@ export async function guardarProducto(s: SesionActiva, id: string | null, entrad
 async function codigosEn(c: PoolClient): Promise<string[]> {
   await c.query("SELECT pg_advisory_xact_lock(hashtext(app.tenant_id()::text || ':codigos_producto'))");
   return (await c.query<{ codigo: string }>('SELECT codigo FROM productos WHERE codigo IS NOT NULL')).rows.map((f) => f.codigo);
+}
+
+/**
+ * Duplicar producto (D-057): copia datos, precios, datos extras, proveedor, receta, rinde e instrucciones, con stock en 0.
+ * Propone el código siguiente con letra (123 → 123A); si el original no tiene código o no hay letra libre, usa el automático.
+ */
+export async function duplicarProducto(s: SesionActiva, id: string): Promise<string> {
+  exigir(s, 'productos');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new ErrorDeUsuario('El producto no existe');
+  return conTenant(s.tenantId, async (c) => {
+    await marcarOrigen(c, s.usuarioId, 'manual');
+    const o = await c.query<{ codigo: string | null; nombre: string }>('SELECT codigo, nombre FROM productos WHERE id = $1', [id]);
+    if (!o.rows[0]) throw new ErrorDeUsuario('El producto no existe');
+    const usados = await codigosEn(c);
+    const codigo = (o.rows[0].codigo && siguienteCodigoConLetra(o.rows[0].codigo, usados)) || siguienteCodigoNumerico(usados);
+    const nombre = `${o.rows[0].nombre} (copia)`.slice(0, 200);
+    const r = await c.query<{ id: string }>(
+      `INSERT INTO productos (tenant_id, codigo, nombre, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, publicado_web, url_web,
+                             datos_extra, stock_minimo, stock_ideal, proveedor_id, rinde, instrucciones)
+       SELECT tenant_id, $2, $3, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, false, NULL,
+              datos_extra, stock_minimo, stock_ideal, proveedor_id, rinde, instrucciones FROM productos WHERE id = $1 RETURNING id`, [id, codigo, nombre]);
+    const nuevo = r.rows[0]!.id;
+    await c.query('INSERT INTO producto_precios (tenant_id, producto_id, lista_id, precio) SELECT tenant_id, $2, lista_id, precio FROM producto_precios WHERE producto_id = $1', [id, nuevo]);
+    await c.query('INSERT INTO receta_ingredientes (tenant_id, producto_id, ingrediente_id, cantidad, orden) SELECT tenant_id, $2, ingrediente_id, cantidad, orden FROM receta_ingredientes WHERE producto_id = $1', [id, nuevo]);
+    await auditar(c, s.usuarioId, 'duplicar', 'producto', { codigo, nombre, original: id }, { entidadId: nuevo });
+    return nuevo;
+  });
 }
 
 /** Los productos no se borran: se archivan y conservan su historial (regla 15). */

@@ -3,7 +3,7 @@ import { BotonEditar } from '../Edicion.tsx';
 import { useState, useTransition, type ComponentProps, type ReactNode } from 'react';
 import { botonSecundario as base, error as estiloError } from '../../../lib/estilos.ts';
 import FormularioProducto from './FormularioProducto.tsx';
-import { archivarProductoAccion, eliminarProductoAccion, marcarParaPedirAccion } from './acciones.ts';
+import { archivarProductoAccion, duplicarProductoAccion, eliminarProductoAccion, marcarParaPedirAccion } from './acciones.ts';
 
 const botonSecundario = { ...base, fontSize: 14, fontFamily: 'inherit' } as const;
 
@@ -39,6 +39,8 @@ export default function FichaProducto({ cabecera, numeros, formulario, marcado }
             </button>
           )}
           <BotonEditar disabled={pend} onClick={() => setEditando(true)} />
+          <button type="button" style={botonSecundario} disabled={pend} title="Copia datos, precios y receta con stock en 0, y propone el código siguiente con letra"
+            onClick={() => iniciar(async () => { setMsg(null); const r = await duplicarProductoAccion(id!); if (r?.error) setMsg(r.error); })}>Duplicar</button>
           {!activo && (
             <button type="button" style={botonSecundario} disabled={pend} onClick={() => iniciar(async () => { await archivarProductoAccion(id!, true); })}>Restaurar</button>
           )}

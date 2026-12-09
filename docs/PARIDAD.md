@@ -149,7 +149,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | 8 | **Historial del producto completo**: ventas, compras, elaboraciones y cambios de precio, costo, stock y datos, con usuario y origen; filtros | ✅ | D-054. Tabla `producto_cambios` (migración 0032) cargada por trigger; filtros Todo, Ventas, Compras, Stock, Precios y Datos |
 | 9 | **Comentarios** en clientes y proveedores (con usuario y fecha), buscables | ✅ | D-055. Tabla `persona_comentarios` (migración 0033); el buscador de Clientes y Proveedores los encuentra |
 | 10 | Ventas y compras **abiertas de esa persona** en su ficha | ✅ | D-056. Ficha del cliente: ventas abiertas con Continuar y Descartar; ficha del proveedor: compras abiertas con Continuar y Descartar |
-| 11 | **Duplicar producto** (código siguiente con letra, copia la receta, stock 0) | ⬜ | |
+| 11 | **Duplicar producto** (código siguiente con letra, copia la receta, stock 0) | ✅ | D-057. Botón «Duplicar» en la ficha: código con letra (123 → 123A), copia precios y receta, stock en 0 |
 | 12 | **Código automático** al crear un producto sin código | ✅ | D-058. Al crear sin código toma el siguiente número libre |
 | 13 | **Listas para distribuidores**: precio por kg en productos por peso, teléfono al pie, columnas rubro/proveedor/costo | ⬜ | |
 | 14 | Filtro por **tipo de producto** en Productos | ⬜ | |
