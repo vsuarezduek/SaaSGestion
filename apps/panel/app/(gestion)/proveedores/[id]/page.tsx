@@ -12,6 +12,8 @@ import { fechaCorta, TarjetasPerfil, TopProductos } from '../../PerfilPersona.ts
 import CuentaCorriente from '../../CuentaCorriente.tsx';
 import FichaPersona from '../../FichaPersona.tsx';
 import Comentarios from '../../Comentarios.tsx';
+import { listarComprasAbiertasDeProveedor } from '../../../../lib/comprasAbiertas.ts';
+import DescartarCompraAbierta from '../../compras/DescartarCompraAbierta.tsx';
 import { listarComentarios } from '../../../../lib/comentarios.ts';
 import { Seccion } from '../../Orden.tsx';
 
@@ -33,7 +35,7 @@ export default async function FichaProveedor({ params, searchParams }: { params:
   const { abrir } = await searchParams;
   const s = await sesionObligatoria();
   const [p, cats, movs, cajas, prods, perfil] = await Promise.all([obtenerProveedor(s, id), categoriasDeProveedor(s), movimientosDe(s, { proveedor: id }), listarCajas(s), listarProductos(s, { proveedorId: id, limite: 200 }), perfilDe(s, 'proveedor', id)]);
-  const comentarios = await listarComentarios(s, 'proveedor', id);
+  const [comentarios, comprasAbiertas] = await Promise.all([listarComentarios(s, 'proveedor', id), listarComprasAbiertasDeProveedor(s, id).catch(() => [])]);
   if (!p || !perfil) notFound();
   const reventa = p.esRevendedor ? await resumenRevendedor(s, p.id) : null;
   const saldo = aCentavos(p.saldo);
@@ -57,6 +59,19 @@ export default async function FichaProveedor({ params, searchParams }: { params:
         {cajasPago.length > 0 && <Link href={`/proveedores/${p.id}?abrir=orden#cc`} style={enlace}>+ Orden de pago</Link>}
         {p.activo && <Link href={`/compras/nueva?proveedor=${p.id}&faltantes=proveedor`} style={enlace}>Cargar compra de faltantes</Link>}
       </FichaPersona>
+      {comprasAbiertas.length > 0 && (
+        <div style={{ ...tarjeta, borderColor: '#f0c36b', background: '#fffaf0' }}>
+          <b>Compras abiertas ({comprasAbiertas.length})</b>
+          {comprasAbiertas.map((a) => (
+            <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}>
+              <span style={{ flex: '1 1 200px' }}>{a.renglones} ítem{a.renglones === 1 ? '' : 's'} · {formatearPesos(aCentavos(a.total))}
+                <div style={gris}>Cargada por {a.creadaPor ?? '—'} · {fechaHora(a.modificadoEn)}</div></span>
+              <Link href={`/compras/nueva?abierta=${a.id}`} style={{ ...boton, textDecoration: 'none' }}>Continuar</Link>
+              <DescartarCompraAbierta id={a.id} />
+            </div>
+          ))}
+        </div>
+      )}
       <TarjetasPerfil tipo="proveedor" p={perfil} saldo={formatearPesos(saldo)} debe={saldo > 0} />
       {reventa && (
         <Seccion titulo={`Revendedor · ${reventa.ventas.length} ventas`} estilo={tarjeta}>

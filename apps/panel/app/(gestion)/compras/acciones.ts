@@ -80,6 +80,7 @@ export async function descartarCompraAbiertaAccion(id: string): Promise<{ error?
     throw e;
   }
   revalidatePath('/compras', 'layout');
+  revalidatePath('/proveedores', 'layout'); // también se descarta desde la ficha del proveedor (D-056)
   return {};
 }
 

@@ -91,6 +91,7 @@ export async function descartarAbiertaAccion(id: string): Promise<{ error?: stri
     throw e;
   }
   revalidatePath('/ventas', 'layout');
+  revalidatePath('/clientes', 'layout'); // también se descarta desde la ficha del cliente (D-056)
   return {};
 }
 
