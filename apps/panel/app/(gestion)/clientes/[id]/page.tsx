@@ -14,6 +14,7 @@ import ListaPedidos from '../../ventas/ListaPedidos.tsx';
 import CuentaCorriente from '../../CuentaCorriente.tsx';
 import FichaPersona from '../../FichaPersona.tsx';
 import Comentarios from '../../Comentarios.tsx';
+import DescartarAbierta from '../../ventas/DescartarAbierta.tsx';
 import { listarComentarios } from '../../../../lib/comentarios.ts';
 
 export const dynamic = 'force-dynamic';
@@ -75,9 +76,11 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         <div style={{ ...tarjeta, borderColor: '#f0c36b', background: '#fffaf0' }}>
           <b>Ventas abiertas ({ventasAbiertas.length})</b>
           {ventasAbiertas.map((a) => (
-            <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', padding: '6px 0' }}>
-              <span>{a.renglones} ítem{a.renglones === 1 ? '' : 's'} · {formatearPesos(aCentavos(a.total))}</span>
+            <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}>
+              <span style={{ flex: '1 1 200px' }}>{a.renglones} ítem{a.renglones === 1 ? '' : 's'} · {formatearPesos(aCentavos(a.total))}
+                <div style={{ fontSize: 12, color: '#5c6d66' }}>Cargada por {a.creadaPor ?? '—'} · {fechaHora(a.modificadoEn)}</div></span>
               <Link href={`/ventas/nueva?abierta=${a.id}`} style={{ ...boton, textDecoration: 'none' }}>Continuar</Link>
+              <DescartarAbierta id={a.id} />
             </div>
           ))}
         </div>

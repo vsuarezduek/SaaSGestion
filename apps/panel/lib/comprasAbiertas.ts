@@ -24,6 +24,11 @@ export async function listarComprasAbiertas(s: SesionActiva): Promise<FilaCompra
   });
 }
 
+/** Compras abiertas de un proveedor, para su ficha (ítem 10, D-056). */
+export async function listarComprasAbiertasDeProveedor(s: SesionActiva, proveedorId: string): Promise<FilaCompraAbierta[]> {
+  return (await listarComprasAbiertas(s)).filter((a) => a.proveedorId === proveedorId);
+}
+
 export interface CompraAbierta { id: string; version: number; datos: BorradorCompra; proveedor: { id: string; nombre: string; saldo: string } }
 
 export async function obtenerCompraAbierta(s: SesionActiva, id: string): Promise<CompraAbierta | null> {
