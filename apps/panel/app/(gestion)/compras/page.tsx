@@ -11,11 +11,23 @@ import { ETIQUETAS_COMPROBANTE as ETIQUETAS } from '../../../lib/etiquetas.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
 import { aCentavos, formatearPesos } from '../../../../../packages/dominio/src/index.ts';
 
+import { ErrorDeUsuario } from '../../../lib/errores.ts';
+import InformeComprobantes from '../InformeComprobantes.tsx';
+import { informeCompras, type Informe } from '../../../lib/informesComprobantes.ts';
+import { periodoDe } from '../../../lib/estadisticas.ts';
+import { puede, type Rol } from '../../../../../packages/seguridad/src/index.ts';
+
 export const dynamic = 'force-dynamic';
 
-export default async function Compras({ searchParams }: { searchParams: Promise<{ q?: string; todas?: string }> }) {
+export default async function Compras({ searchParams }: { searchParams: Promise<{ q?: string; todas?: string; inf?: string; inf_desde?: string; inf_hasta?: string }> }) {
   const p = await searchParams;
   const s = await sesionObligatoria();
+  const verInformes = puede({ rol: s.rol as Rol, permisos: s.permisos, activo: true, cajasVisibles: null }, 'informes');
+  let informe: Informe | null = null;
+  let errorInforme: string | undefined;
+  if (verInformes && p.inf) {
+    try { informe = await informeCompras(s, periodoDe(p.inf, p.inf_desde, p.inf_hasta)); } catch (e) { errorInforme = e instanceof ErrorDeUsuario ? e.message : 'No se pudo armar el informe'; }
+  }
   const [compras, abiertas, catsProv] = await Promise.all([
     listarCompras(s, { q: p.q, limite: p.todas || p.q ? 100 : 10 }), listarComprasAbiertas(s),
     categoriasDeProveedor(s).catch(() => []), // para el alta rápida de proveedor; sin permiso, va sin sugerencias
@@ -53,6 +65,7 @@ export default async function Compras({ searchParams }: { searchParams: Promise<
           total: aCentavos(c.total), totalTexto: formatearPesos(aCentavos(c.total)), anulada: c.estado === 'anulada', editable: c.estado === 'cerrada',
         }))}
       />
+      {verInformes && <InformeComprobantes titulo="Informes de compras" informe={informe} ruta="/compras" opcion={p.inf} error={errorInforme} />}
     </main>
   );
 }

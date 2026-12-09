@@ -13,11 +13,23 @@ import { listarCategorias } from '../../../lib/personas.ts';
 import { aCentavos, comprobantesDeVenta, formatearPesos } from '../../../../../packages/dominio/src/index.ts';
 import { obtenerEmpresa } from '../../../lib/empresa.ts';
 
+import { ErrorDeUsuario } from '../../../lib/errores.ts';
+import InformeComprobantes from '../InformeComprobantes.tsx';
+import { informeVentas, type Informe } from '../../../lib/informesComprobantes.ts';
+import { periodoDe } from '../../../lib/estadisticas.ts';
+import { puede, type Rol } from '../../../../../packages/seguridad/src/index.ts';
+
 export const dynamic = 'force-dynamic';
 
-export default async function Ventas({ searchParams }: { searchParams: Promise<{ q?: string; todas?: string }> }) {
+export default async function Ventas({ searchParams }: { searchParams: Promise<{ q?: string; todas?: string; inf?: string; inf_desde?: string; inf_hasta?: string }> }) {
   const p = await searchParams;
   const s = await sesionObligatoria();
+  const verInformes = puede({ rol: s.rol as Rol, permisos: s.permisos, activo: true, cajasVisibles: null }, 'informes');
+  let informe: Informe | null = null;
+  let errorInforme: string | undefined;
+  if (verInformes && p.inf) {
+    try { informe = await informeVentas(s, periodoDe(p.inf, p.inf_desde, p.inf_hasta)); } catch (e) { errorInforme = e instanceof ErrorDeUsuario ? e.message : 'No se pudo armar el informe'; }
+  }
   const [ventas, abiertas, pedidos, cats, empresa] = await Promise.all([
     listarVentas(s, { q: p.q, limite: p.todas || p.q ? 100 : 10 }), listarAbiertas(s), listarPedidos(s),
     // Para el alta de cliente en la ventana emergente; si quien vende no ve Clientes, se crea sin categoría.
@@ -55,6 +67,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<{
           anulada: v.estado === 'anulada', editable: v.estado === 'cerrada' && v.comprobante !== 'nota_credito',
         }))}
       />
+      {verInformes && <InformeComprobantes titulo="Informes de ventas" informe={informe} ruta="/ventas" opcion={p.inf} error={errorInforme} />}
     </main>
   );
 }
