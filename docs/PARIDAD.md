@@ -151,7 +151,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | 10 | Ventas y compras **abiertas de esa persona** en su ficha | ✅ | D-056. Ficha del cliente: ventas abiertas con Continuar y Descartar; ficha del proveedor: compras abiertas con Continuar y Descartar |
 | 11 | **Duplicar producto** (código siguiente con letra, copia la receta, stock 0) | ✅ | D-057. Botón «Duplicar» en la ficha: código con letra (123 → 123A), copia precios y receta, stock en 0 |
 | 12 | **Código automático** al crear un producto sin código | ✅ | D-058. Al crear sin código toma el siguiente número libre |
-| 13 | **Listas para distribuidores**: precio por kg en productos por peso, teléfono al pie, columnas rubro/proveedor/costo | ⬜ | |
+| 13 | **Listas para distribuidores**: precio por kg en productos por peso, teléfono al pie, columnas rubro/proveedor/costo | ✅ | D-059. Opción «Para distribuidores» en la lista de precios; columnas rubro, proveedor y costo (solo administrador) |
 | 14 | Filtro por **tipo de producto** en Productos | ⬜ | |
 | 15 | Movimiento de caja: otra punta de la transferencia; editar ambas puntas; pasar un movimiento a otra caja | ⬜ | En el sistema real, con movimientos inversos |
 | 16 | Atrás / Adelante con Alt + ← / → | 🟡 | El navegador lo hace; verificar pantallas con estado |

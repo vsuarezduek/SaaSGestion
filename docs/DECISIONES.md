@@ -455,3 +455,14 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Código:** propone el siguiente con letra sobre la raíz del original (123 → 123A → 123B…, también duplicando 123A). Si el original no tiene código, no tiene raíz numérica o ya no hay letra libre, usa el código automático (D-058).
 - **Historial:** el alta queda en el historial del producto (D-054) con origen «Edición manual».
 - **Tests:** `apps/panel/test/duplicarProducto.test.ts` y `packages/dominio/test/codigos.test.ts`.
+
+## D-059 · Listas de precios para distribuidores
+- **Estado:** Aceptada (ítem 13 de la lista de pendientes). Sin cambios en la base.
+- **Qué hace:** la lista de precios (imprimir, PDF o CSV) suma la opción «Para distribuidores». Con ella:
+  - cada precio de un producto que se vende por peso muestra también cuánto sale 1 kg;
+  - el encabezado dice «precios mayoristas con IVA incluido»;
+  - al pie va la leyenda de mayorista con el teléfono y el mail de Ajustes → Empresa.
+- **Columnas opcionales:** rubro (como hasta ahora; se puede quitar), proveedor y costo. El costo solo lo ve el administrador: el servidor lo descarta para cualquier otro rol aunque lo pida en la dirección. El CSV sigue las mismas columnas y agrega «<lista> por kg» en la versión para distribuidores.
+- **Unidades de peso:** la unidad es texto libre por comercio. Se reconocen «kg», «g» y variantes, con o sin cantidad («100 g», «0,5 kg», «250 gr»). El precio por kg se calcula en centavos enteros, redondeando al centavo con la mitad hacia arriba. Otras unidades no muestran precio por kg.
+- **Código:** `precioPorKilo` y `gramosDeUnidad` (puras, en `packages/dominio/src/peso.ts`).
+- **Tests:** `packages/dominio/test/peso.test.ts` y `apps/panel/test/productosExtras.test.ts`.
