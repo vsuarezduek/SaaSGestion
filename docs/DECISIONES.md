@@ -466,3 +466,13 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Unidades de peso:** la unidad es texto libre por comercio. Se reconocen «kg», «g» y variantes, con o sin cantidad («100 g», «0,5 kg», «250 gr»). El precio por kg se calcula en centavos enteros, redondeando al centavo con la mitad hacia arriba. Otras unidades no muestran precio por kg.
 - **Código:** `precioPorKilo` y `gramosDeUnidad` (puras, en `packages/dominio/src/peso.ts`).
 - **Tests:** `packages/dominio/test/peso.test.ts` y `apps/panel/test/productosExtras.test.ts`.
+
+## D-060 · Página principal y prueba gratuita
+- **Estado:** Aceptada (pedido del dueño del 09/12). Migración **0034** (aditiva).
+- **Qué hace:** la raíz del sitio (saasgestion.com.ar) pasa a ser una página pública de una sola pantalla: qué hace el sistema, cómo empezar, preguntas frecuentes, el formulario de **prueba gratuita** y el de **ingreso** (el mismo de `/ingresar`). Si hay una sesión abierta, el encabezado ofrece «Ir a mi panel».
+- **Alta de prueba:** pide nombre del comercio, rubro (lista fija; cualquier otro valor queda «general»), nombre, correo, contraseña y aceptar las condiciones de la prueba. El comercio queda en estado `prueba` con la persona como administradora, se abre la sesión y se muestra `/bienvenida` con el identificador para ingresar y por dónde empezar a configurar. El comercio arranca vacío: cajas, medios, listas y productos los carga cada uno.
+- **Identificador:** sale del nombre (sin acentos ni símbolos, minúsculas y guiones). Si ya existe, se usa el siguiente con sufijo (`-2`, `-3`…). Función pura `candidatosDeIdentificador` en `packages/dominio/src/identificador.ts`.
+- **Contra altas automáticas, sin servicios pagos:** campo trampa oculto; máximo **3 altas por IP** y **50 en total** cada 24 horas. Se guarda el hash de la IP (nunca la IP) en `altas_prueba`, que tiene `tenant_id` y RLS; el conteo entre comercios se hace solo con la función `app.altas_prueba_recientes`, que devuelve un número. Comercio y registro del alta entran en la misma transacción.
+- **Producción:** el formulario está abierto siempre fuera de producción. En producción se muestra solo con la variable `PRUEBA_GRATUITA=activa`; sin ella aparece «escribinos y te damos acceso». Antes de activarla hay que aplicar la migración 0034 en la base de producción (con el OK del dueño).
+- **Pendiente:** duración de la prueba y qué pasa al vencer (junto con planes y cobro), confirmación del correo, aviso al dueño por cada alta y plantillas de configuración por rubro.
+- **Tests:** `packages/dominio/test/identificador.test.ts` y `apps/panel/test/altaPrueba.test.ts` (alta, sufijo, límite por IP, validación, rubro, aislamiento del registro, interruptor de producción).
