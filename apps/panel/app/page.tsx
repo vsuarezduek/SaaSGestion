@@ -5,6 +5,7 @@ import { ingresarAccion } from './ingresar/acciones.ts';
 import { crearPruebaAccion } from './prueba/acciones.ts';
 import e from './inicio.module.css';
 import Logo from './Logo.tsx';
+import { MARCA } from '../lib/marca.ts';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -271,7 +272,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
             <Logo tamano={28} id="logo-pie" /> © {new Date().getFullYear()} SaaS Gestión · Mendoza, Argentina
           </span>
           <span>
-            <a href="#prueba">Probar gratis</a> · <a href="#ingresar">Ingresar</a>
+            <a href={`mailto:${MARCA.contacto}`}>{MARCA.contacto}</a> · <a href="#prueba">Probar gratis</a> · <a href="#ingresar">Ingresar</a>
             {process.env.VERCEL_ENV === 'production' ? null : <> · <a href="/diagnostico">Diagnóstico</a></>}
           </span>
         </div>

@@ -3,6 +3,7 @@ import { puede, type Rol } from '../../../../packages/seguridad/src/index.ts';
 import type { ReactNode } from 'react';
 import { obtenerEmpresa } from '../../lib/empresa.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
+import PieMarca from '../PieMarca.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,7 @@ export default async function Gestion({ children }: { children: ReactNode }) {
         <Link href="/ajustes" style={enlace}>Ajustes</Link>
       </nav>
       {children}
+      <PieMarca />
     </div>
   );
 }

@@ -117,6 +117,9 @@ test('cuerpo del comprobante: escapa lo que viene de la base', () => {
   assert.ok(!html.includes('javascript:'), 'un color inválido vuelve al color por defecto');
   assert.ok(html.includes('Té &lt;b&gt;'));
   assert.match(texto, /Total \$ 2\.000,00/);
+  // Pie de la marca (D-062), en HTML y en texto.
+  assert.match(html, /Enviado con <a href="https:\/\/saasgestion\.com\.ar"/);
+  assert.match(texto, /Enviado con SaaS Gestión · saasgestion\.com\.ar · saasgestion\.arg@gmail\.com/);
 });
 
 test('PDF del comprobante (D-041): es un PDF, con varias páginas si hace falta, y tolera caracteres fuera de WinAnsi', async () => {
