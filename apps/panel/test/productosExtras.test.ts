@@ -238,3 +238,26 @@ test('lista de precios: solo vendibles, filtros, solo con stock y CSV', async ()
   assert.equal((await listaDePrecios(B, base)).filas.length, 0);
   void v;
 });
+
+test('lista para distribuidores: precio por kg en los productos por peso, columnas opcionales y costo solo para el administrador (D-059)', async () => {
+  await producto('Almendras', '5000', '2500', '2000', { codigo: 'DIST1', unidad: '100 g', proveedorId: provY });
+  await producto('Yerba', '3000', '6000', '5000', { codigo: 'DIST2', unidad: 'kg', proveedorId: provY });
+  await producto('Taza', '3000', '6000', '5000', { codigo: 'DIST3', proveedorId: provY });
+  const filtro = { listaIds: [minorista, mayorista], soloConStock: false, mostrarStock: false, proveedorId: provY, distribuidor: true, columnas: { rubro: false, proveedor: true, costo: true } };
+  const l = await listaDePrecios(A, filtro);
+  const fila = (c: string) => l.filas.find((f) => f.codigo === c)!;
+  assert.deepEqual(fila('DIST1').porKilo, ['25000.00', '20000.00']);
+  assert.deepEqual(fila('DIST2').porKilo, ['6000.00', '5000.00']);
+  assert.deepEqual(fila('DIST3').porKilo, ['', '']);
+  assert.equal(fila('DIST1').proveedor, 'Proveedor Y');
+  assert.equal(fila('DIST1').costo, '5000.00');
+  const csv = listaDePreciosCsv(l).replace('﻿', '').split('\r\n');
+  assert.equal(csv[0], 'Código;Producto;Proveedor;Unidad;Costo;Minorista;Minorista por kg;Mayorista;Mayorista por kg');
+  // Quien no es administrador no recibe el costo aunque lo pida.
+  const atencion = await listaDePrecios({ ...A, rol: 'atencion', permisos: [] }, filtro);
+  assert.ok(atencion.filas.every((f) => f.costo === ''));
+  assert.equal(atencion.columnas.costo, false);
+  // Sin la opción de distribuidor no se calcula el precio por kg.
+  const comun = await listaDePrecios(A, { ...filtro, distribuidor: false });
+  assert.ok(comun.filas.every((f) => f.porKilo.every((x) => x === '')));
+});
