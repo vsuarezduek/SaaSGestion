@@ -343,3 +343,10 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Pantallas:** botón «Conciliar» en el detalle de una caja digital; pantalla con configuración (destino y frecuencia), movimientos pendientes para tildar (todos, ninguno o hasta una fecha), esperado, neto acreditado («Igual a lo esperado»), diferencia y su motivo, saldo de la app y nota; historial con CSV; detalle de cada conciliación con «Deshacer». En el Inicio, «Cajas para conciliar» cuando el movimiento pendiente más viejo pasó el plazo de la frecuencia. En el detalle de la caja, los conciliados se marcan y no muestran «Anular».
 - **Tests:** `apps/panel/test/conciliaciones.test.ts`.
 
+## D-049 · Recibos y órdenes de pago de un comprobante
+- **Estado:** Aceptada (ítem 4 de la lista de pendientes, primera parte).
+- **Qué hace:** el detalle de una venta lista los recibos imputados a ella (también los anulados, marcados) con su medio y caja; si quedó en cuenta corriente muestra lo pendiente de cobro (total − notas de crédito cerradas − recibos vigentes). El detalle de una compra hace lo mismo con las órdenes de pago y lo pendiente de pago (total − notas de crédito del proveedor sobre esa compra − órdenes vigentes).
+- **Editar y eliminar:** como en el resto del sistema, un recibo o una orden de pago no se edita: se anula desde su detalle (movimientos inversos) y se carga de nuevo. Cada fila lleva a ese detalle.
+- **«Separar como recibo»:** queda para una segunda parte, porque cambia cómo quedan la venta, la caja y la cuenta corriente; se consultó al dueño.
+- **Tests:** `apps/panel/test/recibosDeComprobante.test.ts`.
+

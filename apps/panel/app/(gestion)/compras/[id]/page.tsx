@@ -59,8 +59,24 @@ export default async function Compra({ params }: { params: Promise<{ id: string 
         </div>
         {c.nota && <p style={{ fontSize: 14 }}><b>Nota:</b> {c.nota}</p>}
       </div>
-      {c.ordenesPago.length > 0 && (
-        <div style={aviso}>Órdenes de pago de esta compra: {c.ordenesPago.map((o, i) => (<span key={o.id}>{i > 0 ? ', ' : ''}<Link href={`/ordenes-pago/${o.id}`} style={{ color: '#1b5f63', fontWeight: 600 }}>N° {o.numero} ({$(o.importe)}{o.estado === 'anulada' ? ', anulada' : ''})</Link></span>))}</div>
+      {(c.ordenesPago.length > 0 || c.pendienteDePago !== null) && (
+        <div style={tarjeta}>
+          <b>Órdenes de pago de esta compra</b>
+          {c.pendienteDePago !== null && <div style={{ fontSize: 14, margin: '4px 0' }}>Pendiente de pago: <b>{$(c.pendienteDePago)}</b></div>}
+          {c.ordenesPago.map((o) => (
+            <div key={o.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #d3e6de', fontSize: 14, opacity: o.estado === 'anulada' ? 0.5 : 1 }}>
+              <span style={{ flex: 1 }}>
+                <Link href={`/ordenes-pago/${o.id}`} style={{ color: '#1c9764' }}>Orden de pago N° {o.numero}</Link> · {o.fecha.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}{o.caja ? ` · ${o.caja}` : ''}{o.estado === 'anulada' ? ' (anulada)' : ''}
+              </span>
+              <b>{$(o.importe)}</b>
+              {o.estado !== 'anulada' && <Link href={`/ordenes-pago/${o.id}`} style={{ color: '#1c9764', fontSize: 13 }}>Ver / anular</Link>}
+            </div>
+          ))}
+          {c.ordenesPago.length === 0 && <div style={{ fontSize: 13, color: '#5c6d66' }}>Todavía no hay órdenes de pago imputadas a esta compra. Se cargan desde la cuenta corriente del proveedor («Agregar orden de pago»).</div>}
+          {c.pendienteDePago !== null && aCentavos(c.pendienteDePago) > 0 && c.estado === 'cerrada' && (
+            <Link href={`/proveedores/${c.proveedorId}?abrir=orden#cc`} style={{ color: '#1c9764', fontSize: 13 }}>Pagar desde la cuenta corriente</Link>
+          )}
+        </div>
       )}
       {conexion && (<div style={tarjeta}><b>Enviar por mail</b> <EnviarPorMail tipo="compra" id={c.id} destino={proveedor?.email ?? ''} cuenta={conexion.cuenta} /></div>)}
       {c.estado === 'cerrada' && <Link href={`/compras/nueva?editar=${c.id}`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Editar</Link>}

@@ -358,6 +358,9 @@ export interface DetalleVenta extends FilaVenta {
   origen: { id: string; numero: number } | null; notasCredito: { id: string; numero: number; total: string }[];
   /** Revendedor que hizo la venta (D-047): su %, sobre qué y la comisión acreditada hasta hoy en su cuenta corriente. */
   revendedor: { id: string; nombre: string; pct: string; base: string; acredita: string; acreditada: string } | null;
+  /** Recibos imputados a esta venta (también los anulados, marcados) y lo que falta cobrar si quedó en cuenta corriente. */
+  recibos: { id: string; numero: number; fecha: Date; importe: string; estado: string; cobro: string }[];
+  enCuentaCorriente: boolean; pendienteDeCobro: string | null;
   renglones: { descripcion: string; cantidad: string; precio: string; descuentoPct: string; iva: string; total: string; ivaIncluido: string }[];
 }
 
@@ -380,8 +383,14 @@ export async function obtenerVenta(s: SesionActiva, id: string): Promise<Detalle
       `SELECT descripcion, cantidad::text, precio::text, descuento_pct::text, iva::text, total::text, iva_incluido::text FROM venta_renglones WHERE venta_id = $1 ORDER BY orden`, [id]);
     const origen = f.venta_origen_id ? (await c.query<{ id: string; numero: number }>('SELECT id, numero FROM ventas WHERE id = $1', [f.venta_origen_id])).rows[0] ?? null : null;
     const ncs = await c.query<{ id: string; numero: number; total: string }>("SELECT id, numero, total::text FROM ventas WHERE venta_origen_id = $1 AND estado = 'cerrada' ORDER BY numero", [id]);
+    const rc = await c.query<{ id: string; numero: number; fecha: Date; importe: string; estado: string; cobro: string }>(
+      `SELECT r.id, r.numero, r.fecha, r.importe::text, r.estado, COALESCE(m.nombre, '') || ' · ' || COALESCE(k.nombre, '') AS cobro
+         FROM recibos r LEFT JOIN medios_pago m ON m.id = r.medio_pago_id LEFT JOIN cajas k ON k.id = r.caja_id WHERE r.venta_id = $1 ORDER BY r.numero`, [id]);
+    const cobrado = rc.rows.filter((x) => x.estado === 'cerrado').reduce((a, x) => a + aCentavos(x.importe), 0);
+    const devuelto = ncs.rows.reduce((a, x) => a + aCentavos(x.total), 0);
     return {
-      origen, notasCredito: ncs.rows,
+      origen, notasCredito: ncs.rows, recibos: rc.rows, enCuentaCorriente: f.en_cuenta_corriente,
+      pendienteDeCobro: f.en_cuenta_corriente && f.estado === 'cerrada' && f.comprobante !== 'nota_credito' ? deCentavos(Math.max(0, aCentavos(f.total_t) - devuelto - cobrado)) : null,
       revendedor: f.revendedor_id ? { id: f.revendedor_id, nombre: f.revendedor, pct: f.rpct_t, base: f.revendedor_base, acredita: f.revendedor_acredita, acreditada: f.racreditada } : null,
       id: f.id, numero: f.numero, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, comprobante: f.comprobante, total: f.total_t, estado: f.estado, cobro: textoCobro(f.cobro, f.pagos), pagos: pagosDe(f.pagos),
       nroComprobante: f.nro_comprobante, subtotal: f.subtotal_t, descuentoTotal: f.dtotal_t, descuentoPct: f.dpct_t, ivaIncluido: f.iva_t, comision: f.com_t, nota: f.nota, usuario: f.usuario, lista: f.lista, motivoAnulacion: f.motivo_anulacion, anuladaEn: f.anulada_en,

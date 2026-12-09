@@ -70,6 +70,25 @@ export default async function Venta({ params, searchParams }: { params: Promise<
         </div>
         {v.nota && <p style={{ fontSize: 14 }}><b>Nota:</b> {v.nota}</p>}
       </div>
+      {(v.recibos.length > 0 || v.pendienteDeCobro !== null) && (
+        <div style={tarjeta}>
+          <b>Recibos de esta venta</b>
+          {v.pendienteDeCobro !== null && <div style={{ fontSize: 14, margin: '4px 0' }}>Pendiente de cobro: <b>{$(v.pendienteDeCobro)}</b></div>}
+          {v.recibos.map((r) => (
+            <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #d3e6de', fontSize: 14, opacity: r.estado === 'anulado' ? 0.5 : 1 }}>
+              <span style={{ flex: 1 }}>
+                <Link href={`/recibos/${r.id}`} style={{ color: '#1c9764' }}>Recibo N° {r.numero}</Link> · {r.fecha.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} · {r.cobro}{r.estado === 'anulado' ? ' (anulado)' : ''}
+              </span>
+              <b>{$(r.importe)}</b>
+              {r.estado !== 'anulado' && <Link href={`/recibos/${r.id}`} style={{ color: '#1c9764', fontSize: 13 }}>Ver / anular</Link>}
+            </div>
+          ))}
+          {v.recibos.length === 0 && <div style={{ fontSize: 13, color: '#5c6d66' }}>Todavía no hay recibos imputados a esta venta. Se cargan desde la cuenta corriente del cliente («Agregar recibo de pago»).</div>}
+          {v.pendienteDeCobro !== null && aCentavos(v.pendienteDeCobro) > 0 && v.estado === 'cerrada' && (
+            <Link href={`/clientes/${v.clienteId}#cc`} style={{ color: '#1c9764', fontSize: 13 }}>Cobrar desde la cuenta corriente</Link>
+          )}
+        </div>
+      )}
       <Link href={`/comprobante/ventas/${v.id}`} target="_blank" style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Comprobante / PDF</Link>
       {v.estado === 'cerrada' && !esNota && v.notasCredito.length === 0 && <Link href={`/ventas/nueva?editar=${v.id}`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Editar</Link>}
       {v.estado === 'cerrada' && !esNota && <Link href={`/ventas/${v.id}/nota-de-credito`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Hacer nota de crédito</Link>}
