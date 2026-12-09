@@ -1,7 +1,7 @@
 // Regla: la condición fiscal del comercio decide si se discrimina el IVA (D-043).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { comprobantesDeVenta, condicionSugerida, discriminaIva, errorCondicionFiscal, esPersonaJuridica, muestraIvaDetallado, normalizarCondicionEmpresa } from '../src/index.ts';
+import { comprobantesDeVenta, condicionSugerida, cuitValido, discriminaIva, errorCondicionFiscal, esPersonaJuridica, muestraIvaDetallado, normalizarCondicionEmpresa } from '../src/index.ts';
 
 test('condición fiscal: textos cargados a mano se llevan a una condición conocida', () => {
   assert.equal(normalizarCondicionEmpresa('Responsable Inscripto'), 'responsable_inscripto');
@@ -39,4 +39,13 @@ test('responsable inscripto discrimina el IVA (Factura A/B); monotributo y exent
   assert.equal(muestraIvaDetallado('factura_b'), true);
   assert.equal(muestraIvaDetallado('factura_c'), false);
   assert.equal(muestraIvaDetallado('remito'), false);
+});
+
+test('CUIT: se controla el dígito verificador antes de consultar a ARCA (D-063)', () => {
+  assert.equal(cuitValido('20-11111111-2'), true);
+  assert.equal(cuitValido('33693450239'), true, 'el CUIT de ARCA');
+  assert.equal(cuitValido('20-11111111-3'), false, 'dígito equivocado');
+  assert.equal(cuitValido('2011111111'), false, 'le falta un número');
+  assert.equal(cuitValido(''), false);
+  assert.equal(cuitValido(null), false);
 });

@@ -23,6 +23,7 @@ export default async function Ajustes() {
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/masiva" style={enlace}>Modificación masiva de costos</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Subir o bajar costos de muchos productos a la vez.</div></div>}
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/importar" style={enlace}>Importar</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Cargar clientes, proveedores o productos desde un archivo, con vista previa antes de confirmar.</div></div>}
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/correo" style={enlace}>Correo</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Conectar tu Gmail u Outlook para enviar comprobantes por mail.</div></div>}
+      {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/arca" style={enlace}>Facturación electrónica (ARCA)</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Conectar tu CUIT y sumar el gestor como punto de venta para emitir facturas con CAE.</div></div>}
       <div style={tarjeta}><Link href="/cuenta" style={enlace}>Mi cuenta</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Cambiar tu contraseña o tu PIN.</div></div>
       <div style={tarjeta}><Link href="/operador" style={enlace}>Cambiar de operador</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Pasar el mostrador a otra persona con su PIN.</div></div>
     </main>
