@@ -432,3 +432,14 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Qué hace:** la ficha del cliente lista sus ventas abiertas y la del proveedor, sus compras abiertas. Cada una muestra cantidad de ítems, total, quién la cargó y la última modificación, con «Continuar» (abre la venta o compra para seguir) y «Descartar» (pide confirmación). Antes la ficha del cliente solo tenía «Continuar» y la del proveedor no las mostraba.
 - **Reglas:** son las mismas ventas y compras abiertas de su sección, compartidas entre usuarios; descartar usa la misma acción y el mismo permiso que en Ventas o Compras. Al descartar se actualiza también la ficha.
 - **Tests:** `apps/panel/test/comprasAbiertas.test.ts` (compras abiertas por proveedor).
+
+## D-058 · Código automático de producto
+- **Estado:** Aceptada (ítem 12 de la lista de pendientes). Sin cambios en la base.
+- **Qué hace:** al crear un producto desde el formulario sin código, toma el siguiente número libre: el mayor código solo numérico del comercio más 1, o «1» si no hay ninguno. Los códigos con letras (por ejemplo 120A) no cuentan. El campo muestra «Automático» como ayuda.
+- **Reglas:**
+  - Solo al crear. Al editar, el código queda como lo deje el usuario, y se puede vaciar.
+  - La importación conserva lo que trae el archivo.
+  - Cada comercio numera aparte.
+  - Un bloqueo por comercio evita que dos altas simultáneas tomen el mismo número. El índice único de la base es la segunda barrera.
+- **Código:** `siguienteCodigoNumerico` (pura, en `packages/dominio/src/codigos.ts`).
+- **Tests:** `packages/dominio/test/codigos.test.ts` y `apps/panel/test/codigoAutomatico.test.ts`.
