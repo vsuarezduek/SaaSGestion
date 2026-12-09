@@ -11,10 +11,14 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 export interface Periodo { desde: string; hasta: string; nombre: string }   // fechas AAAA-MM-DD, ambas incluidas
 
 export type OrdenProductos = 'unidades' | 'monto' | 'rentabilidad';
-export interface Punto { etiqueta: string; valor: number }
+/** enlace: a dónde lleva tocar la barra (los comprobantes de esa barra, la caja o el cliente). */
+export interface Punto { etiqueta: string; valor: number; enlace?: string }
+export interface Linea { nombre: string; color: string; puntos: Punto[] }
 export interface Serie {
   clave: string; titulo: string; formato: 'pesos' | 'unidades';
-  forma: 'columnas' | 'barras'; puntos: Punto[]; nota?: string;
+  forma: 'columnas' | 'barras' | 'lineas'; puntos: Punto[]; nota?: string;
+  /** Solo en forma «lineas»: cada línea con sus puntos (mismas etiquetas que `puntos`). */
+  lineas?: Linea[];
 }
 export interface Estadisticas {
   periodo: Periodo;
@@ -57,6 +61,26 @@ export function periodoDe(opcion: string | undefined, desde: string | undefined,
 
 const centavos = (n: string | number | null): number => Math.round(Number(n ?? 0));
 
+// Qué grupo del informe de comprobantes (D-051) corresponde a cada gráfico de barras: tocar la barra abre esos comprobantes.
+const GRUPO_DE_SERIE: Record<string, { tipo: 'ventas' | 'compras'; grupo: string }> = {
+  medio: { tipo: 'ventas', grupo: 'medio' }, caja: { tipo: 'ventas', grupo: 'caja' }, usuario: { tipo: 'ventas', grupo: 'usuario' },
+  productos: { tipo: 'ventas', grupo: 'producto' }, clientes: { tipo: 'ventas', grupo: 'cliente' }, tipos: { tipo: 'ventas', grupo: 'tipo' },
+  proveedores: { tipo: 'compras', grupo: 'proveedor' },
+};
+
+/** Enlace a los comprobantes de una barra. La etiqueta «–» (sin usuario) es «Sin usuario» en el informe. */
+export function enlaceComprobantes(periodo: Periodo, tipo: 'ventas' | 'compras', grupo: string, etiqueta: string): string {
+  const valor = grupo === 'usuario' && etiqueta === '–' ? 'Sin usuario' : etiqueta;
+  return `/estadisticas/comprobantes?${new URLSearchParams({ tipo, grupo, valor, desde: periodo.desde, hasta: periodo.hasta }).toString()}`;
+}
+
+function conEnlaces(periodo: Periodo, series: Serie[]): Serie[] {
+  return series.map((x) => {
+    const g = GRUPO_DE_SERIE[x.clave];
+    return g ? { ...x, puntos: x.puntos.map((p) => ({ ...p, enlace: enlaceComprobantes(periodo, g.tipo, g.grupo, p.etiqueta) })) } : x;
+  });
+}
+
 export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: OrdenProductos = 'monto'): Promise<Estadisticas> {
   exigir(s, 'informes');
   if (!FECHA.test(periodo.desde) || !FECHA.test(periodo.hasta)) throw new ErrorDeUsuario('Las fechas no son válidas');
@@ -98,17 +122,38 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
         ? `SELECT to_char(v.fecha AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS d, sum(v.total * ${signo}) * 100 AS t ${base} GROUP BY 1`
         : `SELECT to_char(v.fecha AT TIME ZONE '${TZ}', 'YYYY-MM') AS d, sum(v.total * ${signo}) * 100 AS t ${base} GROUP BY 1`);
     const mapa = new Map(serieTiempo.map((f) => [f.d, centavos(f.t)]));
-    const tiempo: Punto[] = [];
+    // Cada barra (día o mes) con su clave AAAA-MM-DD o AAAA-MM y el rango de fechas que abre.
+    const cubetas: { clave: string; etiqueta: string; desde: string; hasta: string }[] = [];
     if (porDia) {
-      for (let i = 0; i < dias; i++) { const d = sumarDias(periodo.desde, i); tiempo.push({ etiqueta: `${d.slice(8)}/${d.slice(5, 7)}`, valor: mapa.get(d) ?? 0 }); }
+      for (let i = 0; i < dias; i++) { const d = sumarDias(periodo.desde, i); cubetas.push({ clave: d, etiqueta: `${d.slice(8)}/${d.slice(5, 7)}`, desde: d, hasta: d }); }
     } else {
       let [a, m] = periodo.desde.split('-').map(Number) as [number, number];
       const [ah, mh] = periodo.hasta.split('-').map(Number) as [number, number];
       while (a < ah || (a === ah && m <= mh)) {
-        tiempo.push({ etiqueta: `${String(m).padStart(2, '0')}/${String(a).slice(2)}`, valor: mapa.get(`${a}-${String(m).padStart(2, '0')}`) ?? 0 });
+        const mes = `${a}-${String(m).padStart(2, '0')}`;
+        const fin = sumarDias(m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`, -1);
+        cubetas.push({ clave: mes, etiqueta: `${String(m).padStart(2, '0')}/${String(a).slice(2)}`, desde: mes + '-01' < periodo.desde ? periodo.desde : mes + '-01', hasta: fin > periodo.hasta ? periodo.hasta : fin });
         m++; if (m > 12) { m = 1; a++; }
       }
     }
+    const tiempo: Punto[] = cubetas.map((k) => ({ etiqueta: k.etiqueta, valor: mapa.get(k.clave) ?? 0, enlace: `/ventas?inf=rango&inf_desde=${k.desde}&inf_hasta=${k.hasta}` }));
+
+    // Ingresos, egresos y ganancia (D-053): ventas (las notas restan) más ingresos manuales de caja, contra compras más
+    // egresos manuales (gastos). Los movimientos manuales anulados no cuentan.
+    const fmt = porDia ? 'YYYY-MM-DD' : 'YYYY-MM';
+    const comprasT = new Map((await q<{ d: string; t: string }>(
+      `SELECT to_char(k.fecha AT TIME ZONE '${TZ}', '${fmt}') AS d, sum(k.total) * 100 AS t FROM compras k WHERE k.estado = 'cerrada'
+          AND k.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND k.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}') GROUP BY 1`)).map((f) => [f.d, centavos(f.t)]));
+    const manuales = await q<{ d: string; ing: string; egr: string }>(
+      `SELECT to_char(m.fecha AT TIME ZONE '${TZ}', '${fmt}') AS d, COALESCE(sum(m.importe) FILTER (WHERE m.tipo = 'ingreso'), 0) * 100 AS ing,
+              COALESCE(-sum(m.importe) FILTER (WHERE m.tipo = 'egreso'), 0) * 100 AS egr
+         FROM caja_movimientos m WHERE m.tipo IN ('ingreso', 'egreso') AND NOT EXISTS (SELECT 1 FROM caja_movimientos x WHERE x.revierte_id = m.id)
+          AND m.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND m.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}') GROUP BY 1`);
+    const ingMan = new Map(manuales.map((f) => [f.d, centavos(f.ing)]));
+    const egrMan = new Map(manuales.map((f) => [f.d, centavos(f.egr)]));
+    const ingresos: Punto[] = cubetas.map((k) => ({ etiqueta: k.etiqueta, valor: (mapa.get(k.clave) ?? 0) + (ingMan.get(k.clave) ?? 0) }));
+    const egresos: Punto[] = cubetas.map((k) => ({ etiqueta: k.etiqueta, valor: (comprasT.get(k.clave) ?? 0) + (egrMan.get(k.clave) ?? 0) }));
+    const ganancia: Punto[] = cubetas.map((k, i) => ({ etiqueta: k.etiqueta, valor: ingresos[i]!.valor - egresos[i]!.valor }));
 
     const semana = await q<{ d: number; t: string }>(`SELECT extract(isodow FROM v.fecha AT TIME ZONE '${TZ}')::int AS d, sum(v.total * ${signo}) * 100 AS t ${base} GROUP BY 1`);
     const nombresDia = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -134,19 +179,19 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
         WHERE k.estado = 'cerrada' AND k.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND k.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY pv.id, pv.nombre HAVING sum(k.total) > 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
     // Al día de hoy, sin importar el período.
-    const cajas = (await c.query<{ g: string; t: string }>(
-      `SELECT k.nombre AS g, COALESCE(sum(m.importe), 0) * 100 AS t FROM cajas k LEFT JOIN caja_movimientos m ON m.caja_id = k.id WHERE k.activa GROUP BY k.id, k.nombre ORDER BY 2 DESC`)).rows
-      .map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
-    const deudores = (await c.query<{ g: string; t: string }>(
-      `SELECT cl.nombre AS g, sum(m.importe) * 100 AS t FROM cuenta_corriente_movimientos m JOIN clientes cl ON cl.id = m.cliente_id
-        GROUP BY cl.id, cl.nombre HAVING sum(m.importe) >= 100 ORDER BY 2 DESC LIMIT 10`)).rows.map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
+    const cajas = (await c.query<{ g: string; t: string; id: string }>(
+      `SELECT k.nombre AS g, COALESCE(sum(m.importe), 0) * 100 AS t, k.id FROM cajas k LEFT JOIN caja_movimientos m ON m.caja_id = k.id WHERE k.activa GROUP BY k.id, k.nombre ORDER BY 2 DESC`)).rows
+      .map((f) => ({ etiqueta: f.g, valor: centavos(f.t), enlace: `/cajas/${f.id}` }));
+    const deudores = (await c.query<{ g: string; t: string; id: string }>(
+      `SELECT cl.nombre AS g, sum(m.importe) * 100 AS t, cl.id FROM cuenta_corriente_movimientos m JOIN clientes cl ON cl.id = m.cliente_id
+        GROUP BY cl.id, cl.nombre HAVING sum(m.importe) >= 100 ORDER BY 2 DESC LIMIT 10`)).rows.map((f) => ({ etiqueta: f.g, valor: centavos(f.t), enlace: `/clientes/${f.id}` }));
 
     // Comisiones de revendedores (D-047): lo acreditado por las ventas del período, con sus ajustes y reversiones.
-    const comisiones = (await q<{ g: string; t: string }>(
-      `SELECT rv.nombre AS g, sum(m.importe) * 100 AS t FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
+    const comisiones = (await q<{ g: string; t: string; id: string }>(
+      `SELECT rv.nombre AS g, sum(m.importe) * 100 AS t, rv.id FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
          JOIN proveedores rv ON rv.id = v.revendedor_id
         WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
-        GROUP BY rv.id, rv.nombre HAVING sum(m.importe) <> 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
+        GROUP BY rv.id, rv.nombre HAVING sum(m.importe) <> 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t), enlace: `/proveedores/${f.id}` }));
     const totalComisiones = (await q<{ t: string }>(
       `SELECT COALESCE(sum(m.importe), 0) * 100 AS t FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
         WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`))[0]!;
@@ -156,7 +201,10 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
     return {
       periodo, ventas, operaciones: ops, ticketPromedio: ops ? Math.round(ventas / ops) : 0, rentabilidad: centavos(rent.r) - centavos(totalComisiones.t), compras: centavos(comp.t),
       comisionesRevendedores: centavos(totalComisiones.t),
-      series: [
+      series: conEnlaces(periodo, [
+        { clave: 'resultado', titulo: 'Ingresos, egresos y ganancia', formato: 'pesos', forma: 'lineas', puntos: ganancia,
+          lineas: [{ nombre: 'Ingresos', color: '#1c9764', puntos: ingresos }, { nombre: 'Egresos', color: '#b4571a', puntos: egresos }, { nombre: 'Ganancia', color: '#2f6fb0', puntos: ganancia }],
+          nota: 'Ingresos: ventas (las notas de crédito restan) e ingresos manuales de caja. Egresos: compras y egresos manuales (gastos). Ganancia: la diferencia.' },
         { clave: 'tiempo', titulo: porDia ? 'Ventas por día' : 'Ventas por mes', formato: 'pesos', forma: 'columnas', puntos: tiempo },
         { clave: 'medio', titulo: 'Ventas por medio de pago', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE mp.nombre END`, 'LEFT JOIN medios_pago mp ON mp.id = COALESCE(p.medio_pago_id, v.medio_pago_id)') },
         { clave: 'caja', titulo: 'Ventas por caja', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE kc.nombre END`, 'LEFT JOIN cajas kc ON kc.id = COALESCE(p.caja_id, v.caja_id)') },
@@ -170,7 +218,7 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
         { clave: 'proveedores', titulo: 'Compras por proveedor', formato: 'pesos', forma: 'barras', puntos: comprasProv },
         { clave: 'cajas', titulo: 'Saldo actual por caja', formato: 'pesos', forma: 'barras', puntos: cajas, nota: 'Al día de hoy, sin importar el período.' },
         { clave: 'deudores', titulo: 'Clientes con mayor deuda', formato: 'pesos', forma: 'barras', puntos: deudores, nota: 'Saldo de cuenta corriente al día de hoy.' },
-      ],
+      ]),
     };
   });
 }

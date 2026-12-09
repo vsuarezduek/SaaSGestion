@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts';
-import { abrirCaja, guardarCaja } from '../lib/cajas.ts';
+import { abrirCaja, guardarCaja, movimientoManual, revertirMovimientoCaja } from '../lib/cajas.ts';
 import { guardarProducto, listasDePrecios } from '../lib/catalogo.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { estadisticasDe, hoyArgentina, periodoDe } from '../lib/estadisticas.ts';
@@ -85,4 +85,29 @@ test('un período sin ventas da ceros y otro comercio no ve nada', async () => {
 test('exige el permiso de informes y limita el largo del período', async () => {
   await assert.rejects(estadisticasDe({ ...A, rol: 'cocina', permisos: [] }, periodoDe('hoy', undefined, undefined)), ErrorDePermiso);
   await assert.rejects(estadisticasDe(A, periodoDe(undefined, '2000-01-01', '2026-01-01')), ErrorDeUsuario);
+});
+
+test('ingresos, egresos y ganancia suman los movimientos manuales no anulados, y las barras llevan a su detalle', async () => {
+  const hoy = hoyArgentina();
+  const per = periodoDe(undefined, hoy, hoy);
+  const linea = async () => {
+    const r = (await estadisticasDe(A, per)).series.find((s) => s.clave === 'resultado')!;
+    return Object.fromEntries(r.lineas!.map((l) => [l.nombre, l.puntos.at(-1)!.valor]));
+  };
+  const antes = await linea();
+  assert.equal(antes['Ganancia'], antes['Ingresos']! - antes['Egresos']!);
+  await movimientoManual(A, caja, { tipo: 'egreso', importe: '300', concepto: 'Luz', fecha: '' });
+  await movimientoManual(A, caja, { tipo: 'ingreso', importe: '50', concepto: 'Aporte', fecha: '' });
+  const anulado = await movimientoManual(A, caja, { tipo: 'egreso', importe: '999', concepto: 'Error', fecha: '' });
+  await revertirMovimientoCaja(A, caja, anulado);
+  const despues = await linea();
+  assert.equal(despues['Egresos']! - antes['Egresos']!, 30000);
+  assert.equal(despues['Ingresos']! - antes['Ingresos']!, 5000);
+  assert.equal(despues['Ganancia'], despues['Ingresos']! - despues['Egresos']!);
+
+  const e = await estadisticasDe(A, per);
+  const medio = e.series.find((s) => s.clave === 'medio')!.puntos[0]!;
+  assert.match(medio.enlace!, /^\/estadisticas\/comprobantes\?tipo=ventas&grupo=medio&valor=Efectivo&desde=/);
+  assert.equal(e.series.find((s) => s.clave === 'cajas')!.puntos[0]!.enlace, `/cajas/${caja}`);
+  assert.equal(e.series.find((s) => s.clave === 'tiempo')!.puntos[0]!.enlace, `/ventas?inf=rango&inf_desde=${hoy}&inf_hasta=${hoy}`);
 });
