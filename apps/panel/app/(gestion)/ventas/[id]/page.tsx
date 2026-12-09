@@ -6,6 +6,7 @@ import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../../../../packages/dominio/src/index.ts';
 import { ETIQUETAS_COMPROBANTE as ETIQUETAS } from '../../../../lib/etiquetas.ts';
 import AnularVenta from './AnularVenta.tsx';
+import SepararRecibo from './SepararRecibo.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
                 <Link href={`/recibos/${r.id}`} style={{ color: '#1c9764' }}>Recibo N° {r.numero}</Link> · {r.fecha.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} · {r.cobro}{r.estado === 'anulado' ? ' (anulado)' : ''}
               </span>
               <b>{$(r.importe)}</b>
+              {r.estado !== 'anulado' && <Link href={`/comprobante/recibos/${r.id}`} target="_blank" style={{ color: '#1c9764', fontSize: 13 }}>Imprimir / enviar</Link>}
               {r.estado !== 'anulado' && <Link href={`/recibos/${r.id}`} style={{ color: '#1c9764', fontSize: 13 }}>Ver / anular</Link>}
             </div>
           ))}
@@ -92,6 +94,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
       <Link href={`/comprobante/ventas/${v.id}`} target="_blank" style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Comprobante / PDF</Link>
       {v.estado === 'cerrada' && !esNota && v.notasCredito.length === 0 && <Link href={`/ventas/nueva?editar=${v.id}`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Editar</Link>}
       {v.estado === 'cerrada' && !esNota && <Link href={`/ventas/${v.id}/nota-de-credito`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Hacer nota de crédito</Link>}
+      {v.estado === 'cerrada' && !esNota && !v.enCuentaCorriente && v.notasCredito.length === 0 && aCentavos(v.total) > 0 && <SepararRecibo id={v.id} numero={v.numero} />}
       {v.estado === 'cerrada' && <AnularVenta id={v.id} numero={v.numero} esNota={esNota} />}
     </main>
   );

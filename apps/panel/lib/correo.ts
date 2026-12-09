@@ -12,6 +12,7 @@ import { esMailValido } from './mime.ts';
 import { exigir } from './permisos.ts';
 import { obtenerCliente, obtenerProveedor } from './personas.ts';
 import { obtenerVenta } from './ventas.ts';
+import { obtenerRecibo } from './recibos.ts';
 import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../packages/dominio/src/index.ts';
 
 export const MAX_ENVIOS_POR_HORA = 60;
@@ -80,6 +81,25 @@ function ivaDetallado(v: { comprobante: string; renglones: { iva: string | numbe
 
 interface Armado { asunto: string; contenido: ComprobanteParaMail; destinoSugerido: string | null }
 
+/** Recibo de pago para el cliente (D-052): qué pagó, con qué medio y a qué venta se imputó. No muestra la caja, que es interna. */
+export async function armarRecibo(s: SesionActiva, id: string): Promise<Armado> {
+  const r = await obtenerRecibo(s, id);
+  if (!r) throw new ErrorDeUsuario('No se encontró el recibo');
+  const cliente = await obtenerCliente(s, r.clienteId).catch(() => null);
+  const titulo = `Recibo N° ${r.numero}`;
+  const importe = formatearPesos(aCentavos(r.importe));
+  return {
+    asunto: titulo, destinoSugerido: cliente?.email ?? null,
+    contenido: {
+      titulo, subtitulo: `Recibo de pago · ${fechaAr(r.fecha)}${r.estado === 'anulado' ? ' · ANULADO' : ''}`,
+      contraparte: { etiqueta: 'Cliente', nombre: r.cliente },
+      renglones: [{ descripcion: `${r.ventaNumero ? `Pago de la venta N° ${r.ventaNumero}` : 'Pago a cuenta'}${r.medio ? ` (${r.medio})` : ''}`, cantidad: '1', importe }],
+      totales: [{ etiqueta: 'Total recibido', valor: importe }],
+      nota: r.nota, saludo: `Hola ${r.cliente}, te mandamos el comprobante de tu pago:`, cierre: 'Gracias por tu pago.',
+    },
+  };
+}
+
 async function armarVenta(s: SesionActiva, id: string): Promise<Armado> {
   const v = await obtenerVenta(s, id);
   if (!v) throw new ErrorDeUsuario('No se encontró la venta');
@@ -122,15 +142,15 @@ export async function destinoSugerido(s: SesionActiva, tipo: 'venta' | 'compra',
   return (tipo === 'venta' ? await armarVenta(s, id) : await armarCompra(s, id)).destinoSugerido;
 }
 
-export interface EntradaEnvio { tipo: 'venta' | 'compra'; id: string; para: string }
+export interface EntradaEnvio { tipo: 'venta' | 'compra' | 'recibo'; id: string; para: string }
 
 /** Manda el comprobante desde la casilla conectada. Queda registrado (también si falla) y hay un tope por hora. */
 export async function enviarComprobante(s: SesionActiva, e: EntradaEnvio, f: Fetch = fetch): Promise<void> {
-  exigir(s, e.tipo === 'venta' ? 'ventas' : 'compras');
+  exigir(s, e.tipo === 'venta' ? 'ventas' : e.tipo === 'recibo' ? 'clientes' : 'compras');
   const para = e.para.trim().toLowerCase();
   if (!esMailValido(para)) throw new ErrorDeUsuario('El mail de destino no es válido');
   const [armado, empresa, logo, previo] = await Promise.all([
-    e.tipo === 'venta' ? armarVenta(s, e.id) : armarCompra(s, e.id),
+    e.tipo === 'venta' ? armarVenta(s, e.id) : e.tipo === 'recibo' ? armarRecibo(s, e.id) : armarCompra(s, e.id),
     obtenerEmpresa(s),
     obtenerLogo(s).catch(() => null),
     conTenant(s.tenantId, async (c) => {

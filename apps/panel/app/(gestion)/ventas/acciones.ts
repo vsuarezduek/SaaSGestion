@@ -5,7 +5,7 @@ import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
 import { ConflictoDeVersion, descartarAbierta, guardarAbierta } from '../../../lib/ventasAbiertas.ts';
 import {
-  anularVenta, buscarClientesParaVenta, buscarProductosParaVenta, cerrarVenta, emitirNotaCredito, emitirNotaCreditoLibre, guardarMedioDePago,
+  anularVenta, separarComoRecibo, buscarClientesParaVenta, buscarProductosParaVenta, cerrarVenta, emitirNotaCredito, emitirNotaCreditoLibre, guardarMedioDePago,
   type ClienteParaVenta, type ProductoParaVenta,
 } from '../../../lib/ventas.ts';
 
@@ -55,6 +55,19 @@ export async function anularVentaAccion(id: string, motivo: string): Promise<{ e
   }
   for (const r of ['/ventas', '/cajas', '/productos', '/clientes']) revalidatePath(r, 'layout');
   return {};
+}
+
+export async function separarComoReciboAccion(id: string): Promise<{ error?: string; ventaId?: string; reciboId?: string }> {
+  const s = await sesionObligatoria();
+  let r;
+  try {
+    r = await separarComoRecibo(s, id);
+  } catch (e) {
+    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
+    throw e;
+  }
+  for (const x of ['/ventas', '/cajas', '/productos', '/clientes']) revalidatePath(x, 'layout');
+  return { ventaId: r.ventaId, reciboId: r.recibos[0]?.id };
 }
 
 export async function guardarAbiertaAccion(id: string | null, version: number, datos: unknown): Promise<{ id?: string; version?: number; error?: string; conflicto?: boolean }> {

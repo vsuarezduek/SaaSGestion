@@ -32,6 +32,7 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
         {r.usuario && <div><b>Cargó:</b> {r.usuario}</div>}
         {r.nota && <p style={{ fontSize: 14 }}><b>Nota:</b> {r.nota}</p>}
       </div>
+      <p><Link href={`/comprobante/recibos/${r.id}`} style={{ color: '#1c9764', fontWeight: 600 }}>Imprimir o enviar por mail</Link></p>
       {r.estado === 'cerrado' && <AnularRecibo id={r.id} numero={r.numero} />}
     </main>
   );
