@@ -6,7 +6,7 @@ import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts
 import { abrirCaja, guardarCaja, obtenerCaja } from '../lib/cajas.ts';
 import { guardarProducto, listasDePrecios, obtenerProducto } from '../lib/catalogo.ts';
 import { cerrarCompra, listarCompras } from '../lib/compras.ts';
-import { ConflictoDeVersionCompra, descartarCompraAbierta, guardarCompraAbierta, listarComprasAbiertas, obtenerCompraAbierta } from '../lib/comprasAbiertas.ts';
+import { ConflictoDeVersionCompra, descartarCompraAbierta, guardarCompraAbierta, listarComprasAbiertas, listarComprasAbiertasDeProveedor, obtenerCompraAbierta } from '../lib/comprasAbiertas.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { guardarProveedor } from '../lib/personas.ts';
 
@@ -105,4 +105,16 @@ test('rechaza borradores inválidos y no cruza comercios', async () => {
   assert.ok(!(await listarComprasAbiertas(B)).some((x) => x.id === a.id));
   await assert.rejects(descartarCompraAbierta(B, a.id), ErrorDeUsuario);
   await assert.rejects(cerrarCompra(B, cierre(a.id)), ErrorDeUsuario);
+});
+
+test('la ficha del proveedor lista solo sus compras abiertas y deja de mostrarlas al descartarlas (D-056)', async () => {
+  const otro = await guardarProveedor(A, null, { nombre: 'Otro proveedor', contacto: '', categoria: '', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: null });
+  const a = await guardarCompraAbierta(A, null, 0, borrador({ nota: 'ficha' }));
+  await guardarCompraAbierta(A, null, 0, borrador({ proveedorId: otro }));
+  const deProv = await listarComprasAbiertasDeProveedor(A, prov);
+  assert.ok(deProv.some((x) => x.id === a.id));
+  assert.ok(deProv.every((x) => x.proveedorId === prov));
+  await descartarCompraAbierta(A, a.id);
+  assert.ok(!(await listarComprasAbiertasDeProveedor(A, prov)).some((x) => x.id === a.id));
+  assert.deepEqual(await listarComprasAbiertasDeProveedor(B, prov), []);
 });
