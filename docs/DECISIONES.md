@@ -476,3 +476,9 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Producción:** el formulario está abierto siempre fuera de producción. En producción se muestra solo con la variable `PRUEBA_GRATUITA=activa`; sin ella aparece «escribinos y te damos acceso». Antes de activarla hay que aplicar la migración 0034 en la base de producción (con el OK del dueño).
 - **Pendiente:** duración de la prueba y qué pasa al vencer (junto con planes y cobro), confirmación del correo, aviso al dueño por cada alta y plantillas de configuración por rubro.
 - **Tests:** `packages/dominio/test/identificador.test.ts` y `apps/panel/test/altaPrueba.test.ts` (alta, sufijo, límite por IP, validación, rubro, aislamiento del registro, interruptor de producción).
+
+## D-061 · Logo de la marca
+- **Estado:** Aceptada (el dueño eligió la idea 3 de cuatro, el 09/12). Sin cambios en la base.
+- **Qué es:** un mundo con su órbita. Representa un sistema integral: todo el comercio en un solo lugar y siempre en marcha. Usa los colores de la página (verde #1c9764, turquesa #2bb3a3, verde oscuro #12704a). La órbita pasa por detrás del mundo y vuelve por delante, con un punto que la recorre.
+- **Versiones:** completa (con paralelos) y simple (sin paralelos y con trazos más gruesos) para la pestaña del navegador.
+- **Dónde está:** componente `apps/panel/app/Logo.tsx` (encabezado y pie de la página principal, pantalla de ingreso), ícono de la pestaña `apps/panel/app/icon.svg` y archivo suelto `apps/panel/public/logo.svg` (para mails, redes, etc.). El panel de cada comercio sigue mostrando el logo propio del comercio (Ajustes → Empresa).

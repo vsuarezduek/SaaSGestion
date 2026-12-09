@@ -1,5 +1,6 @@
 import { aviso, boton, campo, error, etiqueta, pagina, tarjeta } from '../../lib/estilos.ts';
 import { ingresarAccion } from './acciones.ts';
+import Logo from '../Logo.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,9 @@ export default async function Ingresar({ searchParams }: { searchParams: Promise
   const mensaje = sp.error ? (MENSAJES[sp.error] ?? 'No se pudo ingresar.') : null;
   return (
     <main style={pagina}>
+      <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#212021', fontWeight: 700, marginTop: 12 }}>
+        <Logo tamano={40} id="logo-ingresar" /> SaaS Gestión
+      </a>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Ingresar</h1>
       {sp.creado ? <div style={aviso}>Comercio creado. Ingresá con el correo y la contraseña que cargaste.</div> : null}
       {mensaje ? <div style={error}>{mensaje}</div> : null}

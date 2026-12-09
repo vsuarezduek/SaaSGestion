@@ -4,6 +4,7 @@ import { sesionActual } from '../lib/sesion.ts';
 import { ingresarAccion } from './ingresar/acciones.ts';
 import { crearPruebaAccion } from './prueba/acciones.ts';
 import e from './inicio.module.css';
+import Logo from './Logo.tsx';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -63,7 +64,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       <header className={e.encabezado}>
         <div className={e.contenedor}>
           <a href="#" className={e.marca}>
-            <span className={e.marcaIcono}>SG</span> SaaS Gestión
+            <Logo tamano={36} id="logo-encabezado" /> SaaS Gestión
           </a>
           <nav className={e.nav}>
             <a href="#funciones">Qué hace</a>
@@ -266,7 +267,9 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
       <footer className={e.pie}>
         <div className={e.contenedor}>
-          <span>© {new Date().getFullYear()} SaaS Gestión · Mendoza, Argentina</span>
+          <span className={e.pieMarca}>
+            <Logo tamano={28} id="logo-pie" /> © {new Date().getFullYear()} SaaS Gestión · Mendoza, Argentina
+          </span>
           <span>
             <a href="#prueba">Probar gratis</a> · <a href="#ingresar">Ingresar</a>
             {process.env.VERCEL_ENV === 'production' ? null : <> · <a href="/diagnostico">Diagnóstico</a></>}
