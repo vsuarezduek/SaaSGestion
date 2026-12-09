@@ -287,7 +287,9 @@ export interface DetalleCompra extends FilaCompra {
   proveedorId: string; nroComprobante: string | null; subtotal: string; descuentoTotal: string; descuentoPct: string; neto: string; iva: string; impuesto: string;
   modoCostos: string; nota: string | null; usuario: string | null; motivoAnulacion: string | null; anuladaEn: Date | null;
   renglones: { descripcion: string; cantidad: string; costo: string; descuentoPct: string; iva: string; neto: string; ivaMonto: string }[];
-  ordenesPago: { id: string; numero: number; importe: string; estado: string }[];
+  ordenesPago: { id: string; numero: number; importe: string; estado: string; fecha: Date; caja: string | null }[];
+  /** Si quedó en cuenta corriente: lo que falta pagar (total − notas de crédito − órdenes de pago imputadas). */
+  pendienteDePago: string | null;
 }
 
 export async function obtenerCompra(s: SesionActiva, id: string): Promise<DetalleCompra | null> {
@@ -303,13 +305,18 @@ export async function obtenerCompra(s: SesionActiva, id: string): Promise<Detall
     if (!f) return null;
     const rg = await cl.query(
       `SELECT descripcion, cantidad::text, costo::text, descuento_pct::text, iva::text, neto::text, iva_monto::text FROM compra_renglones WHERE compra_id = $1 ORDER BY orden`, [id]);
-    const op = await cl.query<{ id: string; numero: number; importe: string; estado: string }>('SELECT id, numero, importe::text, estado FROM ordenes_pago WHERE compra_id = $1 ORDER BY numero', [id]);
+    const op = await cl.query<{ id: string; numero: number; importe: string; estado: string; fecha: Date; caja: string | null }>(
+      'SELECT o.id, o.numero, o.importe::text, o.estado, o.fecha, k.nombre AS caja FROM ordenes_pago o LEFT JOIN cajas k ON k.id = o.caja_id WHERE o.compra_id = $1 ORDER BY o.numero', [id]);
+    const nc = await cl.query<{ t: string }>(
+      `SELECT COALESCE(sum(total), 0)::text AS t FROM notas_credito_compra WHERE compra_origen_id = $1 AND estado = 'cerrada'`, [id]);
+    const pagado = op.rows.filter((o) => o.estado !== 'anulada').reduce((a, o) => a + aCentavos(o.importe), 0);
     return {
       id: f.id, numero: f.numero, fecha: f.fecha, proveedor: f.proveedor, proveedorId: f.proveedor_id, comprobante: f.comprobante, categoria: f.categoria, total: f.total_t, estado: f.estado, pago: f.pago,
       nroComprobante: f.nro_comprobante, subtotal: f.subtotal_t, descuentoTotal: f.dtotal_t, descuentoPct: f.dpct_t, neto: f.neto_t, iva: f.iva_t, impuesto: f.imp_t,
       modoCostos: f.modo_costos, nota: f.nota, usuario: f.usuario, motivoAnulacion: f.motivo_anulacion, anuladaEn: f.anulada_en,
       renglones: rg.rows.map((x) => ({ descripcion: x.descripcion, cantidad: x.cantidad, costo: x.costo, descuentoPct: x.descuento_pct, iva: x.iva, neto: x.neto, ivaMonto: x.iva_monto })),
       ordenesPago: op.rows,
+      pendienteDePago: f.en_cuenta_corriente && f.estado === 'cerrada' ? deCentavos(Math.max(0, aCentavos(f.total_t) - aCentavos(nc.rows[0]!.t) - pagado)) : null,
     };
   });
 }
