@@ -1,6 +1,7 @@
 // Archivos de productos: exportación completa (CSV) y listas de precios para clientes (CSV y página imprimible).
 import { listarRubros, listasEn, type Lista } from './catalogo.ts';
 import { aCsv } from './csv.ts';
+import { aCentavos, deCentavos, precioPorKilo } from '../../../packages/dominio/src/index.ts';
 import { conTenant } from './db.ts';
 import { exigir } from './permisos.ts';
 import { type SesionActiva } from './auth.ts';
@@ -79,16 +80,28 @@ export interface FiltroLista {
   extraValor?: string;
   soloConStock: boolean;
   mostrarStock: boolean;
+  /** Lista para distribuidores (D-059): precio por kg en los productos por peso, leyenda de mayorista y teléfono al pie. */
+  distribuidor?: boolean;
+  /** Columnas opcionales. El costo solo lo ve el administrador (se valida acá, no en la pantalla). */
+  columnas?: { rubro: boolean; proveedor: boolean; costo: boolean };
 }
 
-export interface FilaListaPrecios { codigo: string; nombre: string; rubro: string; unidad: string; precios: string[]; stock: string }
-export interface ListaPrecios { listas: string[]; filas: FilaListaPrecios[]; mostrarStock: boolean }
+export interface FilaListaPrecios {
+  codigo: string; nombre: string; rubro: string; unidad: string; precios: string[]; stock: string;
+  proveedor: string; costo: string;
+  /** Precio de 1 kg por lista (en pesos con 2 decimales) si el producto se vende por peso y es lista de distribuidor; si no, ''. */
+  porKilo: string[];
+}
+export interface ListaPrecios { listas: string[]; filas: FilaListaPrecios[]; mostrarStock: boolean; distribuidor: boolean; columnas: { rubro: boolean; proveedor: boolean; costo: boolean } }
 
 /** Lista de precios para entregar a clientes: solo productos activos y vendibles, con los precios de las listas elegidas. */
 export async function listaDePrecios(s: SesionActiva, f: FiltroLista): Promise<ListaPrecios> {
   exigir(s, 'productos');
   const { filas, listas, rutaRubro } = await productosCrudos(s, true);
   const elegidas = listas.filter((l) => f.listaIds.includes(l.id));
+  const distribuidor = f.distribuidor ?? false;
+  const pedidas = f.columnas ?? { rubro: true, proveedor: false, costo: false };
+  const columnas = { ...pedidas, costo: pedidas.costo && s.rol === 'administrador' };
   const conj = await conTenant(s.tenantId, async (c) => {
     const vend = new Set((await c.query<{ id: string }>('SELECT id FROM productos WHERE activo AND vendible')).rows.map((x) => x.id));
     let enRubro: Set<string> | null = null;
@@ -110,12 +123,23 @@ export async function listaDePrecios(s: SesionActiva, f: FiltroLista): Promise<L
       if (f.extraValor === undefined ? v === '' : v !== f.extraValor) continue;
     }
     if (f.soloConStock && Number(p.stock) <= 0) continue;
-    sal.push({ codigo: p.codigo ?? '', nombre: p.nombre, rubro: rutaRubro(p.rubro_id), unidad: p.unidad, precios: elegidas.map((l) => p.precios[l.id] ?? ''), stock: p.stock });
+    const precios = elegidas.map((l) => p.precios[l.id] ?? '');
+    const porKilo = precios.map((x) => {
+      if (!distribuidor || !x) return '';
+      const k = precioPorKilo(aCentavos(x), p.unidad);
+      return k === null ? '' : deCentavos(k);
+    });
+    sal.push({ codigo: p.codigo ?? '', nombre: p.nombre, rubro: rutaRubro(p.rubro_id), unidad: p.unidad, precios, stock: p.stock, proveedor: p.proveedor ?? '', costo: columnas.costo ? p.costo : '', porKilo });
   }
-  return { listas: elegidas.map((l) => l.nombre), filas: sal, mostrarStock: f.mostrarStock };
+  return { listas: elegidas.map((l) => l.nombre), filas: sal, mostrarStock: f.mostrarStock, distribuidor, columnas };
 }
 
 export function listaDePreciosCsv(l: ListaPrecios): string {
-  const enc = ['Código', 'Producto', 'Rubro', 'Unidad', ...l.listas, ...(l.mostrarStock ? ['Stock'] : [])];
-  return aCsv([enc, ...l.filas.map((f) => [f.codigo, f.nombre, f.rubro, f.unidad, ...f.precios, ...(l.mostrarStock ? [f.stock] : [])])]);
+  const k = l.columnas;
+  const enc = ['Código', 'Producto', ...(k.rubro ? ['Rubro'] : []), ...(k.proveedor ? ['Proveedor'] : []), 'Unidad', ...(k.costo ? ['Costo'] : []),
+    ...l.listas.flatMap((n) => (l.distribuidor ? [n, `${n} por kg`] : [n])), ...(l.mostrarStock ? ['Stock'] : [])];
+  return aCsv([enc, ...l.filas.map((f) => [
+    f.codigo, f.nombre, ...(k.rubro ? [f.rubro] : []), ...(k.proveedor ? [f.proveedor] : []), f.unidad, ...(k.costo ? [f.costo] : []),
+    ...f.precios.flatMap((x, i) => (l.distribuidor ? [x, f.porKilo[i] ?? ''] : [x])), ...(l.mostrarStock ? [f.stock] : []),
+  ])]);
 }
