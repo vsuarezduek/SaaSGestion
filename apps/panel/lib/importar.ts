@@ -4,7 +4,7 @@
 import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { listasEn } from './catalogo.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaCliente, esquemaProducto, esquemaProveedor, primerError } from './validacion.ts';
 import { normalizarCantidad, normalizarImporte } from '../../../packages/dominio/src/index.ts';
@@ -421,6 +421,7 @@ export async function importarLista(s: SesionActiva, tipo: TipoImportacion, text
   const res: ResultadoImportacion = { total: t.filas.length, creados: 0, actualizados: 0, omitidos: 0, simulacion: opciones.simular, errores: [], erroresTotales: 0, detalle: [] };
   try {
     return await conTenant(s.tenantId, async (c) => {
+      await marcarOrigen(c, s.usuarioId, 'importacion');
       if (tipo === 'productos') await importarProductos(c, s, t, opciones.actualizar, res);
       else await importarPersonas(c, s, tipo, t, opciones.actualizar, res);
       if (!opciones.simular) await auditar(c, s.usuarioId, 'importar', tipo, { filas: res.total, creados: res.creados, actualizados: res.actualizados, omitidos: res.omitidos, errores: res.erroresTotales });

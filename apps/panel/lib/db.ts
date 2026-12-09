@@ -87,3 +87,9 @@ export async function conTenant<T>(tenantId: string, fn: (cliente: PoolClient) =
 export async function sinTenant<T>(fn: (cliente: PoolClient) => Promise<T>): Promise<T> {
   return enTransaccion('BEGIN; SET LOCAL ROLE app_user', fn);
 }
+
+/** Origen de un cambio en un producto, para su historial (D-054): el trigger de la base lo lee junto con el usuario. Vale solo en esta transacción. */
+export type OrigenCambio = 'manual' | 'compra' | 'masiva' | 'importacion' | 'receta';
+export async function marcarOrigen(c: PoolClient, usuarioId: string | null, origen: OrigenCambio): Promise<void> {
+  await c.query("SELECT set_config('app.usuario_id', $1, true), set_config('app.origen', $2, true)", [usuarioId ?? '', origen]);
+}

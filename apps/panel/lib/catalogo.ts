@@ -2,7 +2,7 @@
 // y verifica el permiso en el servidor.
 import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaProducto, esquemaRubro, primerError, type DatosProducto } from './validacion.ts';
 import { escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
@@ -274,6 +274,7 @@ export async function guardarProducto(s: SesionActiva, id: string | null, entrad
   const d: DatosProducto = v.data;
   try {
     return await conTenant(s.tenantId, async (c) => {
+      await marcarOrigen(c, s.usuarioId, 'manual');
       const listas = await listasEn(c);
       const idsListas = new Set(listas.map((l) => l.id));
       for (const lid of Object.keys(d.precios)) if (!idsListas.has(lid)) throw new ErrorDeUsuario('Una lista de precios no existe');
@@ -365,6 +366,7 @@ export async function eliminarProducto(s: SesionActiva, id: string): Promise<voi
 export async function archivarProducto(s: SesionActiva, id: string, activo: boolean): Promise<void> {
   exigir(s, 'productos');
   await conTenant(s.tenantId, async (c) => {
+    await marcarOrigen(c, s.usuarioId, 'manual');
     const r = await c.query('UPDATE productos SET activo = $2 WHERE id = $1', [id, activo]);
     if (r.rowCount === 0) throw new ErrorDeUsuario('El producto no existe');
     await auditar(c, s.usuarioId, activo ? 'restaurar' : 'archivar', 'producto', undefined, { entidadId: id });

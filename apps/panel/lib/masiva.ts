@@ -5,7 +5,7 @@
 // Todo en una transacción; con "simular" solo se calcula. Cada producto deja su auditoría con el antes y el después.
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { listasEn } from './catalogo.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { aCentavos, ajustarCosto, deCentavos, normalizarImporte, precioMantenerUtilidad } from '../../../packages/dominio/src/index.ts';
 
@@ -90,6 +90,7 @@ export async function modificacionMasiva(s: SesionActiva, entrada: EntradaMasiva
     if (opciones.simular || cambios.length === 0) return resultado;
 
     for (const k of cambios) {
+      await marcarOrigen(c, s.usuarioId, 'masiva');
       await c.query('UPDATE productos SET costo = $2 WHERE id = $1', [k.id, k.costoDespues]);
       for (const p of k.precios) await c.query('UPDATE producto_precios SET precio = $3 WHERE producto_id = $1 AND lista_id = $2', [k.id, p.lista, p.despues]);
       await auditar(c, s.usuarioId, 'modificar', 'producto',

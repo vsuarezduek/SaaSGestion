@@ -2,7 +2,7 @@
 // La definición vive en datos_extra; el valor de cada producto, en productos.datos_extra con el id del dato como clave.
 // Quitar un dato lo desactiva (los valores se conservan); renombrar un dato o un valor no pierde nada.
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -110,6 +110,7 @@ export async function asignarValorExtra(s: SesionActiva, datoId: string, valor: 
   if (ids.length === 0) throw new ErrorDeUsuario('Elegí al menos un producto');
   if (ids.length > 1000) throw new ErrorDeUsuario('Demasiados productos a la vez (máximo 1.000)');
   return conTenant(s.tenantId, async (c) => {
+    await marcarOrigen(c, s.usuarioId, 'manual');
     await exigirDato(c, datoId);
     const r = v === ''
       ? await c.query('UPDATE productos SET datos_extra = datos_extra - $1::text WHERE id = ANY($2::uuid[])', [datoId, ids])
@@ -124,6 +125,7 @@ export async function renombrarValorExtra(s: SesionActiva, datoId: string, viejo
   exigir(s, 'productos');
   const n = nombreValido(nuevo, 'el valor', 120);
   return conTenant(s.tenantId, async (c) => {
+    await marcarOrigen(c, s.usuarioId, 'manual');
     await exigirDato(c, datoId);
     const r = await c.query('UPDATE productos SET datos_extra = jsonb_set(datos_extra, ARRAY[$1::text], to_jsonb($3::text)) WHERE datos_extra ->> $1 = $2', [datoId, viejo, n]);
     await auditar(c, s.usuarioId, 'modificar', 'dato_extra', { renombraValor: { de: viejo, a: n }, productos: r.rowCount }, { entidadId: datoId });
@@ -135,6 +137,7 @@ export async function renombrarValorExtra(s: SesionActiva, datoId: string, viejo
 export async function quitarValorExtra(s: SesionActiva, datoId: string, valor: string): Promise<number> {
   exigir(s, 'productos');
   return conTenant(s.tenantId, async (c) => {
+    await marcarOrigen(c, s.usuarioId, 'manual');
     await exigirDato(c, datoId);
     const r = await c.query('UPDATE productos SET datos_extra = datos_extra - $1::text WHERE datos_extra ->> $1 = $2', [datoId, valor]);
     await auditar(c, s.usuarioId, 'modificar', 'dato_extra', { quitaValor: valor, productos: r.rowCount }, { entidadId: datoId });

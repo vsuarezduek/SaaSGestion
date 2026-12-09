@@ -4,7 +4,7 @@
 import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { cajaEn } from './cajas.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaCompra, primerError } from './validacion.ts';
 import {
@@ -219,6 +219,7 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
       const nuevo = costoConDescuento(aCentavos(r.costo), r.descuentoPct);
       const anterior = aCentavos(actual);
       if (nuevo === anterior) continue;
+      await marcarOrigen(c, s.usuarioId, 'compra');
       await c.query('UPDATE productos SET costo = $2 WHERE id = $1', [r.productoId, deCentavos(nuevo)]);
       if (d.modoCostos === 'costo_y_precio' && anterior > 0) {
         // Mantener la utilidad: nuevo precio = precio × costo nuevo ÷ costo anterior (en cada lista).

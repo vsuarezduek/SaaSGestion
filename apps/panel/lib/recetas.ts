@@ -3,7 +3,7 @@
 // y guarda qué se usó. Se anula con movimientos inversos. Costos: ver costosFijos.ts para el costo fijo por unidad.
 import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaElaboracion, primerError } from './validacion.ts';
 import { costoFijoDe, costoIngredientesDe } from './costosFijos.ts';
@@ -130,6 +130,7 @@ export async function aplicarCostoReceta(s: SesionActiva, productoId: string, ma
     const a = await c.query<{ costo: string }>('SELECT costo::text FROM productos WHERE id = $1 FOR UPDATE', [productoId]);
     const viejo = aCentavos(a.rows[0]!.costo);
     const precios = await c.query<{ lista_id: string; precio: string }>('SELECT lista_id, precio::text FROM producto_precios WHERE producto_id = $1', [productoId]);
+    await marcarOrigen(c, s.usuarioId, 'receta');
     await c.query('UPDATE productos SET costo = $2 WHERE id = $1', [productoId, deCentavos(nuevo)]);
     const cambios: Record<string, string> = {};
     if (mantenerUtilidad) {
