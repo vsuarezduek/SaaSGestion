@@ -365,3 +365,21 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Permisos:** se ve con el permiso de la sección y el de informes; el servidor lo vuelve a validar en `informeVentas` e `informeCompras`.
 - **Código:** `lib/informesComprobantes.ts` y el componente `InformeComprobantes`. El período va en la URL (`inf`, `inf_desde`, `inf_hasta`) para no pisar la búsqueda.
 - **Tests:** `apps/panel/test/informesComprobantes.test.ts`.
+
+## D-052 · Separar como recibo y comprobante del recibo
+- **Estado:** Aceptada (ítem 4, segunda parte). El dueño eligió «Pasar a cuenta corriente + recibo»: quiere poder mandarle al cliente el comprobante del pago.
+- **Qué hace:** en el detalle de una venta cobrada en caja, «Separar como recibo» hace todo en una transacción:
+  1. Anula la venta original, con movimientos inversos de caja y stock. El motivo dice qué venta la reemplaza.
+  2. La rehace igual (cliente, renglones, importes, comprobante, fecha y revendedor), con número nuevo y en cuenta corriente: baja el stock y carga la deuda.
+  3. Registra un recibo por cada pago (D-046), imputado a la venta nueva. Usa el mismo medio, la misma caja, la misma comisión y la fecha de la venta original.
+- **Resultado:** el neto de la caja, el stock y el saldo del cliente quedan como estaban. Si hubo revendedor, su comisión se recalcula sobre la venta nueva (D-047).
+- **Reglas:**
+  - Solo se separan ventas cerradas, cobradas en caja, de más de $0 y sin notas de crédito.
+  - El Consumidor Final no tiene cuenta corriente, así que no se separa. Hay que elegir el cliente.
+  - Se permite aunque la categoría del cliente no tenga cuenta corriente habilitada, porque el saldo termina en cero.
+  - Las cajas de los pagos tienen que estar abiertas, porque el recibo entra en su turno. La reversión de la original no necesita turno.
+  - Pide permiso de ventas y de clientes.
+- **Comprobante del recibo:** nueva página `/comprobante/recibos/[id]` para imprimir o guardar como PDF. Se manda por mail desde la casilla conectada, con el PDF adjunto, igual que la venta. Si no hay casilla conectada, abre el programa de mail. Muestra el concepto (la venta pagada o «Pago a cuenta»), el medio y el total. No muestra la caja ni la comisión, que son internas. Se llega desde el detalle del recibo y desde los recibos de la venta.
+- **Base:** la migración 0031 amplía `correo_envios.tipo` para aceptar `recibo`. Es aditiva y solo amplía los valores permitidos.
+- **Código:** `separarComoRecibo` (en `lib/ventas.ts`), `insertarRecibo` (en `lib/recibos.ts`, compartido con `registrarRecibo`) y `armarRecibo` (en `lib/correo.ts`).
+- **Tests:** `apps/panel/test/separarRecibo.test.ts`.
