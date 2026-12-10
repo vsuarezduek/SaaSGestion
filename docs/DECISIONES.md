@@ -513,3 +513,10 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Comprobante:** tipo y número fiscal, datos del cliente, CAE, vencimiento y QR fiscal en pantalla, impresión, mail y PDF.
 - **Pendiente:** ingresos brutos e inicio de actividades del emisor en el impreso, servicios, moneda extranjera, FCE MiPyME, reintento automático de pendientes y listado de rechazos.
 - **Tests:** `packages/dominio/test/arca.test.ts` (letra, receptor, importes, QR) y `apps/panel/test/facturacion.test.ts` (emisión, numeración, rechazo, cortes antes y después de autorizar, notas asociadas, bloqueos, protección en la base y aislamiento, con ARCA simulado).
+
+## D-065 · Ingresos brutos e inicio de actividades del emisor
+- **Estado:** Aceptada (pedido del dueño del 10/12). Migración 0037, aditiva.
+- **Por qué se cargan a mano:** ARCA no los da. Ingresos brutos es provincial y ARCA no tiene el número. Para el inicio de actividades, el padrón de ARCA solo informa el mes de alta de cada impuesto, que no es lo mismo, y consultarlo pide habilitar otro servicio con el certificado. Se cargan una vez en Ajustes → Empresa.
+- **Por defecto:** sin número de ingresos brutos se imprime el CUIT, que en muchas provincias es el mismo número. El inicio de actividades es una fecha que no puede ser futura.
+- **Dónde salen:** solo en los comprobantes con CAE (pantalla, impresión y PDF), junto con la condición frente al IVA del emisor.
+- **Tests:** `apps/panel/test/empresa.test.ts`.

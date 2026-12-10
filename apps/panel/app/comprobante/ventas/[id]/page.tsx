@@ -61,7 +61,7 @@ export default async function Comprobante({ params }: { params: Promise<{ id: st
           </>
         )}
       </div>
-      <EncabezadoEmpresa empresa={comercio} hijos={
+      <EncabezadoEmpresa empresa={comercio} fiscal={Boolean(fiscal)} hijos={
         <div style={{ textAlign: 'right', fontSize: 14 }}>
           {fiscal
             ? <div style={{ fontSize: 16 }}><b>{fiscal.nombre}</b> N° <b>{fiscal.numeroTexto}</b></div>

@@ -479,6 +479,12 @@ export const esquemaEmpresa = z.object({
   telefono: textoOpcional(40),
   email,
   web: textoOpcional(120),
+  // Datos del emisor en la factura electrónica impresa (D-065). Opcionales: los datos de siempre siguen guardándose sin ellos.
+  ingresosBrutos: textoOpcional(40).optional().default(''),
+  inicioActividades: z.string().trim().optional().default('')
+    .refine((t) => t === '' || (/^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(t)) && t >= '1900-01-01'), 'La fecha de inicio de actividades no es válida')
+    .refine((t) => t === '' || t <= new Date().toISOString().slice(0, 10), 'El inicio de actividades no puede ser una fecha futura')
+    .transform((t) => (t === '' ? null : t)),
   color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'El color debe ser como #1c9764'),
   nombre: z.string().trim().min(1, 'Falta el nombre del comercio').max(120, 'El nombre es demasiado largo'),
 });

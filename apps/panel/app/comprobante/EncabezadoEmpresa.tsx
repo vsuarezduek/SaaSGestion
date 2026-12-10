@@ -1,7 +1,7 @@
-import type { Empresa } from '../../lib/empresa.ts';
+import { lineaEmisor, type Empresa } from '../../lib/empresa.ts';
 
 /** Encabezado de los documentos para imprimir: logo, nombre y datos de la empresa, con una línea del color de la marca. */
-export default function EncabezadoEmpresa({ empresa, altoLogo = 64, hijos }: { empresa: Empresa; altoLogo?: number; hijos?: React.ReactNode }) {
+export default function EncabezadoEmpresa({ empresa, altoLogo = 64, hijos, fiscal: conDatosFiscales = false }: { empresa: Empresa; altoLogo?: number; hijos?: React.ReactNode; fiscal?: boolean }) {
   const fiscal = [empresa.razonSocial, empresa.cuit && `CUIT ${empresa.cuit.replace(/^(\d{2})(\d{8})(\d)$/, '$1-$2-$3')}`, empresa.condicionIva].filter(Boolean).join(' · ');
   const contacto = [empresa.domicilio, empresa.localidad, empresa.telefono, empresa.email, empresa.web].filter(Boolean).join(' · ');
   return (
@@ -11,6 +11,7 @@ export default function EncabezadoEmpresa({ empresa, altoLogo = 64, hijos }: { e
         <div>
           <div style={{ fontSize: 24, fontFamily: 'Georgia, serif' }}><b>{empresa.nombre}</b></div>
           {fiscal && <div style={{ fontSize: 12 }}>{fiscal}</div>}
+          {conDatosFiscales && lineaEmisor(empresa) && <div style={{ fontSize: 12 }}>{lineaEmisor(empresa)}</div>}
           {contacto && <div style={{ fontSize: 12, color: '#444' }}>{contacto}</div>}
         </div>
       </div>
