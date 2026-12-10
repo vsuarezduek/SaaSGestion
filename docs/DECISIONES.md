@@ -525,3 +525,8 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Estado:** Aceptada (10/12, después de que el despliegue del #67 rompiera el ingreso en producción: el panel leía columnas de la 0037, que no estaba aplicada).
 - **Regla:** en producción las migraciones siguen sin aplicarse solas, pero la compilación (`apps/panel/scripts/migrar.mjs`) comprueba contra `DATABASE_URL` que todas las de `packages/db/migraciones` estén aplicadas y sin cambios. Si falta alguna, la compilación falla con la lista de las que faltan y Vercel deja en línea la versión anterior.
 - **Proceso:** un cambio con migración nueva avisa en el PR y en el informe que hay que aplicarla en producción (`scripts/db-migrar.sh`) antes de desplegar.
+
+## D-067 · Marca de agua en la portada y enlaces internos visibles
+- **Estado:** Aceptada (pedido del dueño del 10/12). Sin cambios en la base.
+- **Marca de agua:** la portada de la página principal lleva el logo (D-061) en grande, tenue (9 % de opacidad, 7 % en celular) y apenas girado, detrás del texto. No se puede seleccionar ni tapa los botones.
+- **Enlaces internos:** «Probalo gratis», «Ya tengo cuenta» e «Ingresar» llevan a su sección dejando lugar para el encabezado fijo (`scroll-margin-top`), así los títulos «Prueba gratuita» e «Ingresar» quedan a la vista.
