@@ -37,7 +37,7 @@ Variables de entorno en Vercel:
 | `ARCA_CLAVE` | Clave privada del certificado, en PEM (igual que arriba). **Nunca en el repositorio.** |
 | `ARCA_CIFRADO` | Clave de 32 bytes en base64 para cifrar el ticket de acceso guardado en la base. Generar: `openssl rand -base64 32`. Si cambia, solo se pide un ticket nuevo. |
 
-El ambiente no se elige: **Production de Vercel usa producción de ARCA y cualquier otro entorno (Preview, local) usa homologación**. Fuera de Vercel, `ARCA_AMBIENTE=produccion` lo cambia (solo para pruebas a mano).
+El ambiente no se elige: **Production de Vercel usa producción de ARCA y cualquier otro entorno (Preview, local) usa homologación**. Fuera de Vercel, `ARCA_AMBIENTE=produccion` lo cambia (solo para pruebas a mano). En Production, `ARCA_AMBIENTE=homologacion` la baja a prueba para toda la instalación (D-067); para facturar de verdad se borra la variable, se vuelve a desplegar y cada comercio verifica de nuevo.
 
 ### Certificado de homologación (para Preview)
 

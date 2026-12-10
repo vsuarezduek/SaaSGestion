@@ -50,6 +50,8 @@ test('configuración: producción de Vercel va a producción de ARCA; el resto a
   assert.equal(configArca({ ...base, VERCEL_ENV: 'production' } as unknown as NodeJS.ProcessEnv)?.ambiente, 'produccion');
   assert.equal(configArca({ ...base, VERCEL_ENV: 'preview' } as unknown as NodeJS.ProcessEnv)?.ambiente, 'homologacion');
   assert.equal(configArca({ ...base, VERCEL_ENV: 'preview', ARCA_AMBIENTE: 'produccion' } as unknown as NodeJS.ProcessEnv)?.ambiente, 'homologacion', 'un Preview nunca factura de verdad');
+  assert.equal(configArca({ ...base, VERCEL_ENV: 'production', ARCA_AMBIENTE: 'homologacion' } as unknown as NodeJS.ProcessEnv)?.ambiente, 'homologacion', 'producción se puede bajar a prueba');
+  assert.equal(configArca({ ...base, VERCEL_ENV: 'production', ARCA_AMBIENTE: 'otra cosa' } as unknown as NodeJS.ProcessEnv)?.ambiente, 'produccion');
   const c = configArca(base as unknown as NodeJS.ProcessEnv)!;
   assert.equal(c.cuit, '20111111112');
   assert.equal(c.cert.trim(), cert.trim(), 'acepta el PEM en base64');

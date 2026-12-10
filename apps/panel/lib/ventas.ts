@@ -1,6 +1,6 @@
 // Ventas: cerrar una venta genera, en una sola transacción, la venta con sus renglones, el cobro en caja (más la comisión)
 // o el movimiento de cuenta corriente, y el descuento de stock. Si algo falla, no queda nada a medias.
-import { bloqueoFiscal } from './facturacion.ts';
+import { ambienteDe, bloqueoFiscal } from './facturacion.ts';
 import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { cajaEn } from './cajas.ts';
@@ -734,7 +734,8 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
       `SELECT v.*, v.total::text AS total_t, v.descuento_pct::text AS dpct_t FROM ventas v
         WHERE v.id = $1 AND v.estado = 'cerrada' AND v.comprobante <> 'nota_credito'
           AND NOT EXISTS (SELECT 1 FROM ventas n WHERE n.venta_origen_id = v.id AND n.estado = 'cerrada')
-          AND NOT EXISTS (SELECT 1 FROM comprobantes_arca a WHERE a.venta_id = v.id AND a.estado <> 'rechazado')`, [ventaId]);
+          AND NOT EXISTS (SELECT 1 FROM comprobantes_arca a WHERE a.venta_id = v.id AND a.estado <> 'rechazado'
+                            AND (a.ambiente = 'produccion' OR a.ambiente = $2))`, [ventaId, ambienteDe(process.env)]);
     const f = v.rows[0];
     if (!f) return null;
     const rg = await c.query(

@@ -26,13 +26,18 @@ function pemDe(valor: string): string {
 }
 
 /**
- * La configuración de ARCA de esta instalación, o null si falta algo. Producción de Vercel usa producción de ARCA;
- * cualquier otro entorno usa homologación, salvo que ARCA_AMBIENTE diga otra cosa fuera de Vercel.
+ * La configuración de ARCA de esta instalación, o null si falta algo. Producción de Vercel usa producción de ARCA,
+ * salvo que ARCA_AMBIENTE=homologacion la baje a prueba (D-067); cualquier otro entorno de Vercel usa siempre
+ * homologación, y fuera de Vercel ARCA_AMBIENTE=produccion la sube (solo para pruebas a mano).
  */
+export function ambienteArca(env: NodeJS.ProcessEnv = process.env): AmbienteArca {
+  if (env.VERCEL_ENV === 'production') return env.ARCA_AMBIENTE === 'homologacion' ? 'homologacion' : 'produccion';
+  if (env.VERCEL_ENV) return 'homologacion';
+  return env.ARCA_AMBIENTE === 'produccion' ? 'produccion' : 'homologacion';
+}
+
 export function configArca(env: NodeJS.ProcessEnv = process.env): ConfigArca | null {
-  const ambiente: AmbienteArca = env.VERCEL_ENV === 'production' ? 'produccion'
-    : env.VERCEL_ENV ? 'homologacion'
-      : env.ARCA_AMBIENTE === 'produccion' ? 'produccion' : 'homologacion';
+  const ambiente = ambienteArca(env);
   const cuit = (env.ARCA_CUIT ?? '').replace(/\D/g, '');
   if (cuit.length !== 11 || !env.ARCA_CERT || !env.ARCA_CLAVE) return null;
   return { ambiente, cuit, cert: pemDe(env.ARCA_CERT), clave: pemDe(env.ARCA_CLAVE) };

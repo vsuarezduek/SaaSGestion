@@ -13,7 +13,7 @@ import { abrirCaja, guardarCaja } from '../lib/cajas.ts';
 import { guardarProducto, listasDePrecios } from '../lib/catalogo.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { guardarEmpresa } from '../lib/empresa.ts';
-import { comprobanteFiscal, emitirEnArca, emitirSiCorresponde } from '../lib/facturacion.ts';
+import { bloqueoFiscal, comprobanteFiscal, emitirEnArca, emitirSiCorresponde } from '../lib/facturacion.ts';
 import { guardarCliente } from '../lib/personas.ts';
 import { anularVenta, buscarClientesParaVenta, cerrarVenta, datosParaEditar, datosParaNotaCredito, emitirNotaCredito, emitirNotaCreditoLibre, guardarMedioDePago } from '../lib/ventas.ts';
 
@@ -215,6 +215,20 @@ test('lo emitido no se anula ni se edita (se corrige con nota de crédito); un r
   const remito = await vender('remito');
   assert.deepEqual(await emitirSiCorresponde(A, remito.id, dep()), { emitido: null, error: null });
   await assert.rejects(emitirEnArca(A, remito.id, dep()), /solo facturas y notas de crédito/);
+});
+
+test('una prueba de homologación no traba la venta cuando la instalación vuelve a producción (D-067)', async () => {
+  const prod = { VERCEL_ENV: 'production' } as unknown as NodeJS.ProcessEnv;
+  const prueba = { VERCEL_ENV: 'production', ARCA_AMBIENTE: 'homologacion' } as unknown as NodeJS.ProcessEnv;
+  const real = await vender('factura_b');
+  await emitirEnArca(A, real.id, dep());
+  assert.match(String(await conTenant(A.tenantId, (c) => bloqueoFiscal(c, real.id, prueba))), /ya tiene CAE/, 'lo de producción traba siempre');
+  const v = await vender('factura_b');
+  await conTenant(A.tenantId, (c) => c.query(
+    `INSERT INTO comprobantes_arca (tenant_id, venta_id, ambiente, cuit, punto_venta, tipo, numero, fecha, doc_tipo, doc_nro, condicion_receptor, total, neto, iva)
+     VALUES (app.tenant_id(), $1, 'homologacion', '20340684045', 1, 6, 1, '20261210', 99, '0', 5, 2500, 2066.12, 433.88)`, [v.id]));
+  assert.match(String(await conTenant(A.tenantId, (c) => bloqueoFiscal(c, v.id, prueba))), /se está emitiendo/, 'en el mismo ambiente traba');
+  assert.equal(await conTenant(A.tenantId, (c) => bloqueoFiscal(c, v.id, prod)), null, 'de vuelta en producción, la prueba no traba');
 });
 
 test('en la base, lo emitido no se modifica ni se borra', async () => {
