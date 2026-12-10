@@ -13,6 +13,8 @@ export default function PieMarca() {
       <span>
         ¿Consultas? <a href={`mailto:${MARCA.contacto}`} style={{ ...enlace, textDecoration: 'underline' }}>{MARCA.contacto}</a>
       </span>
+      <span aria-hidden="true">·</span>
+      <a href="/terminos" style={{ ...enlace, textDecoration: 'underline' }}>Términos y condiciones</a>
     </footer>
   );
 }
