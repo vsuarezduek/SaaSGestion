@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
-import { guardarEmpresa, guardarLogo, MAX_LOGO_BYTES, obtenerEmpresa, obtenerLogo, quitarLogo, tipoDeImagen } from '../lib/empresa.ts';
+import { guardarEmpresa, guardarLogo, lineaEmisor, MAX_LOGO_BYTES, obtenerEmpresa, obtenerLogo, quitarLogo, tipoDeImagen } from '../lib/empresa.ts';
 import { ErrorDePermiso } from '../lib/permisos.ts';
 
 const sufijo = Date.now().toString(36);
@@ -71,4 +71,20 @@ test('permisos y aislamiento', async () => {
   await guardarLogo(A, PNG);
   assert.equal(await obtenerLogo(B), null);
   assert.equal((await obtenerEmpresa(B)).nombre, B.comercio);
+});
+
+test('factura electrónica: ingresos brutos e inicio de actividades del emisor (D-065)', async () => {
+  await guardarEmpresa(A, datos({ ingresosBrutos: '0123456-7', inicioActividades: '2015-03-01' }));
+  const e = await obtenerEmpresa(A);
+  assert.equal(e.ingresosBrutos, '0123456-7');
+  assert.equal(e.inicioActividades, '2015-03-01');
+  assert.equal(lineaEmisor(e), 'Ingresos brutos: 0123456-7 · Inicio de actividades: 01/03/2015');
+  await assert.rejects(guardarEmpresa(A, datos({ inicioActividades: '2999-01-01' })), /fecha futura/);
+  await assert.rejects(guardarEmpresa(A, datos({ inicioActividades: '01/03/2015' })), /no es válida/);
+  // Vacío: se imprime el CUIT como número de ingresos brutos.
+  await guardarEmpresa(A, datos());
+  const v = await obtenerEmpresa(A);
+  assert.equal(v.ingresosBrutos, null);
+  assert.equal(v.inicioActividades, null);
+  assert.equal(lineaEmisor(v), 'Ingresos brutos: 30-12345678-9');
 });

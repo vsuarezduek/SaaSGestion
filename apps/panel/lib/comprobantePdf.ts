@@ -2,8 +2,8 @@
 // fuentes estándar del PDF: el texto se pasa a WinAnsi (español completo) y lo que no entra se reemplaza.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from 'pdf-lib';
 import type { ComprobanteParaMail } from './comprobanteMail.ts';
-import type { Empresa } from './empresa.ts';
 import { matrizQr } from './qr.ts';
+import { lineaEmisor, type Empresa } from './empresa.ts';
 
 const EXTRAS_WINANSI = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 
@@ -34,7 +34,7 @@ function recortar(t: string, f: PDFFont, tam: number, ancho: number): string {
   return s + '…';
 }
 
-type DatosEmpresa = Pick<Empresa, 'nombre' | 'color' | 'telefono' | 'email' | 'web' | 'domicilio'> & Partial<Pick<Empresa, 'razonSocial' | 'cuit'>>;
+type DatosEmpresa = Pick<Empresa, 'nombre' | 'color' | 'telefono' | 'email' | 'web' | 'domicilio'> & Partial<Pick<Empresa, 'razonSocial' | 'cuit' | 'condicionIva' | 'ingresosBrutos' | 'inicioActividades'>>;
 
 export async function pdfDeComprobante(c: ComprobanteParaMail, e: DatosEmpresa, logo?: { tipo: string; bytes: Uint8Array } | null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -67,7 +67,9 @@ export async function pdfDeComprobante(c: ComprobanteParaMail, e: DatosEmpresa, 
     xTexto = M + w + 12;
   }
   texto(e.nombre, xTexto, y, { f: negrita, tam: 16, c: color, max: 300 });
-  const datos = [e.razonSocial, e.cuit ? `CUIT ${e.cuit}` : null, e.domicilio, [e.telefono, e.email].filter(Boolean).join(' · '), e.web].filter(Boolean) as string[];
+  // En la factura electrónica van además la condición frente al IVA, ingresos brutos e inicio de actividades (D-065).
+  const emisor = c.fiscal ? [e.condicionIva ?? null, lineaEmisor({ cuit: e.cuit ?? null, ingresosBrutos: e.ingresosBrutos ?? null, inicioActividades: e.inicioActividades ?? null }) || null] : [];
+  const datos = [e.razonSocial, e.cuit ? `CUIT ${e.cuit}` : null, ...emisor, e.domicilio, [e.telefono, e.email].filter(Boolean).join(' · '), e.web].filter(Boolean) as string[];
   datos.forEach((d, i) => texto(d, xTexto, y - 14 - i * 11, { tam: 8.5, c: gris, max: 300 }));
   texto(c.titulo, A4[0] - M, y, { f: negrita, tam: 14, der: true });
   texto(c.subtitulo, A4[0] - M, y - 15, { tam: 9, c: gris, der: true, max: 230 });

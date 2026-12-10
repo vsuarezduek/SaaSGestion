@@ -6,7 +6,7 @@ import { botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from 
 import { BotonEditar, Campos, GuardarCancelar } from '../../Edicion.tsx';
 import { guardarEmpresaAccion, quitarLogoAccion, subirLogoAccion } from './acciones.ts';
 
-export interface DatosForm { nombre: string; razonSocial: string; cuit: string; condicionIva: string; domicilio: string; localidad: string; telefono: string; email: string; web: string; color: string }
+export interface DatosForm { nombre: string; razonSocial: string; cuit: string; condicionIva: string; domicilio: string; localidad: string; telefono: string; email: string; web: string; color: string; ingresosBrutos: string; inicioActividades: string }
 
 export default function FormEmpresa({ inicial, tieneLogo }: { inicial: DatosForm; tieneLogo: boolean }) {
   const router = useRouter();
@@ -83,6 +83,12 @@ export default function FormEmpresa({ inicial, tieneLogo }: { inicial: DatosForm
             <> El CUIT es de una sociedad (SRL, SAS, SA): lo habitual es <button type="button" style={{ ...botonSecundario, padding: '2px 8px', fontSize: 12 }} onClick={() => setD({ ...d, condicionIva: sugerida })}>{NOMBRES_CONDICION_EMPRESA[sugerida]}</button></>
           )}
         </div>
+        {campoTexto('ingresosBrutos', 'Ingresos brutos (N° de inscripción)', 40)}
+        <div style={{ fontSize: 13, marginTop: -4, marginBottom: 12, color: '#5c6d66' }}>Sale en la factura electrónica. Si lo dejás vacío se imprime el CUIT, que en muchas provincias es el mismo número.</div>
+        <label style={etiqueta}>Inicio de actividades
+          <input type="date" style={campo} value={d.inicioActividades} onChange={(e) => setD({ ...d, inicioActividades: e.target.value })} />
+        </label>
+        <div style={{ fontSize: 13, marginTop: -4, marginBottom: 12, color: '#5c6d66' }}>La fecha de la constancia de inscripción de ARCA. Sale en la factura electrónica.</div>
         {campoTexto('domicilio', 'Domicilio', 160)}
         {campoTexto('localidad', 'Localidad', 80)}
         {campoTexto('telefono', 'Teléfono', 40)}

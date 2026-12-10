@@ -87,10 +87,9 @@ Con la conexión verificada, cada **factura A, B o C** y cada **nota de crédito
 - **Rechazos:** quedan guardados con el motivo de ARCA y no consumen número.
 - **Homologación:** en Preview se emite contra el ARCA de prueba con el CUIT de SaaS Gestión; el comprobante dice «de PRUEBA, sin validez fiscal».
 
-**En el comprobante** (pantalla, impresión, mail y PDF adjunto): tipo y número fiscal (0004-00000155), CUIT y condición del cliente, neto e IVA por alícuota informados, CAE, su vencimiento y el **QR fiscal** (RG 4892), que lleva a la verificación de ARCA. El QR se arma con `qrcode-generator` (MIT, sin dependencias).
+**En el comprobante** (pantalla, impresión, mail y PDF adjunto): del emisor, CUIT, condición frente al IVA, ingresos brutos e inicio de actividades (Ajustes → Empresa, D-065); tipo y número fiscal (0004-00000155), CUIT y condición del cliente, neto e IVA por alícuota informados, CAE, su vencimiento y el **QR fiscal** (RG 4892), que lleva a la verificación de ARCA. El QR se arma con `qrcode-generator` (MIT, sin dependencias).
 
 ## Lo que falta
 
-- Datos del emisor que pide la RG 1415 en el impreso y que todavía no se cargan en Empresa: número de ingresos brutos y fecha de inicio de actividades.
 - Servicios (concepto 2 y 3, con fechas de servicio), moneda extranjera y Factura de Crédito Electrónica MiPyME.
 - Reintento automático de los pendientes (hoy se reintenta desde la venta) y un listado de comprobantes rechazados.

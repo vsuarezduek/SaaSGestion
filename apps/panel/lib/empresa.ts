@@ -11,6 +11,8 @@ export const COLOR_POR_DEFECTO = '#1c9764';
 export interface Empresa {
   nombre: string; razonSocial: string | null; cuit: string | null; condicionIva: string | null; domicilio: string | null; localidad: string | null;
   telefono: string | null; email: string | null; web: string | null; color: string; tieneLogo: boolean;
+  /** Ingresos brutos tal como se cargó (null: se imprime el CUIT) e inicio de actividades (AAAA-MM-DD), para la factura electrónica (D-065). */
+  ingresosBrutos: string | null; inicioActividades: string | null;
   /** Condición fiscal conocida (null si no se cargó o es un texto que no se reconoce) y si discrimina el IVA (D-043). */
   condicion: CondicionEmpresa | null; discriminaIva: boolean;
 }
@@ -19,7 +21,8 @@ export interface Empresa {
 export async function obtenerEmpresa(s: SesionActiva): Promise<Empresa> {
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
-      `SELECT t.nombre, e.razon_social, e.cuit, e.condicion_iva, e.domicilio, e.localidad, e.telefono, e.email, e.web, e.color, e.logo IS NOT NULL AS tiene_logo
+      `SELECT t.nombre, e.razon_social, e.cuit, e.condicion_iva, e.domicilio, e.localidad, e.telefono, e.email, e.web, e.color, e.logo IS NOT NULL AS tiene_logo,
+              e.ingresos_brutos, to_char(e.inicio_actividades, 'YYYY-MM-DD') AS inicio
          FROM tenants t LEFT JOIN empresa e ON e.tenant_id = t.id WHERE t.id = app.tenant_id()`);
     const f = r.rows[0];
     const condicion = normalizarCondicionEmpresa(f?.condicion_iva);
@@ -27,6 +30,7 @@ export async function obtenerEmpresa(s: SesionActiva): Promise<Empresa> {
       nombre: f?.nombre ?? s.comercio, razonSocial: f?.razon_social ?? null, cuit: f?.cuit ?? null,
       condicionIva: condicion ? NOMBRES_CONDICION_EMPRESA[condicion] : (f?.condicion_iva ?? null), condicion, discriminaIva: discriminaIva(condicion), domicilio: f?.domicilio ?? null,
       localidad: f?.localidad ?? null, telefono: f?.telefono ?? null, email: f?.email ?? null, web: f?.web ?? null, color: f?.color ?? COLOR_POR_DEFECTO, tieneLogo: Boolean(f?.tiene_logo),
+      ingresosBrutos: f?.ingresos_brutos ?? null, inicioActividades: f?.inicio ?? null,
     };
   });
 }
@@ -41,10 +45,11 @@ export async function guardarEmpresa(s: SesionActiva, entrada: unknown): Promise
   await conTenant(s.tenantId, async (c) => {
     await c.query('UPDATE tenants SET nombre = $1 WHERE id = app.tenant_id()', [d.nombre]);
     await c.query(
-      `INSERT INTO empresa (tenant_id, razon_social, cuit, condicion_iva, domicilio, localidad, telefono, email, web, color)
-       VALUES (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (tenant_id) DO UPDATE SET razon_social = $1, cuit = $2, condicion_iva = $3, domicilio = $4, localidad = $5, telefono = $6, email = $7, web = $8, color = $9, actualizado_en = now()`,
-      [d.razonSocial, d.cuit, d.condicionIva, d.domicilio, d.localidad, d.telefono, d.email, d.web, d.color.toLowerCase()]);
+      `INSERT INTO empresa (tenant_id, razon_social, cuit, condicion_iva, domicilio, localidad, telefono, email, web, color, ingresos_brutos, inicio_actividades)
+       VALUES (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       ON CONFLICT (tenant_id) DO UPDATE SET razon_social = $1, cuit = $2, condicion_iva = $3, domicilio = $4, localidad = $5, telefono = $6, email = $7, web = $8, color = $9,
+         ingresos_brutos = $10, inicio_actividades = $11, actualizado_en = now()`,
+      [d.razonSocial, d.cuit, d.condicionIva, d.domicilio, d.localidad, d.telefono, d.email, d.web, d.color.toLowerCase(), d.ingresosBrutos, d.inicioActividades]);
     await auditar(c, s.usuarioId, 'modificar', 'empresa', { nombre: d.nombre, cuit: d.cuit, condicionIva: d.condicionIva, color: d.color });
   });
 }
@@ -90,4 +95,11 @@ export async function obtenerLogo(s: SesionActiva): Promise<{ tipo: string; byte
 export async function condicionDelComercio(c: { query: (q: string) => Promise<{ rows: { condicion_iva: string | null }[] }> }): Promise<CondicionEmpresa | null> {
   const r = await c.query('SELECT condicion_iva FROM empresa WHERE tenant_id = app.tenant_id()');
   return normalizarCondicionEmpresa(r.rows[0]?.condicion_iva);
+}
+
+/** Ingresos brutos (o el CUIT si no se cargó) e inicio de actividades, como los pide la factura electrónica impresa (D-065). */
+export function lineaEmisor(e: Pick<Empresa, 'cuit' | 'ingresosBrutos' | 'inicioActividades'>): string {
+  const iibb = e.ingresosBrutos ?? (e.cuit ? e.cuit.replace(/^(\d{2})(\d{8})(\d)$/, '$1-$2-$3') : null);
+  const inicio = e.inicioActividades ? e.inicioActividades.split('-').reverse().join('/') : null;
+  return [iibb && `Ingresos brutos: ${iibb}`, inicio && `Inicio de actividades: ${inicio}`].filter(Boolean).join(' · ');
 }
