@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { ErrorDeUsuario } from '../../../lib/auth.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
+import { emitirEnArca, emitirSiCorresponde } from '../../../lib/facturacion.ts';
 import { ConflictoDeVersion, descartarAbierta, guardarAbierta } from '../../../lib/ventasAbiertas.ts';
 import {
   anularVenta, separarComoRecibo, buscarClientesParaVenta, buscarProductosParaVenta, cerrarVenta, emitirNotaCredito, emitirNotaCreditoLibre, guardarMedioDePago,
@@ -10,6 +11,20 @@ import {
 } from '../../../lib/ventas.ts';
 
 export interface ResultadoCierre { error?: string; id?: string; numero?: number; avisosStock?: string[] }
+
+/** Emite en ARCA desde el detalle de la venta (o reintenta un rechazo). */
+export async function emitirEnArcaAccion(id: string): Promise<{ error?: string }> {
+  const s = await sesionObligatoria();
+  try {
+    const r = await emitirEnArca(s, id);
+    revalidatePath('/ventas', 'layout');
+    return r.estado === 'rechazado' ? { error: `ARCA rechazó el comprobante: ${r.detalle ?? ''}` } : {};
+  } catch (e) {
+    revalidatePath('/ventas', 'layout');
+    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
+    throw e;
+  }
+}
 
 export async function buscarClientesAccion(q: string): Promise<ClienteParaVenta[]> {
   return buscarClientesParaVenta(await sesionObligatoria(), q);
@@ -23,6 +38,7 @@ export async function cerrarVentaAccion(datos: unknown): Promise<ResultadoCierre
   const s = await sesionObligatoria();
   try {
     const r = await cerrarVenta(s, datos);
+    if (!r.repetida) await emitirSiCorresponde(s, r.id); // D-064: con ARCA conectado se emite sola; si falla, se reintenta desde la venta
     revalidatePath('/ventas', 'layout');
     revalidatePath('/cajas', 'layout');
     revalidatePath('/productos', 'layout');
@@ -100,6 +116,7 @@ export async function emitirNotaCreditoAccion(datos: unknown): Promise<{ error?:
   let id: string;
   try {
     id = (await emitirNotaCredito(s, datos)).id;
+    await emitirSiCorresponde(s, id);
   } catch (e) {
     if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
     throw e;
@@ -113,6 +130,7 @@ export async function emitirNotaCreditoLibreAccion(datos: unknown): Promise<{ er
   let id: string;
   try {
     id = (await emitirNotaCreditoLibre(s, datos)).id;
+    await emitirSiCorresponde(s, id);
   } catch (e) {
     if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
     throw e;

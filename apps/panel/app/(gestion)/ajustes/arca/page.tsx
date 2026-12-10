@@ -68,7 +68,11 @@ export default async function Arca() {
           </p>
         )}
         <FormArca cuit={c?.cuit ?? a.cuitEmpresa ?? ''} puntoVenta={c?.puntoVenta ?? null} puedeVerificar={a.disponible && Boolean(c)} />
-        <p style={{ fontSize: 12, color: '#5c6d66' }}>El tipo de factura (A y B, o C) sale de la condición fiscal cargada en Ajustes → Empresa y marca.</p>
+        <p style={{ fontSize: 12, color: '#5c6d66' }}>
+          Con la conexión verificada, las facturas y notas de crédito se emiten solas en ARCA al cerrarlas y salen con CAE y QR en el comprobante.
+          Si ARCA rechaza alguna, se ve en la venta con el motivo y se puede reintentar. Los remitos y las ventas sin comprobante no se informan.
+          El tipo de factura (A y B, o C) sale de la condición fiscal cargada en Ajustes → Empresa y marca.
+        </p>
       </div>
     </main>
   );

@@ -3,6 +3,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from 'pdf-lib';
 import type { ComprobanteParaMail } from './comprobanteMail.ts';
 import type { Empresa } from './empresa.ts';
+import { matrizQr } from './qr.ts';
 
 const EXTRAS_WINANSI = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 
@@ -107,6 +108,19 @@ export async function pdfDeComprobante(c: ComprobanteParaMail, e: DatosEmpresa, 
     y -= ultimo ? 20 : 14;
   });
   if (c.nota) { texto(`Nota: ${c.nota}`, M, y, { tam: 9, c: gris, max: ANCHO }); y -= 16; }
+  // Comprobante electrónico (D-064): QR fiscal a la izquierda y CAE al lado.
+  if (c.fiscal) {
+    const lado = 90;
+    if (y - lado < M + 20) { pag = doc.addPage(A4); y = A4[1] - M; }
+    const m = matrizQr(c.fiscal.qr);
+    const mod = lado / m.length;
+    const arriba = y;
+    m.forEach((fila, f) => fila.forEach((oscuro, k) => {
+      if (oscuro) pag.drawRectangle({ x: M + k * mod, y: arriba - (f + 1) * mod, width: mod, height: mod, color: rgb(0, 0, 0) });
+    }));
+    c.fiscal.lineas.forEach((l, i) => texto(l, M + lado + 14, arriba - 12 - i * 13, { f: i === 0 ? negrita : normal, tam: 9.5, max: ANCHO - lado - 14 }));
+    y = arriba - lado - 14;
+  }
   texto(c.cierre, M, Math.max(y - 6, M), { tam: 10 });
   return doc.save();
 }

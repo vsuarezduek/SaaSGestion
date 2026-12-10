@@ -502,3 +502,14 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Configuración:** `ARCA_CUIT`, `ARCA_CERT`, `ARCA_CLAVE`, `ARCA_CIFRADO` (ver docs/ARCA.md, con los pasos para sacar los certificados de homologación y producción).
 - **Pendiente:** emisión con `FECAESolicitar` (Factura A/B/C y notas de crédito, CAE, estados y reintentos sin duplicar), QR fiscal en el comprobante y el PDF, y pruebas en homologación antes de habilitarlo en producción.
 - **Tests:** `apps/panel/test/arcaPuro.test.ts`, `apps/panel/test/arca.test.ts` y el dígito verificador del CUIT en `packages/dominio/test/fiscal.test.ts`.
+
+## D-064 · Factura electrónica con CAE
+- **Estado:** Aceptada (pedido del dueño del 10/12). Migración 0036, aditiva: la venta no cambia; su comprobante fiscal vive en `comprobantes_arca`. Dependencia nueva chica: `qrcode-generator` (MIT, sin dependencias) para el QR fiscal.
+- **Qué hace:** con ARCA conectado (D-063), cada factura A/B/C y nota de crédito se emite sola al cerrarla (`FECAESolicitar`). Si falla, la venta se cierra igual y se reintenta desde su detalle. Detalle de datos y reglas en docs/ARCA.md.
+- **Nunca dos veces:** el pedido se guarda `pendiente` con su número antes de llamar a ARCA; el reintento consulta ese número (`FECompConsultar`) antes de pedir otro. Una emisión a la vez por comercio.
+- **Lo emitido es definitivo:** un comprobante emitido no se modifica ni se borra (trigger en la base). Una venta con CAE no se anula, no se edita ni se separa como recibo: se corrige con nota de crédito (cambia D-019/D-020/D-052 para estas ventas).
+- **Nota de crédito:** copia la letra de su factura y va asociada a ella (exige que tenga CAE); sin origen, lleva período asociado. Sobre un remito no se emite.
+- **Importes:** IVA por alícuota calculado sobre el total de cada alícuota (cumple la tolerancia de ARCA); el comprobante emitido muestra lo informado a ARCA.
+- **Comprobante:** tipo y número fiscal, datos del cliente, CAE, vencimiento y QR fiscal en pantalla, impresión, mail y PDF.
+- **Pendiente:** ingresos brutos e inicio de actividades del emisor en el impreso, servicios, moneda extranjera, FCE MiPyME, reintento automático de pendientes y listado de rechazos.
+- **Tests:** `packages/dominio/test/arca.test.ts` (letra, receptor, importes, QR) y `apps/panel/test/facturacion.test.ts` (emisión, numeración, rechazo, cortes antes y después de autorizar, notas asociadas, bloqueos, protección en la base y aislamiento, con ARCA simulado).

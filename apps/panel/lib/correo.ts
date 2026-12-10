@@ -12,6 +12,7 @@ import { esMailValido } from './mime.ts';
 import { exigir } from './permisos.ts';
 import { obtenerCliente, obtenerProveedor } from './personas.ts';
 import { obtenerVenta } from './ventas.ts';
+import { comprobanteFiscal, fechaLegible, type ComprobanteFiscal } from './facturacion.ts';
 import { obtenerRecibo } from './recibos.ts';
 import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../packages/dominio/src/index.ts';
 
@@ -100,20 +101,39 @@ export async function armarRecibo(s: SesionActiva, id: string): Promise<Armado> 
   };
 }
 
+/** Neto e IVA por alícuota tal como se informaron a ARCA (D-064). */
+function ivaFiscal(f: ComprobanteFiscal): { etiqueta: string; valor: string }[] {
+  return [...f.alicuotas].sort((a, b) => Number(b.alicuota) - Number(a.alicuota)).flatMap((a) => [
+    { etiqueta: `Neto gravado ${a.alicuota.replace('.', ',')}%:`, valor: formatearPesos(aCentavos(a.base)) },
+    { etiqueta: `IVA ${a.alicuota.replace('.', ',')}%:`, valor: formatearPesos(aCentavos(a.iva)) },
+  ]);
+}
+
+/** Líneas del comprobante electrónico para el pie (CAE y vencimiento). */
+export function lineasFiscales(f: ComprobanteFiscal): string[] {
+  return [
+    `${f.nombre} N° ${f.numeroTexto}`, `CAE N° ${f.cae} · Vencimiento del CAE: ${fechaLegible(f.caeVence!)}`,
+    f.ambiente === 'homologacion' ? 'Comprobante de PRUEBA (homologación de ARCA): sin validez fiscal' : 'Comprobante autorizado por ARCA',
+  ];
+}
+
 async function armarVenta(s: SesionActiva, id: string): Promise<Armado> {
   const v = await obtenerVenta(s, id);
   if (!v) throw new ErrorDeUsuario('No se encontró la venta');
+  const fiscal = await comprobanteFiscal(s, id).catch(() => null);
+  const emitido = fiscal?.estado === 'emitido' ? fiscal : null;
   const cliente = v.clienteId ? await obtenerCliente(s, v.clienteId).catch(() => null) : null;
   const esNota = v.comprobante === 'nota_credito';
-  const titulo = `${esNota ? 'Nota de crédito' : 'Venta'} N° ${v.numero}`;
+  const titulo = emitido ? `${emitido.nombre} N° ${emitido.numeroTexto}` : `${esNota ? 'Nota de crédito' : 'Venta'} N° ${v.numero}`;
   const $ = (n: string) => formatearPesos(aCentavos(n));
   return {
     asunto: titulo, destinoSugerido: cliente?.email ?? null,
     contenido: {
-      titulo, subtitulo: `${ETIQUETAS_COMPROBANTE[v.comprobante] ?? v.comprobante} · ${fechaAr(v.fecha)}${v.estado === 'anulada' ? ' · ANULADA' : ''}`,
+      titulo, subtitulo: `${emitido ? `${esNota ? 'Nota de crédito' : 'Venta'} N° ${v.numero}` : (ETIQUETAS_COMPROBANTE[v.comprobante] ?? v.comprobante)} · ${fechaAr(v.fecha)}${v.estado === 'anulada' ? ' · ANULADA' : ''}`,
       contraparte: { etiqueta: 'Cliente', nombre: v.cliente },
       renglones: v.renglones.map((r) => ({ descripcion: r.descripcion, cantidad: formatearCantidad(r.cantidad), importe: $(r.total) })),
-      totales: [...(aCentavos(v.descuentoTotal) > 0 ? [{ etiqueta: 'Descuento:', valor: `−${$(v.descuentoTotal)}` }] : []), ...ivaDetallado(v), { etiqueta: esNota ? 'Total devuelto' : 'Total', valor: $(v.total) }],
+      totales: [...(aCentavos(v.descuentoTotal) > 0 ? [{ etiqueta: 'Descuento:', valor: `−${$(v.descuentoTotal)}` }] : []), ...(emitido ? ivaFiscal(emitido) : ivaDetallado(v)), { etiqueta: esNota ? 'Total devuelto' : 'Total', valor: $(v.total) }],
+      fiscal: emitido ? { lineas: lineasFiscales(emitido), qr: emitido.qr! } : null,
       nota: v.nota, saludo: `Hola${v.cliente ? ' ' + v.cliente : ''}, te mandamos el detalle de tu ${titulo.toLowerCase()}:`, cierre: 'Gracias por tu compra.',
     },
   };

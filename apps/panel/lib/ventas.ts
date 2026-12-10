@@ -1,5 +1,6 @@
 // Ventas: cerrar una venta genera, en una sola transacción, la venta con sus renglones, el cobro en caja (más la comisión)
 // o el movimiento de cuenta corriente, y el descuento de stock. Si algo falla, no queda nada a medias.
+import { bloqueoFiscal } from './facturacion.ts';
 import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { cajaEn } from './cajas.ts';
@@ -420,6 +421,8 @@ async function anularEnTransaccion(c: PoolClient, s: SesionActiva, id: string, m
   if (!venta) throw new ErrorDeUsuario('La venta no existe');
   if (venta.estado === 'anulada') throw new ErrorDeUsuario('La venta ya está anulada');
   if (venta.estado !== 'cerrada') throw new ErrorDeUsuario('Solo se anulan ventas cerradas');
+  const fiscal = await bloqueoFiscal(c, id); // D-064: lo emitido en ARCA se corrige con nota de crédito
+  if (fiscal) throw new ErrorDeUsuario(fiscal);
   const esNota = venta.comprobante === 'nota_credito';
   if (!esNota) {
     const nc = await c.query<{ numero: number }>("SELECT numero FROM ventas WHERE venta_origen_id = $1 AND estado = 'cerrada' ORDER BY numero LIMIT 1", [id]);
@@ -730,7 +733,8 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
     const v = await c.query(
       `SELECT v.*, v.total::text AS total_t, v.descuento_pct::text AS dpct_t FROM ventas v
         WHERE v.id = $1 AND v.estado = 'cerrada' AND v.comprobante <> 'nota_credito'
-          AND NOT EXISTS (SELECT 1 FROM ventas n WHERE n.venta_origen_id = v.id AND n.estado = 'cerrada')`, [ventaId]);
+          AND NOT EXISTS (SELECT 1 FROM ventas n WHERE n.venta_origen_id = v.id AND n.estado = 'cerrada')
+          AND NOT EXISTS (SELECT 1 FROM comprobantes_arca a WHERE a.venta_id = v.id AND a.estado <> 'rechazado')`, [ventaId]);
     const f = v.rows[0];
     if (!f) return null;
     const rg = await c.query(
