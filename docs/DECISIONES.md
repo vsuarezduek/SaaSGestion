@@ -520,3 +520,8 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Por defecto:** sin número de ingresos brutos se imprime el CUIT, que en muchas provincias es el mismo número. El inicio de actividades es una fecha que no puede ser futura.
 - **Dónde salen:** solo en los comprobantes con CAE (pantalla, impresión y PDF), junto con la condición frente al IVA del emisor.
 - **Tests:** `apps/panel/test/empresa.test.ts`.
+
+## D-066 · Producción no se publica con migraciones pendientes
+- **Estado:** Aceptada (10/12, después de que el despliegue del #67 rompiera el ingreso en producción: el panel leía columnas de la 0037, que no estaba aplicada).
+- **Regla:** en producción las migraciones siguen sin aplicarse solas, pero la compilación (`apps/panel/scripts/migrar.mjs`) comprueba contra `DATABASE_URL` que todas las de `packages/db/migraciones` estén aplicadas y sin cambios. Si falta alguna, la compilación falla con la lista de las que faltan y Vercel deja en línea la versión anterior.
+- **Proceso:** un cambio con migración nueva avisa en el PR y en el informe que hay que aplicarla en producción (`scripts/db-migrar.sh`) antes de desplegar.

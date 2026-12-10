@@ -31,7 +31,7 @@ DATABASE_URL_STAGING=… CLAVE_ADMIN=… node --no-warnings scripts/cargar-proto
 Termina con la tabla de control: todo tiene que dar ✓. Después se recorre el Preview (ventas, cajas, cuentas corrientes) con ese comercio.
 
 ## 4. Producción (con el OK del dueño)
-1. Aplicar las migraciones en la base de producción (vacía): `DATABASE_URL=… scripts/db-migrar.sh`.
+1. Aplicar las migraciones en la base de producción (vacía): `DATABASE_URL=… scripts/db-migrar.sh`. **Cada vez que un cambio trae una migración nueva, aplicarla en producción ANTES del despliegue:** si falta alguna, la compilación de producción falla a propósito y queda en línea la versión anterior (D-066).
 2. Volver a volcar y exportar el prototipo **el mismo día del corte** (los saldos cambian todos los días).
 3. Cargar con datos reales:
 ```bash
