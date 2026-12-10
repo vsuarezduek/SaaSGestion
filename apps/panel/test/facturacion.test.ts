@@ -217,7 +217,7 @@ test('lo emitido no se anula ni se edita (se corrige con nota de crédito); un r
   await assert.rejects(emitirEnArca(A, remito.id, dep()), /solo facturas y notas de crédito/);
 });
 
-test('una prueba de homologación no traba la venta cuando la instalación vuelve a producción (D-067)', async () => {
+test('una prueba de homologación no traba la venta cuando la instalación vuelve a producción (D-068)', async () => {
   const prod = { VERCEL_ENV: 'production' } as unknown as NodeJS.ProcessEnv;
   const prueba = { VERCEL_ENV: 'production', ARCA_AMBIENTE: 'homologacion' } as unknown as NodeJS.ProcessEnv;
   const real = await vender('factura_b');

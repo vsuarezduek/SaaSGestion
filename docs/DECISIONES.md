@@ -526,7 +526,12 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Regla:** en producción las migraciones siguen sin aplicarse solas, pero la compilación (`apps/panel/scripts/migrar.mjs`) comprueba contra `DATABASE_URL` que todas las de `packages/db/migraciones` estén aplicadas y sin cambios. Si falta alguna, la compilación falla con la lista de las que faltan y Vercel deja en línea la versión anterior.
 - **Proceso:** un cambio con migración nueva avisa en el PR y en el informe que hay que aplicarla en producción (`scripts/db-migrar.sh`) antes de desplegar.
 
-## D-067 · Producción puede probar ARCA en homologación
+## D-067 · Marca de agua en la portada y enlaces internos visibles
+- **Estado:** Aceptada (pedido del dueño del 10/12). Sin cambios en la base.
+- **Marca de agua:** la portada de la página principal lleva el logo (D-061) en grande, tenue (9 % de opacidad, 7 % en celular) y apenas girado, detrás del texto. No se puede seleccionar ni tapa los botones.
+- **Enlaces internos:** «Probalo gratis», «Ya tengo cuenta» e «Ingresar» llevan a su sección dejando lugar para el encabezado fijo (`scroll-margin-top`), así los títulos «Prueba gratuita» e «Ingresar» quedan a la vista.
+
+## D-068 · Producción puede probar ARCA en homologación
 - **Estado:** Aceptada (pedido del dueño del 10/12: hacer la primera prueba de facturación desde www).
 - **Regla:** en Production de Vercel, `ARCA_AMBIENTE=homologacion` baja la instalación al ARCA de prueba. Solo baja: un Preview nunca pasa a producción de ARCA. Sin esa variable, Production sigue en producción de ARCA (D-063).
 - **Mientras dure:** todos los comercios de la instalación que conecten ARCA lo hacen contra homologación, y la página de ARCA y el comprobante avisan que es de prueba y sin validez fiscal. Para facturar de verdad se borra la variable y se vuelve a desplegar; cada comercio vuelve a tocar «Verificar conexión».

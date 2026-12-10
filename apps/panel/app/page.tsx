@@ -81,6 +81,9 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       </header>
 
       <section className={e.portada}>
+        <div className={e.marcaAgua} aria-hidden="true">
+          <Logo tamano={820} id="logo-marca-agua" />
+        </div>
         <div className={e.contenedor}>
           <div>
             <span className={e.etiqueta}>Sistema de gestión para comercios</span>

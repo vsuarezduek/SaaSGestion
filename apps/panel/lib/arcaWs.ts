@@ -27,7 +27,7 @@ function pemDe(valor: string): string {
 
 /**
  * La configuración de ARCA de esta instalación, o null si falta algo. Producción de Vercel usa producción de ARCA,
- * salvo que ARCA_AMBIENTE=homologacion la baje a prueba (D-067); cualquier otro entorno de Vercel usa siempre
+ * salvo que ARCA_AMBIENTE=homologacion la baje a prueba (D-068); cualquier otro entorno de Vercel usa siempre
  * homologación, y fuera de Vercel ARCA_AMBIENTE=produccion la sube (solo para pruebas a mano).
  */
 export function ambienteArca(env: NodeJS.ProcessEnv = process.env): AmbienteArca {

@@ -274,7 +274,7 @@ export async function emitirSiCorresponde(s: SesionActiva, ventaId: string, d: D
 /** Para anular o editar: una venta con comprobante fiscal emitido o en curso no se toca; se corrige con nota de crédito. */
 /**
  * Por qué no se puede anular ni editar la venta, o null. Bloquea un comprobante de producción o uno del ambiente
- * actual; uno de prueba (homologación) que quedó de otro ambiente no tiene validez fiscal y no traba la venta (D-067).
+ * actual; uno de prueba (homologación) que quedó de otro ambiente no tiene validez fiscal y no traba la venta (D-068).
  */
 export async function bloqueoFiscal(c: PoolClient, ventaId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   const r = await c.query<{ estado: string; tipo: number; punto_venta: number; numero: number }>(
