@@ -5,7 +5,7 @@
 import type { PoolClient } from 'pg';
 import { ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { claveArca, ticketDeAcceso } from './arca.ts';
-import { configArca, consultarComprobante, ErrorDeArca, solicitarCae, ultimoAutorizado, type AmbienteArca, type ConfigArca, type PedidoCae, type Ticket } from './arcaWs.ts';
+import { ambienteArca, configArca, consultarComprobante, ErrorDeArca, solicitarCae, ultimoAutorizado, type AmbienteArca, type ConfigArca, type PedidoCae, type Ticket } from './arcaWs.ts';
 import { conTenant, esUuid } from './db.ts';
 import { exigir } from './permisos.ts';
 import {
@@ -61,8 +61,8 @@ export async function comprobanteFiscal(s: SesionActiva, ventaId: string, env: N
   });
 }
 
-function ambienteDe(env: NodeJS.ProcessEnv): AmbienteArca {
-  return configArca(env)?.ambiente ?? (env.VERCEL_ENV === 'production' ? 'produccion' : 'homologacion');
+export function ambienteDe(env: NodeJS.ProcessEnv): AmbienteArca {
+  return ambienteArca(env);
 }
 
 /** Si el comercio tiene ARCA conectado en este ambiente (para ofrecer «Emitir» y emitir solo al cerrar). */
@@ -272,9 +272,14 @@ export async function emitirSiCorresponde(s: SesionActiva, ventaId: string, d: D
 }
 
 /** Para anular o editar: una venta con comprobante fiscal emitido o en curso no se toca; se corrige con nota de crédito. */
-export async function bloqueoFiscal(c: PoolClient, ventaId: string): Promise<string | null> {
+/**
+ * Por qué no se puede anular ni editar la venta, o null. Bloquea un comprobante de producción o uno del ambiente
+ * actual; uno de prueba (homologación) que quedó de otro ambiente no tiene validez fiscal y no traba la venta (D-068).
+ */
+export async function bloqueoFiscal(c: PoolClient, ventaId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   const r = await c.query<{ estado: string; tipo: number; punto_venta: number; numero: number }>(
-    "SELECT estado, tipo, punto_venta, numero FROM comprobantes_arca WHERE venta_id = $1 AND estado <> 'rechazado' LIMIT 1", [ventaId]);
+    `SELECT estado, tipo, punto_venta, numero FROM comprobantes_arca
+      WHERE venta_id = $1 AND estado <> 'rechazado' AND (ambiente = 'produccion' OR ambiente = $2) LIMIT 1`, [ventaId, ambienteDe(env)]);
   const x = r.rows[0];
   if (!x) return null;
   const nombre = `${NOMBRE_CODIGO[x.tipo] ?? 'El comprobante'} ${numeroFiscal(x.punto_venta, x.numero)}`;

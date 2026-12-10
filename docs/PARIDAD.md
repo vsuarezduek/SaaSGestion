@@ -72,7 +72,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Pedidos de clientes (guardar como pedido, convertir en venta) | ✅ | D-017. Se ven en Ventas y en la ficha del cliente |
 | Nota de crédito y devolución | ✅ | D-018, D-036, D-038. Desde la venta o sin venta de origen (tipo de comprobante «Nota de crédito» o «+ Nota de crédito» en la ficha del cliente) (cliente, productos y precio a mano), con devolución a caja o cuenta corriente. El comprobante electrónico es de la etapa 3 (ARCA) |
 | PDF y email del comprobante (con IVA detallado) | ✅ | D-021. PDF con logo e IVA por alícuota; «Enviar por mail» abre el programa de mail con el texto (D-030). Con la casilla conectada (Ajustes → Correo, D-032) el envío es automático, con el detalle en el cuerpo y el **PDF adjunto** (D-041, pdf-lib) |
-| Facturación ARCA | 🟡 | Etapa 3. Conexión del comercio (Ajustes → ARCA, D-063) y emisión de facturas A/B/C y notas de crédito con CAE y QR (D-064). Ingresos brutos e inicio de actividades en el impreso (D-065). Falta probar en homologación con el certificado real, y servicios |
+| Facturación ARCA | 🟡 | Etapa 3. Conexión del comercio (Ajustes → ARCA, D-063) y emisión de facturas A/B/C y notas de crédito con CAE y QR (D-064). Ingresos brutos e inicio de actividades en el impreso (D-065). Production puede probar en homologación con `ARCA_AMBIENTE` (D-068). Falta probar en homologación con el certificado real, y servicios |
 
 ## Compras
 | Función | Estado | Nota |

@@ -530,3 +530,10 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Estado:** Aceptada (pedido del dueño del 10/12). Sin cambios en la base.
 - **Marca de agua:** la portada de la página principal lleva el logo (D-061) en grande, tenue (9 % de opacidad, 7 % en celular) y apenas girado, detrás del texto. No se puede seleccionar ni tapa los botones.
 - **Enlaces internos:** «Probalo gratis», «Ya tengo cuenta» e «Ingresar» llevan a su sección dejando lugar para el encabezado fijo (`scroll-margin-top`), así los títulos «Prueba gratuita» e «Ingresar» quedan a la vista.
+
+## D-068 · Producción puede probar ARCA en homologación
+- **Estado:** Aceptada (pedido del dueño del 10/12: hacer la primera prueba de facturación desde www).
+- **Regla:** en Production de Vercel, `ARCA_AMBIENTE=homologacion` baja la instalación al ARCA de prueba. Solo baja: un Preview nunca pasa a producción de ARCA. Sin esa variable, Production sigue en producción de ARCA (D-063).
+- **Mientras dure:** todos los comercios de la instalación que conecten ARCA lo hacen contra homologación, y la página de ARCA y el comprobante avisan que es de prueba y sin validez fiscal. Para facturar de verdad se borra la variable y se vuelve a desplegar; cada comercio vuelve a tocar «Verificar conexión».
+- **Lo de prueba no traba:** cada comprobante guarda su ambiente. Uno de homologación que quedó en la base no impide anular ni editar la venta cuando la instalación vuelve a producción; uno de producción traba siempre.
+- **Tests:** `apps/panel/test/arcaPuro.test.ts` (ambiente) y `apps/panel/test/facturacion.test.ts` (bloqueo por ambiente).
