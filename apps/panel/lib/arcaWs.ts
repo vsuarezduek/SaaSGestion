@@ -153,3 +153,68 @@ export async function ultimoAutorizado(cfg: ConfigArca, ticket: Ticket, cuit: st
   if (!Number.isInteger(n) || n < 0) throw new ErrorDeArca('Respuesta inesperada de ARCA al consultar la numeración');
   return n;
 }
+
+// ───────── Emisión (D-064) ─────────
+export interface PedidoCae {
+  puntoVenta: number; tipo: number; numero: number; fecha: string; docTipo: number; docNro: string; condicionReceptor: number;
+  /** Importes en pesos con dos decimales («1234.50»). */
+  total: string; neto: string; iva: string;
+  alicuotas: { id: number; base: string; iva: string }[];
+  asociado?: { tipo: number; puntoVenta: number; numero: number; cuit: string; fecha: string } | null;
+  periodo?: { desde: string; hasta: string } | null;
+}
+
+export interface RespuestaCae { resultado: 'A' | 'R'; cae: string | null; vence: string | null; observaciones: string[] }
+
+/** Arma el pedido de FECAESolicitar con los elementos en el orden que exige el WSDL. */
+export function cuerpoCae(p: PedidoCae): string {
+  const asociado = p.asociado
+    ? `<ar:CbtesAsoc><ar:CbteAsoc><ar:Tipo>${p.asociado.tipo}</ar:Tipo><ar:PtoVta>${p.asociado.puntoVenta}</ar:PtoVta><ar:Nro>${p.asociado.numero}</ar:Nro><ar:Cuit>${escXml(p.asociado.cuit)}</ar:Cuit><ar:CbteFch>${escXml(p.asociado.fecha)}</ar:CbteFch></ar:CbteAsoc></ar:CbtesAsoc>`
+    : '';
+  const iva = p.alicuotas.length
+    ? `<ar:Iva>${p.alicuotas.map((a) => `<ar:AlicIva><ar:Id>${a.id}</ar:Id><ar:BaseImp>${a.base}</ar:BaseImp><ar:Importe>${a.iva}</ar:Importe></ar:AlicIva>`).join('')}</ar:Iva>`
+    : '';
+  const periodo = p.periodo ? `<ar:PeriodoAsoc><ar:FchDesde>${escXml(p.periodo.desde)}</ar:FchDesde><ar:FchHasta>${escXml(p.periodo.hasta)}</ar:FchHasta></ar:PeriodoAsoc>` : '';
+  return `<ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>${p.puntoVenta}</ar:PtoVta><ar:CbteTipo>${p.tipo}</ar:CbteTipo></ar:FeCabReq>`
+    + '<ar:FeDetReq><ar:FECAEDetRequest>'
+    + `<ar:Concepto>1</ar:Concepto><ar:DocTipo>${p.docTipo}</ar:DocTipo><ar:DocNro>${escXml(p.docNro)}</ar:DocNro>`
+    + `<ar:CbteDesde>${p.numero}</ar:CbteDesde><ar:CbteHasta>${p.numero}</ar:CbteHasta><ar:CbteFch>${escXml(p.fecha)}</ar:CbteFch>`
+    + `<ar:ImpTotal>${p.total}</ar:ImpTotal><ar:ImpTotConc>0</ar:ImpTotConc><ar:ImpNeto>${p.neto}</ar:ImpNeto><ar:ImpOpEx>0</ar:ImpOpEx><ar:ImpTrib>0</ar:ImpTrib><ar:ImpIVA>${p.iva}</ar:ImpIVA>`
+    + `<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz><ar:CondicionIVAReceptorId>${p.condicionReceptor}</ar:CondicionIVAReceptorId>`
+    + asociado + iva + periodo
+    + '</ar:FECAEDetRequest></ar:FeDetReq></ar:FeCAEReq>';
+}
+
+/** Pide el CAE de un comprobante. Un rechazo de ARCA vuelve como resultado 'R' con sus motivos (no es una excepción). */
+export async function solicitarCae(cfg: ConfigArca, ticket: Ticket, cuit: string, p: PedidoCae, f: typeof fetch = fetch): Promise<RespuestaCae> {
+  const r = await wsfe(cfg, ticket, cuit, 'FECAESolicitar', cuerpoCae(p), f);
+  const det = etiqueta(r, 'FECAEDetResponse');
+  const motivos = [
+    ...errores(r).map((e) => `${e.mensaje} (${e.codigo})`),
+    ...(det ? etiquetas(det, 'Obs').map((o) => `${etiqueta(o, 'Msg') ?? ''} (${etiqueta(o, 'Code')})`) : []),
+  ];
+  if (!det) {
+    // Errores de formato o de autorización: no hay detalle del comprobante.
+    if (errores(r).some((e) => e.codigo === 600)) throw errorDeConsulta(errores(r));
+    return { resultado: 'R', cae: null, vence: null, observaciones: motivos.length ? motivos : ['ARCA rechazó el comprobante sin explicar el motivo'] };
+  }
+  const resultado = etiqueta(det, 'Resultado');
+  const cae = etiqueta(det, 'CAE');
+  const vence = etiqueta(det, 'CAEFchVto');
+  if (resultado === 'A' && cae && /^\d{14}$/.test(cae) && vence && /^\d{8}$/.test(vence)) return { resultado: 'A', cae, vence, observaciones: motivos };
+  return { resultado: 'R', cae: null, vence: null, observaciones: motivos.length ? motivos : ['ARCA rechazó el comprobante'] };
+}
+
+export interface ComprobanteConsultado { cae: string; vence: string; total: string; docNro: string; fecha: string }
+
+/** Busca un comprobante ya autorizado (para no repetirlo si un pedido anterior se cortó). null si ARCA no lo tiene. */
+export async function consultarComprobante(cfg: ConfigArca, ticket: Ticket, cuit: string, puntoVenta: number, tipo: number, numero: number, f: typeof fetch = fetch): Promise<ComprobanteConsultado | null> {
+  const r = await wsfe(cfg, ticket, cuit, 'FECompConsultar', `<ar:FeCompConsReq><ar:CbteTipo>${tipo}</ar:CbteTipo><ar:CbteNro>${numero}</ar:CbteNro><ar:PtoVta>${puntoVenta}</ar:PtoVta></ar:FeCompConsReq>`, f);
+  const es = errores(r);
+  if (es.some((e) => e.codigo === 602)) return null;
+  if (es.length) throw errorDeConsulta(es);
+  const g = etiqueta(r, 'ResultGet');
+  const cae = g && etiqueta(g, 'CodAutorizacion');
+  if (!g || !cae || etiqueta(g, 'Resultado') !== 'A') return null;
+  return { cae, vence: etiqueta(g, 'FchVto') ?? '', total: etiqueta(g, 'ImpTotal') ?? '', docNro: etiqueta(g, 'DocNro') ?? '', fecha: etiqueta(g, 'CbteFch') ?? '' };
+}

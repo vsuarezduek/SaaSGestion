@@ -1,6 +1,6 @@
 # Facturación electrónica con ARCA
 
-Cómo factura cada comercio desde SaaS Gestión (D-063). Primera parte: **conectar** el comercio. La emisión de comprobantes con CAE viene después, probada en homologación.
+Cómo factura cada comercio desde SaaS Gestión: **conectar** el comercio (D-063) y **emitir** facturas y notas de crédito con CAE (D-064).
 
 ## Cómo funciona
 
@@ -66,8 +66,31 @@ En homologación ARCA no ve las delegaciones ni los puntos de venta reales: la v
 - **Consultas (WSFEv1):** `FEParamGetPtosVenta` y `FECompUltimoAutorizado`, con `Auth.Cuit` = CUIT del comercio. Código en `apps/panel/lib/arcaWs.ts`.
 - **Tests:** `apps/panel/test/arcaPuro.test.ts` (firma, TRA, lectura de respuestas, errores) y `apps/panel/test/arca.test.ts` (datos, permisos, aislamiento, verificación y ticket reutilizado, con ARCA simulado).
 
-## Lo que sigue
+## Emisión (D-064)
 
-1. Emitir Factura A, B y C y notas de crédito con `FECAESolicitar`: número = último autorizado + 1, CAE y vencimiento en la venta, estados `pendiente` / `emitido` / `rechazado` y reintentos sin duplicar (antes de reintentar se consulta el último número).
-2. QR fiscal y CAE en el comprobante, la impresión y el PDF.
-3. Pruebas completas en homologación antes de habilitarlo en producción.
+Con la conexión verificada, cada **factura A, B o C** y cada **nota de crédito** se emite sola en ARCA al cerrarla. Si falla, la venta se cierra igual: el detalle de la venta muestra el estado y el botón «Emitir en ARCA» / «Reintentar en ARCA». Remitos y ventas sin comprobante no se informan.
+
+| Dato | De dónde sale |
+|---|---|
+| Tipo | Factura A (1), B (6), C (11); nota de crédito A (3), B (8), C (13). La nota copia la letra de su factura; sin factura de origen, A a inscriptos o monotributistas con CUIT, B a los demás, C si el comercio no discrimina IVA. |
+| Número | Último autorizado en ARCA para ese punto de venta y tipo, más uno. |
+| Fecha | El día de la emisión, en hora argentina. |
+| Receptor | Con CUIT: DocTipo 80. Consumidor final sin CUIT: DocTipo 99 y DocNro 0 (hasta $10.000.000, RG 5700/2025). Condición frente al IVA del cliente: 1 inscripto, 4 exento, 5 consumidor final, 6 monotributo. |
+| Importes | Concepto 1 (productos), en pesos. En A y B, el IVA de cada alícuota se calcula sobre el total de esa alícuota (así base e IVA cumplen la tolerancia de ARCA) y neto + IVA = total exacto. En C todo va como neto. |
+| Nota de crédito | Con factura de origen: va asociada (CbtesAsoc) y exige que la factura tenga CAE. Sin origen: período asociado del 1° del mes a hoy. Una nota sobre un remito no se emite. |
+
+**Reglas:**
+
+- **Nunca dos veces.** Antes de pedir el CAE se guarda el pedido como `pendiente` con su número. Si la respuesta no llega, el siguiente intento le pregunta a ARCA por ese número (`FECompConsultar`): si lo autorizó, se toma ese CAE; si no, el pendiente se marca rechazado y se pide de nuevo. Un pendiente de menos de 90 segundos puede estar en curso: se espera.
+- **Una emisión a la vez por comercio** (bloqueo de su conexión), así la numeración no se pisa.
+- **Lo emitido no se toca.** En la base, un comprobante emitido no se modifica ni se borra (trigger). Una venta con CAE (o pendiente) no se anula, no se edita ni se separa como recibo: se corrige con nota de crédito.
+- **Rechazos:** quedan guardados con el motivo de ARCA y no consumen número.
+- **Homologación:** en Preview se emite contra el ARCA de prueba con el CUIT de SaaS Gestión; el comprobante dice «de PRUEBA, sin validez fiscal».
+
+**En el comprobante** (pantalla, impresión, mail y PDF adjunto): tipo y número fiscal (0004-00000155), CUIT y condición del cliente, neto e IVA por alícuota informados, CAE, su vencimiento y el **QR fiscal** (RG 4892), que lleva a la verificación de ARCA. El QR se arma con `qrcode-generator` (MIT, sin dependencias).
+
+## Lo que falta
+
+- Datos del emisor que pide la RG 1415 en el impreso y que todavía no se cargan en Empresa: número de ingresos brutos y fecha de inicio de actividades.
+- Servicios (concepto 2 y 3, con fechas de servicio), moneda extranjera y Factura de Crédito Electrónica MiPyME.
+- Reintento automático de los pendientes (hoy se reintenta desde la venta) y un listado de comprobantes rechazados.

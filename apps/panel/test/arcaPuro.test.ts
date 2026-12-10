@@ -103,3 +103,19 @@ test('WSFE: puntos de venta, sin delegación y numeración', async () => {
   assert.equal(await ultimoAutorizado(cfg, ticket, '20111111112', 2, 6, ultimo), 154);
   assert.match(pedido, /<ar:PtoVta>2<\/ar:PtoVta><ar:CbteTipo>6<\/ar:CbteTipo>/);
 });
+
+test('QR fiscal: se arma la matriz y el PDF del comprobante lo dibuja junto al CAE', async () => {
+  const { matrizQr, svgQr } = await import('../lib/qr.ts');
+  const { pdfDeComprobante } = await import('../lib/comprobantePdf.ts');
+  const url = 'https://www.afip.gob.ar/fe/qr/?p=eyJ2ZXIiOjF9';
+  const m = matrizQr(url);
+  assert.ok(m.length >= 21 && m.every((f) => f.length === m.length));
+  assert.match(svgQr(url), /^<svg [^>]+><rect [^>]+\/><path d="M/);
+  assert.doesNotMatch(svgQr(url), /script/i);
+  const pdf = await pdfDeComprobante({
+    titulo: 'Factura B N° 0004-00000001', subtitulo: 'Venta N° 1', contraparte: { etiqueta: 'Cliente', nombre: 'Consumidor final' },
+    renglones: [{ descripcion: 'Café', cantidad: '2', importe: '$ 2.500,00' }], totales: [{ etiqueta: 'Total', valor: '$ 2.500,00' }],
+    saludo: '', cierre: 'Gracias', fiscal: { lineas: ['Factura B N° 0004-00000001', 'CAE N° 76000000000001', 'Comprobante autorizado por ARCA'], qr: url },
+  }, { nombre: 'Comercio', razonSocial: null, cuit: '33693450239', domicilio: null, telefono: null, email: null, web: null, color: '#1c9764' } as never);
+  assert.ok(pdf.length > 1000);
+});

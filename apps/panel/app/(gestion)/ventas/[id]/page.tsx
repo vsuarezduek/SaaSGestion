@@ -5,7 +5,9 @@ import { aviso, boton, tarjeta } from '../../../../lib/estilos.ts';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import { aCentavos, formatearCantidad, formatearPesos, muestraIvaDetallado } from '../../../../../../packages/dominio/src/index.ts';
 import { ETIQUETAS_COMPROBANTE as ETIQUETAS } from '../../../../lib/etiquetas.ts';
+import { arcaConectado, comprobanteFiscal, esFiscal, fechaLegible } from '../../../../lib/facturacion.ts';
 import AnularVenta from './AnularVenta.tsx';
+import EmitirArca from './EmitirArca.tsx';
 import SepararRecibo from './SepararRecibo.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -14,8 +16,10 @@ export default async function Venta({ params, searchParams }: { params: Promise<
   const { id } = await params;
   const { avisos } = await searchParams;
   const s = await sesionObligatoria();
-  const v = await obtenerVenta(s, id);
+  const [v, fiscal, conectado] = await Promise.all([obtenerVenta(s, id), comprobanteFiscal(s, id), arcaConectado(s)]);
   if (!v) notFound();
+  // D-064: con comprobante en ARCA (emitido o en curso) la venta ya no se edita ni se anula; se corrige con nota de crédito.
+  const bloqueada = fiscal !== null && fiscal.estado !== 'rechazado';
   const $ = (n: string) => formatearPesos(aCentavos(n));
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
   const esNota = v.comprobante === 'nota_credito';
@@ -91,11 +95,26 @@ export default async function Venta({ params, searchParams }: { params: Promise<
           )}
         </div>
       )}
+      {v.estado === 'cerrada' && esFiscal(v.comprobante) && (fiscal || conectado) && (
+        <div style={tarjeta}>
+          <b>Factura electrónica (ARCA)</b>
+          {fiscal?.estado === 'emitido' && (
+            <div style={{ fontSize: 14, marginTop: 4 }}>
+              {fiscal.nombre} N° <b>{fiscal.numeroTexto}</b> · CAE <b>{fiscal.cae}</b> (vence {fechaLegible(fiscal.caeVence!)}){fiscal.ambiente === 'homologacion' ? ' · de prueba (homologación)' : ''}
+              {fiscal.detalle && <div style={{ fontSize: 12, color: '#5c6d66' }}>Observaciones de ARCA: {fiscal.detalle}</div>}
+            </div>
+          )}
+          {fiscal?.estado === 'pendiente' && <div style={{ fontSize: 14, marginTop: 4 }}>Pedido a ARCA sin respuesta todavía ({fiscal.nombre} {fiscal.numeroTexto}). Al reintentar se verifica en ARCA antes de pedirlo de nuevo.</div>}
+          {fiscal?.estado === 'rechazado' && <div style={{ ...aviso, background: '#fbeae0', color: '#b4571a', marginTop: 6, marginBottom: 0 }}>Rechazado por ARCA: {fiscal.detalle}</div>}
+          {!fiscal && <div style={{ fontSize: 14, marginTop: 4, color: '#5c6d66' }}>Todavía no se emitió en ARCA.</div>}
+          {conectado && fiscal?.estado !== 'emitido' && <EmitirArca id={v.id} texto={fiscal ? 'Reintentar en ARCA' : 'Emitir en ARCA'} />}
+        </div>
+      )}
       <Link href={`/comprobante/ventas/${v.id}`} target="_blank" style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Comprobante / PDF</Link>
-      {v.estado === 'cerrada' && !esNota && v.notasCredito.length === 0 && <Link href={`/ventas/nueva?editar=${v.id}`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Editar</Link>}
+      {v.estado === 'cerrada' && !esNota && !bloqueada && v.notasCredito.length === 0 && <Link href={`/ventas/nueva?editar=${v.id}`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Editar</Link>}
       {v.estado === 'cerrada' && !esNota && <Link href={`/ventas/${v.id}/nota-de-credito`} style={{ ...boton, textDecoration: 'none', marginRight: 8 }}>Hacer nota de crédito</Link>}
-      {v.estado === 'cerrada' && !esNota && !v.enCuentaCorriente && v.notasCredito.length === 0 && aCentavos(v.total) > 0 && <SepararRecibo id={v.id} numero={v.numero} />}
-      {v.estado === 'cerrada' && <AnularVenta id={v.id} numero={v.numero} esNota={esNota} />}
+      {v.estado === 'cerrada' && !esNota && !bloqueada && !v.enCuentaCorriente && v.notasCredito.length === 0 && aCentavos(v.total) > 0 && <SepararRecibo id={v.id} numero={v.numero} />}
+      {v.estado === 'cerrada' && !bloqueada && <AnularVenta id={v.id} numero={v.numero} esNota={esNota} />}
     </main>
   );
 }

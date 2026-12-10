@@ -8,6 +8,8 @@ export interface ComprobanteParaMail {
   titulo: string; subtitulo: string; contraparte: { etiqueta: string; nombre: string };
   renglones: { descripcion: string; cantidad: string; importe: string }[];
   totales: { etiqueta: string; valor: string }[]; nota?: string | null; saludo: string; cierre: string;
+  /** Comprobante electrónico emitido en ARCA (D-064): CAE y vencimiento, y la URL del QR fiscal (va dibujado en el PDF). */
+  fiscal?: { lineas: string[]; qr: string } | null;
 }
 
 export function cuerpoDeComprobante(c: ComprobanteParaMail, e: Pick<Empresa, 'nombre' | 'color' | 'telefono' | 'email' | 'web' | 'domicilio'>): { texto: string; html: string } {
@@ -23,6 +25,7 @@ export function cuerpoDeComprobante(c: ComprobanteParaMail, e: Pick<Empresa, 'no
 <div style="font-size:13px;color:#555555;margin-bottom:8px;">${esc(c.subtitulo)} · <b>${esc(c.contraparte.etiqueta)}:</b> ${esc(c.contraparte.nombre)}</div>
 <table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${td}text-align:left;">Detalle</th><th style="${td}text-align:right;">Cant.</th><th style="${td}text-align:right;">Importe</th></tr></thead><tbody>${filas}</tbody></table>
 <div style="margin-top:10px;">${totales}</div>
+${c.fiscal ? `<div style="margin-top:10px;font-size:12px;color:#333333;">${c.fiscal.lineas.map((l) => esc(l)).join('<br>')}</div>` : ''}
 ${c.nota ? `<p style="font-size:13px;"><b>Nota:</b> ${esc(c.nota)}</p>` : ''}
 <p style="font-size:14px;margin-top:16px;">${esc(c.cierre)}</p>
 <div style="font-size:12px;color:#777777;">${contacto}</div>
@@ -30,7 +33,7 @@ ${c.nota ? `<p style="font-size:13px;"><b>Nota:</b> ${esc(c.nota)}</p>` : ''}
   const texto = [
     c.saludo, '', `${c.titulo} — ${c.subtitulo}`, `${c.contraparte.etiqueta}: ${c.contraparte.nombre}`, '',
     ...c.renglones.map((r) => `- ${r.cantidad} x ${r.descripcion}: ${r.importe}`), '',
-    ...c.totales.map((t) => `${t.etiqueta} ${t.valor}`), ...(c.nota ? ['', `Nota: ${c.nota}`] : []), '', c.cierre, e.nombre,
+    ...c.totales.map((t) => `${t.etiqueta} ${t.valor}`), ...(c.fiscal ? ['', ...c.fiscal.lineas] : []), ...(c.nota ? ['', `Nota: ${c.nota}`] : []), '', c.cierre, e.nombre,
     '', '--', `Enviado con ${MARCA.nombre} · ${MARCA.webCorta} · ${MARCA.contacto}`,
   ].join('\n');
   return { texto, html };
