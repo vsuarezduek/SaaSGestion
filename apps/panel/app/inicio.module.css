@@ -40,7 +40,18 @@
     var(--fondo);
   padding: 72px 0 88px;
   overflow: hidden;
+  position: relative;
 }
+/* Marca de agua: el logo grande y tenue detrás de la portada (D-063). */
+.marcaAgua {
+  position: absolute; z-index: 0; pointer-events: none;
+  left: 50%; top: 50%; width: 820px; height: 820px;
+  transform: translate(-62%, -50%) rotate(-8deg);
+  opacity: 0.09;
+}
+.portada .contenedor { position: relative; z-index: 1; }
+/* Los enlaces internos (#prueba, #ingresar…) dejan lugar para el encabezado fijo. */
+.seccion, .tarjeta { scroll-margin-top: 84px; }
 .portada .contenedor { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: center; }
 .etiqueta {
   display: inline-block; font-size: 13px; font-weight: 600; color: var(--verde-oscuro);
@@ -169,6 +180,8 @@
 @media (max-width: 640px) {
   .nav a:not(.botonIngresar) { display: none; }
   .portada { padding: 44px 0 56px; }
+  .marcaAgua { width: 560px; height: 560px; transform: translate(-50%, -55%) rotate(-8deg); opacity: 0.07; }
+  .marcaAgua svg { width: 560px; height: 560px; }
   .seccion { padding: 60px 0; }
   .funciones, .pasos, .preguntas, .campos { grid-template-columns: 1fr; }
   .maquetaFila { grid-template-columns: 1fr 1fr; }
