@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { ErrorDeUsuario } from '../../../lib/auth.ts';
-import { abrirCaja, cambiarEstadoCaja, movimientosDeUsuarios, cerrarCaja, guardarCaja, moverCaja, movimientoManual, reabrirCaja, revertirMovimientoCaja, transferir } from '../../../lib/cajas.ts';
+import { abrirCaja, cambiarEstadoCaja, ocultarCaja, movimientosDeUsuarios, cerrarCaja, guardarCaja, moverCaja, movimientoManual, reabrirCaja, revertirMovimientoCaja, transferir } from '../../../lib/cajas.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
 
@@ -42,6 +42,9 @@ export async function reabrirCajaAccion(id: string, motivo: string): Promise<Res
 }
 export async function estadoCajaAccion(id: string, activa: boolean): Promise<Resultado> {
   return intentar((s) => cambiarEstadoCaja(s, id, activa));
+}
+export async function eliminarCajaAccion(id: string): Promise<Resultado> {
+  return intentar((s) => ocultarCaja(s, id));
 }
 export async function moverCajaAccion(id: string, direccion: 'arriba' | 'abajo'): Promise<Resultado> {
   return intentar((s) => moverCaja(s, id, direccion));

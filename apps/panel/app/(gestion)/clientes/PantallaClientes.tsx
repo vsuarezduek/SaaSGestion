@@ -22,6 +22,7 @@ const gris = { fontSize: 12, color: '#5c6d66' } as const;
 const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', textAlign: 'left' as const, fontSize: 14 };
 const enlace = { color: '#1c9764', textDecoration: 'none' } as const;
 const igual = { fontSize: 14, fontFamily: 'inherit' } as const; // botones y enlaces del mismo tamaño
+const condiciones = (f: { descuento: number; cuentaCorriente: boolean }) => [f.descuento ? `${f.descuento}% desc.` : '', f.cuentaCorriente ? 'cuenta corriente' : ''].filter(Boolean).join(' · ');
 const saldoTexto = (s: string) => formatearPesos(aCentavos(s));
 
 export default function PantallaClientes({ categorias, ultimos, puedeDescargar, puedeInformes }: Props) {
@@ -76,7 +77,7 @@ export default function PantallaClientes({ categorias, ultimos, puedeDescargar, 
             {res && res.length > 8 && <div style={gris}>{res.length === 40 ? 'Más de 40' : res.length} resultados</div>}
             {res?.map((c) => (
               <Link key={c.id} href={`/clientes/${c.id}`} style={{ ...fila, ...enlace, color: 'inherit', opacity: c.activo ? 1 : 0.55 }}>
-                <span style={{ flex: 1 }}><b style={{ color: '#1c9764' }}>{c.nombre}</b><div style={gris}>{[c.categoria, c.telefono, c.localidad].filter(Boolean).join(' · ') || 'Sin datos'}{c.activo ? '' : ' · archivado'}</div></span>
+                <span style={{ flex: 1 }}><b style={{ color: '#1c9764' }}>{c.nombre}</b><div style={gris}>{[c.categoria ?? 'Sin categoría', condiciones(c), c.telefono, c.localidad].filter(Boolean).join(' · ')}{c.activo ? '' : ' · archivado'}</div></span>
                 {aCentavos(c.saldo) !== 0 && <span style={{ color: aCentavos(c.saldo) > 0 ? '#b4571a' : '#1b5f63', fontSize: 13 }}>{aCentavos(c.saldo) > 0 ? 'Debe ' : 'A favor '}{formatearPesos(Math.abs(aCentavos(c.saldo)))}</span>}
               </Link>
             ))}
@@ -125,7 +126,7 @@ export default function PantallaClientes({ categorias, ultimos, puedeDescargar, 
                 {ordenadas.map((f) => (
                   <tr key={f.id} style={{ opacity: f.activo ? 1 : 0.55 }}>
                     <td style={celda}><Link href={`/clientes/${f.id}`} style={enlace}>{f.nombre}</Link></td>
-                    <td style={celda}>{f.categoria ?? ''}</td><td style={celda}>{f.telefono ?? ''}</td><td style={celda}>{f.localidad ?? ''}</td>
+                    <td style={celda}>{f.categoria ?? 'Sin categoría'}<div style={gris}>{condiciones(f) || 'Sin descuento ni cuenta corriente'}</div></td><td style={celda}>{f.telefono ?? ''}</td><td style={celda}>{f.localidad ?? ''}</td>
                     <td style={{ ...celda, textAlign: 'right', color: aCentavos(f.saldo) > 0 ? '#b4571a' : undefined }}>{saldoTexto(f.saldo)}</td>
                     <td style={celda}><Link href={`/clientes/${f.id}`} style={{ ...botonSecundario, textDecoration: 'none', padding: '4px 10px', fontSize: 13 }}>Editar</Link></td>
                   </tr>

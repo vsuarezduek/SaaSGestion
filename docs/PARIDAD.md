@@ -33,7 +33,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 ## Clientes y proveedores
 | Función | Estado | Nota |
 |---|---|---|
-| Fichas, categorías de cliente (lista, cta. cte., descuento, venta a costo), archivar | ✅ | |
+| Fichas, categorías de cliente (lista, cta. cte., descuento, venta a costo), archivar | ✅ | D-072: la ficha muestra la categoría con su descuento y cuenta corriente y se cambia al toque; el listado y el buscador también la muestran |
 | Consumidor Final | ✅ | |
 | Pantalla Clientes: buscador de entrada, alta si no encuentra, últimos 10 con operaciones, listado completo desplegable y ordenable, descargar lista | ✅ | D-038 |
 | Pantalla Proveedores: igual que Clientes (buscador, alta si no encuentra, últimos 10, listado ordenable, descargar lista) | ✅ | D-039 |
@@ -88,7 +88,8 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 |---|---|---|
 | Pantalla Cajas: lista con estado y saldo, movimientos de los usuarios (filtro por usuario) e historial de cierres desplegables | ✅ | D-040 |
 | Cajas, apertura con arqueo, cierre, dejar de cambio y traspaso | ✅ | |
-| Configurar cajas y medios de pago desde Ajustes (crear, editar, ordenar, archivar) | ✅ | Ajustes → Cajas y medios de pago (D-030) |
+| Configurar cajas y medios de pago desde Ajustes (crear, editar, ordenar, archivar) | ✅ | D-030. D-072: Ajustes → Cajas (si concilia y con qué caja, eliminar archivadas) separado de Retenciones y medios |
+| Movimiento manual, transferencia, conciliar, apertura y cierre en ventanas emergentes | ✅ | D-072 |
 | Conciliación de cajas digitales con caja destino, diferencia con motivo, deshacer, historial y aviso en el Inicio | ✅ | D-048 |
 | Movimientos manuales, transferencias, anulaciones, caja cerrada bloqueada | ✅ | |
 | Visibilidad por usuario | ✅ | |

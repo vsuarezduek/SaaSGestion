@@ -2,10 +2,11 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts';
-import { abrirCaja, cambiarEstadoCaja, cerrarCaja, guardarCaja, listarCajas, listarCajasParaAjustes, moverCaja, movimientoManual } from '../lib/cajas.ts';
+import { abrirCaja, cambiarEstadoCaja, cerrarCaja, ocultarCaja, guardarCaja, listarCajas, listarCajasParaAjustes, moverCaja, movimientoManual } from '../lib/cajas.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { ErrorDePermiso } from '../lib/permisos.ts';
 import { guardarMedioDePago, listarMediosDePago } from '../lib/ventas.ts';
+import { guardarConfigConciliacion } from '../lib/conciliaciones.ts';
 
 const sufijo = Date.now().toString(36);
 let A: SesionActiva;
@@ -83,4 +84,32 @@ test('permisos y aislamiento', async () => {
   await assert.rejects(cambiarEstadoCaja(B, caja1, false), ErrorDeUsuario);
   await assert.rejects(moverCaja(B, caja1, 'arriba'), ErrorDeUsuario);
   assert.equal((await listarCajasParaAjustes(B)).length, 0);
+});
+
+test('ajustes muestra con qué caja concilia cada caja digital', async () => {
+  await guardarConfigConciliacion(A, caja3, { destinoId: caja1, frecuencia: 'semanal' });
+  const k = (await listarCajasParaAjustes(A)).find((c) => c.id === caja3)!;
+  assert.equal(k.conciliarDestinoId, caja1);
+  assert.equal(k.conciliarFrecuencia, 'semanal');
+  await assert.rejects(guardarConfigConciliacion(A, caja1, { destinoId: caja3, frecuencia: null }), ErrorDeUsuario);   // efectivo no concilia
+});
+
+test('eliminar una caja archivada la saca de la lista para siempre pero conserva su libro', async () => {
+  const id = await guardarCaja(A, null, { nombre: 'Vieja', tipo: 'digital', impuestoTransaccion: 0 });
+  await abrirCaja(A, id, { contado: '0' });
+  await movimientoManual(A, id, { tipo: 'ingreso', importe: '50', concepto: 'x' });
+  await movimientoManual(A, id, { tipo: 'egreso', importe: '50', concepto: 'x' });
+  await cerrarCaja(A, id, { contado: '0', cambioDejado: '0', destinoId: null });
+  await guardarConfigConciliacion(A, caja3, { destinoId: id, frecuencia: null });
+  await assert.rejects(ocultarCaja(A, id), ErrorDeUsuario);                                 // activa: primero se archiva
+  await cambiarEstadoCaja(A, id, false);
+  await assert.rejects(ocultarCaja(B, id), ErrorDeUsuario);                                 // otro comercio
+  await assert.rejects(ocultarCaja({ ...A, rol: 'cocina', permisos: [] }, id), ErrorDePermiso);
+  await ocultarCaja(A, id);
+  assert.ok(!(await listarCajasParaAjustes(A)).some((c) => c.id === id));
+  assert.equal((await listarCajasParaAjustes(A)).find((c) => c.id === caja3)?.conciliarDestinoId, null);
+  await assert.rejects(cambiarEstadoCaja(A, id, true), ErrorDeUsuario);                     // no se reactiva
+  await assert.rejects(ocultarCaja(A, id), ErrorDeUsuario);
+  const movs = await conTenant(A.tenantId, (c) => c.query('SELECT 1 FROM caja_movimientos WHERE caja_id = $1', [id]));
+  assert.equal(movs.rowCount, 2);                                                           // el historial queda
 });

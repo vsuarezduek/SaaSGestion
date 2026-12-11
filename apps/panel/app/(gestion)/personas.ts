@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ErrorDeUsuario } from '../../lib/auth.ts';
-import { archivarCliente, archivarProveedor, guardarCategoria, guardarCliente, guardarProveedor, listarClientes, listarProveedores, registrarMovimiento, revertirMovimiento, type Estado, type FilaCliente, type FilaProveedor } from '../../lib/personas.ts';
+import { archivarCliente, cambiarCategoriaCliente, archivarProveedor, guardarCategoria, guardarCliente, guardarProveedor, listarClientes, listarProveedores, registrarMovimiento, revertirMovimiento, type Estado, type FilaCliente, type FilaProveedor } from '../../lib/personas.ts';
 import { clienteParaVenta, type ClienteParaVenta } from '../../lib/ventas.ts';
 import { ErrorDePermiso } from '../../lib/permisos.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
@@ -56,6 +56,13 @@ export async function guardarCategoriaAccion(id: string | null, datos: unknown):
   const s = await sesionObligatoria();
   const r = await intentar(() => guardarCategoria(s, id, datos));
   revalidatePath('/clientes/categorias');
+  return r;
+}
+
+export async function cambiarCategoriaClienteAccion(id: string, categoriaId: string | null): Promise<Resultado> {
+  const s = await sesionObligatoria();
+  const r = await intentar(() => cambiarCategoriaCliente(s, id, categoriaId));
+  revalidatePath(`/clientes/${id}`);
   return r;
 }
 

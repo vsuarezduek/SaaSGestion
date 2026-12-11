@@ -33,7 +33,7 @@ export default async function Cajas() {
       {puedeConfigurar && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
           <Link href="/ajustes/cajas" style={{ ...boton, textDecoration: 'none' }}>+ Nueva caja</Link>
-          <Link href="/ajustes/cajas" style={{ color: '#1c9764', fontSize: 13 }}>Configurar cajas y medios de pago</Link>
+          <Link href="/ajustes/cajas" style={{ color: '#1c9764', fontSize: 13 }}>Configurar cajas</Link>
         </div>
       )}
       <div style={tarjeta}>

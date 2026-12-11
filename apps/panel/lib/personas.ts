@@ -86,6 +86,8 @@ export interface FilaCliente {
   id: string; nombre: string; categoria: string | null; telefono: string | null; localidad: string | null;
   email: string | null; domicilio: string | null; cuit: string | null;
   activo: boolean; esConsumidorFinal: boolean; saldo: string;
+  /** Lo que da la categoría: descuento automático (%) y si puede comprar en cuenta corriente. */
+  descuento: number; cuentaCorriente: boolean;
 }
 
 export async function asegurarConsumidorFinal(c: PoolClient): Promise<void> {
@@ -102,14 +104,14 @@ export async function listarClientes(s: SesionActiva, f: { q?: string; estado?: 
   if ((f.estado ?? 'activos') === 'activos') cond.push('c.activo');
   if (f.estado === 'archivados') cond.push('NOT c.activo');
   // También busca en los comentarios vigentes del cliente (D-055).
-  cond.push(...buscar(f.q, "c.nombre || ' ' || coalesce(c.cuit,'') || ' ' || coalesce(c.telefono,'') || ' ' || coalesce(c.localidad,'') || ' ' || coalesce(c.email::text,'') || ' ' || coalesce((SELECT string_agg(pc.texto, ' ') FROM persona_comentarios pc WHERE pc.cliente_id = c.id AND pc.eliminado_en IS NULL), '')", params));
+  cond.push(...buscar(f.q, "c.nombre || ' ' || coalesce((SELECT k2.nombre FROM categorias_cliente k2 WHERE k2.id = c.categoria_id),'') || ' ' || coalesce(c.cuit,'') || ' ' || coalesce(c.telefono,'') || ' ' || coalesce(c.localidad,'') || ' ' || coalesce(c.email::text,'') || ' ' || coalesce((SELECT string_agg(pc.texto, ' ') FROM persona_comentarios pc WHERE pc.cliente_id = c.id AND pc.eliminado_en IS NULL), '')", params));
   const donde = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const limite = Math.min(Math.max(f.limite ?? 50, 1), 5000);
   return conTenant(s.tenantId, async (c) => {
     await asegurarConsumidorFinal(c);
     const total = await c.query<{ n: string }>(`SELECT count(*)::text AS n FROM clientes c ${donde}`, params);
     const r = await c.query(
-      `SELECT c.id, c.nombre, k.nombre AS categoria, c.telefono, c.localidad, c.email::text AS email, c.domicilio, c.cuit, c.activo, c.es_consumidor_final,
+      `SELECT c.id, c.nombre, k.nombre AS categoria, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cuenta_corriente, c.telefono, c.localidad, c.email::text AS email, c.domicilio, c.cuit, c.activo, c.es_consumidor_final,
               COALESCE((SELECT sum(m.importe) FROM cuenta_corriente_movimientos m WHERE m.cliente_id = c.id), 0)::text AS saldo
          FROM clientes c LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id
          ${donde} ORDER BY lower(c.nombre), c.id LIMIT ${limite}`,
@@ -117,7 +119,7 @@ export async function listarClientes(s: SesionActiva, f: { q?: string; estado?: 
     );
     return {
       total: Number(total.rows[0]!.n),
-      filas: r.rows.map((x) => ({ id: x.id, nombre: x.nombre, categoria: x.categoria, telefono: x.telefono, localidad: x.localidad, email: x.email, domicilio: x.domicilio, cuit: x.cuit, activo: x.activo, esConsumidorFinal: x.es_consumidor_final, saldo: x.saldo })),
+      filas: r.rows.map((x) => ({ id: x.id, nombre: x.nombre, categoria: x.categoria, telefono: x.telefono, localidad: x.localidad, email: x.email, domicilio: x.domicilio, cuit: x.cuit, activo: x.activo, esConsumidorFinal: x.es_consumidor_final, saldo: x.saldo, descuento: Number(x.descuento), cuentaCorriente: x.cuenta_corriente })),
     };
   });
 }
@@ -202,6 +204,22 @@ export async function archivarCliente(s: SesionActiva, id: string, activo: boole
     const r = await c.query('UPDATE clientes SET activo = $2 WHERE id = $1 AND NOT es_consumidor_final', [id, activo]);
     if (r.rowCount === 0) throw new ErrorDeUsuario('No se puede archivar este cliente');
     await auditar(c, s.usuarioId, activo ? 'restaurar' : 'archivar', 'cliente', undefined, { entidadId: id });
+  });
+}
+
+/** Cambia solo la categoría del cliente (desde la ficha, sin abrir el formulario completo). */
+export async function cambiarCategoriaCliente(s: SesionActiva, id: string, categoriaId: string | null): Promise<void> {
+  exigir(s, 'clientes');
+  if (!UUID.test(id) || (categoriaId !== null && !UUID.test(categoriaId))) throw new ErrorDeUsuario('Datos inválidos');
+  await conTenant(s.tenantId, async (c) => {
+    if (categoriaId !== null) {
+      const k = await c.query('SELECT 1 FROM categorias_cliente WHERE id = $1 AND activa', [categoriaId]);
+      if (k.rowCount === 0) throw new ErrorDeUsuario('La categoría no existe o está desactivada');
+    }
+    const a = await c.query<{ categoria_id: string | null }>('SELECT categoria_id FROM clientes WHERE id = $1 FOR UPDATE', [id]);
+    if (!a.rows[0]) throw new ErrorDeUsuario('El cliente no existe');
+    await c.query('UPDATE clientes SET categoria_id = $2 WHERE id = $1', [id, categoriaId]);
+    await auditar(c, s.usuarioId, 'modificar', 'cliente', { categoriaId }, { entidadId: id, antes: { categoriaId: a.rows[0].categoria_id } });
   });
 }
 

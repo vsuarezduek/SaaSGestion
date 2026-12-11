@@ -18,7 +18,7 @@ export default function NuevaCaja() {
       {msg && <div style={{ ...estiloError, width: '100%' }}>{msg}</div>}
       <input placeholder="Nombre de la caja" value={d.nombre} onChange={(e) => setD({ ...d, nombre: e.target.value })} style={{ ...campo, flex: '2 1 180px', marginTop: 0 }} />
       <select value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value })} style={{ ...campo, flex: '1 1 120px', marginTop: 0 }}>
-        <option value="efectivo">Efectivo (arqueo)</option><option value="digital">Digital (conciliar)</option>
+        <option value="efectivo">No concilia (efectivo)</option><option value="digital">Concilia (digital)</option>
       </select>
       <input title="Impuesto por transacción (%)" placeholder="Impuesto %" value={d.impuesto} onChange={(e) => setD({ ...d, impuesto: e.target.value })} style={{ ...campo, flex: '0 1 100px', marginTop: 0 }} />
       <button type="button" style={boton} disabled={pend} onClick={crear}>Agregar caja</button>
