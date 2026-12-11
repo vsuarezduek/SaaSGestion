@@ -97,10 +97,10 @@ export default async function FichaDeProducto({ params, searchParams }: { params
       />
       <StockProducto
         productoId={p.id} stock={p.stock} minimo={p.stockMinimo} unidad={p.unidad}
-        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, cantidad: m.cantidad, concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '' }))}
+        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, cantidad: m.cantidad, concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '' }))}
       />
       {receta && <RecetaProducto r={receta} nombre={p.nombre} unidad={p.unidad} />}
-      <HistorialCompleto filas={completo.map((h) => ({ ...h, fecha: h.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) }))} />
+      <HistorialCompleto filas={completo.map((h) => ({ ...h, fecha: h.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) }))} />
       <Historial titulo="Ventas de este producto" total={hist.totalVendido} filas={hist.ventas} base="/ventas" unidad={p.unidad} />
       <Historial titulo="Compras de este producto" total={hist.totalComprado} filas={hist.compras} base="/compras" unidad={p.unidad} />
       {conExtras.length > 0 && (

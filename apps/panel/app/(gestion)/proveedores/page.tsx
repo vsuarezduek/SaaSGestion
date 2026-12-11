@@ -24,7 +24,7 @@ export default async function Proveedores() {
         puedeInformes={permiso('informes')}
         ultimos={ultimos.map((u) => ({
           proveedorId: u.proveedorId, nombre: u.nombre, compraId: u.compraId,
-          detalle: `${ETIQUETAS_COMPROBANTE[u.comprobante] ?? u.comprobante} N° ${u.numero} · ${u.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}`,
+          detalle: `${ETIQUETAS_COMPROBANTE[u.comprobante] ?? u.comprobante} N° ${u.numero} · ${u.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}`,
           total: formatearPesos(aCentavos(u.total)),
         }))}
       />

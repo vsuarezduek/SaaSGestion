@@ -9,7 +9,7 @@ import { movimientosUsuariosAccion } from './acciones.ts';
 
 const PASO = 15;
 const gris = { fontSize: 12, color: '#5c6d66' } as const;
-const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const TIPOS: Record<string, string> = {
   ingreso: 'Ingreso', egreso: 'Egreso', transferencia_salida: 'Transferencia', transferencia_entrada: 'Transferencia', apertura_diferencia: 'Dif. apertura',
   cierre_diferencia: 'Dif. cierre', traspaso_salida: 'Traspaso', traspaso_entrada: 'Traspaso', reversion: 'Anulación', cobro_venta: 'Venta', comision_venta: 'Comisión',

@@ -19,7 +19,7 @@ import { listarComentarios } from '../../../../lib/comentarios.ts';
 
 export const dynamic = 'force-dynamic';
 
-const fechaHora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fechaHora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 const CONDICION: Record<string, string> = { consumidor_final: 'Consumidor final', responsable_inscripto: 'Responsable inscripto', monotributo: 'Monotributo', exento: 'Exento' };
 const igual = { fontSize: 14, fontFamily: 'inherit', textDecoration: 'none' } as const;
@@ -90,7 +90,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         key={abrir ?? ''}
         tipo="cliente" id={c.id} saldo={formatearPesos(saldo)} saldoAFavor={saldoAFavor} puedeOperar={puedeOperar} medios={medios}
         abrir={abrir === 'recibo' || abrir === 'devolucion' ? abrir : null}
-        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, importe: formatearPesos(aCentavos(m.importe)), importeCrudo: m.importe.replace('-', ''), concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '', saldo: formatearPesos(aCentavos(m.saldo)), ventaId: m.ventaId, reciboId: m.reciboId, devolucionId: m.devolucionId, compraId: null, ordenPagoId: null }))}
+        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, importe: formatearPesos(aCentavos(m.importe)), importeCrudo: m.importe.replace('-', ''), concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '', saldo: formatearPesos(aCentavos(m.saldo)), ventaId: m.ventaId, reciboId: m.reciboId, devolucionId: m.devolucionId, compraId: null, ordenPagoId: null }))}
       />
       <Comentarios tipo="cliente" personaId={id} filas={comentarios.map((k) => ({ id: k.id, texto: k.texto, usuario: k.usuario ?? '', fecha: fechaHora(k.creadoEn), editado: k.editadoEn ? `${fechaHora(k.editadoEn)}${k.editadoPor ? ` por ${k.editadoPor}` : ''}` : null }))} />
       <TopProductos tipo="cliente" p={perfil} />

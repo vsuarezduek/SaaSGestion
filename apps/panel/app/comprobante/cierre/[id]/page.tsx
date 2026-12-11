@@ -22,7 +22,7 @@ export default async function ComprobanteCierre({ params }: { params: Promise<{ 
   const [d, comercio] = await Promise.all([detalleDeCierre(s, id), obtenerEmpresa(s)]);
   if (!d) notFound();
   const $ = (n: string) => formatearPesos(aCentavos(n));
-  const fecha = (x: Date) => new Date(x).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const fecha = (x: Date) => new Date(x).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   const celda = { padding: '4px 8px', borderBottom: '1px solid #ccc', fontSize: 13, textAlign: 'left' as const };
   const fila = (t: string, v: string) => <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: 14 }}><span>{t}</span><b>{v}</b></div>;
   const cuerpo = [

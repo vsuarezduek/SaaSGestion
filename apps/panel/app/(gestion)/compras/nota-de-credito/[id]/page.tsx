@@ -21,7 +21,7 @@ export default async function DetalleNotaCreditoCompra({ params }: { params: Pro
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Nota de crédito de proveedor N° {n.numero}{n.estado === 'anulada' ? ' (anulada)' : ''}</h1>
       <div style={tarjeta}>
         <div><b>Proveedor:</b> <Link href={`/proveedores/${n.proveedorId}`} style={{ color: '#1c9764' }}>{n.proveedor}</Link></div>
-        <div><b>Fecha:</b> {n.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} · <b>Comprobante:</b> {NOMBRES[n.comprobante] ?? n.comprobante}{n.nroComprobante ? ` ${n.nroComprobante}` : ''}</div>
+        <div><b>Fecha:</b> {n.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })} · <b>Comprobante:</b> {NOMBRES[n.comprobante] ?? n.comprobante}{n.nroComprobante ? ` ${n.nroComprobante}` : ''}</div>
         {n.compraNumero !== null && <div><b>Referida a la compra N°</b> {n.compraNumero}</div>}
         {n.nota && <div><b>Nota:</b> {n.nota}</div>}
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>

@@ -20,7 +20,7 @@ export default async function ComprobanteRecibo({ params }: { params: Promise<{ 
   if (!r) notFound();
   const cliente = await obtenerCliente(s, r.clienteId).catch(() => null);
   const importe = formatearPesos(aCentavos(r.importe));
-  const fecha = r.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const fecha = r.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   const concepto = r.ventaNumero ? `Pago de la venta N° ${r.ventaNumero}` : 'Pago a cuenta';
   const cuerpo = [
     `Hola ${r.cliente}, te mandamos el comprobante de tu pago del ${r.fecha.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}:`, '',

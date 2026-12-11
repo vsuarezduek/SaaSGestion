@@ -45,7 +45,7 @@ export default async function Correo({ searchParams }: { searchParams: Promise<{
             <tbody>
               {envios.map((e, i) => (
                 <tr key={i}>
-                  <td style={celda}>{e.creadoEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</td><td style={celda}>{e.para}</td><td style={celda}>{e.asunto}</td>
+                  <td style={celda}>{e.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })}</td><td style={celda}>{e.para}</td><td style={celda}>{e.asunto}</td>
                   <td style={celda}>{e.resultado === 'enviado' ? 'Enviado' : `Error${e.detalle ? ': ' + e.detalle : ''}`}{e.usuario ? ` · ${e.usuario}` : ''}</td>
                 </tr>
               ))}

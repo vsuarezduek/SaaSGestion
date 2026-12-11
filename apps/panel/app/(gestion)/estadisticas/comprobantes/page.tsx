@@ -28,7 +28,7 @@ export default async function ComprobantesDeBarra({ searchParams }: { searchPara
     if (!(e instanceof ErrorDeUsuario)) throw e;
     problema = e.message;
   }
-  const fecha = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const fecha = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const ruta = tipo === 'compras' ? '/compras' : '/ventas';
   return (
     <main style={{ ...pagina, maxWidth: 760 }}>

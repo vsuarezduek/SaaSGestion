@@ -67,7 +67,7 @@ export default async function Comprobante({ params }: { params: Promise<{ id: st
             ? <div style={{ fontSize: 16 }}><b>{fiscal.nombre}</b> N° <b>{fiscal.numeroTexto}</b></div>
             : <div style={{ fontSize: 13 }}>{ETIQUETAS[v.comprobante] ?? v.comprobante}{v.nroComprobante ? ` N° ${v.nroComprobante}` : ''}</div>}
           <div><b>{esNota ? 'Nota de crédito' : 'Venta'} N° {v.numero}</b>{v.estado === 'anulada' ? ' (ANULADA)' : ''}</div>
-          <div>{v.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</div>
+          <div>{v.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })}</div>
         </div>
       } />
       <div style={{ margin: '12px 0', fontSize: 14 }}>

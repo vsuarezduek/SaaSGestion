@@ -102,7 +102,7 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
           {r.elaboraciones.length === 0 && <p style={{ color: '#5c6d66' }}>Sin elaboraciones.</p>}
           {r.elaboraciones.map((e) => (
             <div key={e.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0', borderTop: '1px solid #eef5f1', opacity: e.estado === 'anulada' ? 0.5 : 1 }}>
-              <span style={{ flex: 1, fontSize: 13 }}>N° {e.numero} · {new Date(e.fecha).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}{e.estado === 'anulada' ? ' (anulada)' : ''}<br />
+              <span style={{ flex: 1, fontSize: 13 }}>N° {e.numero} · {new Date(e.fecha).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })}{e.estado === 'anulada' ? ' (anulada)' : ''}<br />
                 <small style={{ color: '#5c6d66' }}>usó {e.insumos.map((i) => `${i.nombre} ${formatearCantidad(i.cantidad)}`).join(', ')}</small></span>
               <b>+{formatearCantidad(e.cantidad)}</b>
               {e.estado !== 'anulada' && (
