@@ -98,15 +98,21 @@ export async function guardarCaja(s: SesionActiva, id: string | null, entrada: u
   }
 }
 
-/** Todas las cajas, también las archivadas, para la pantalla de ajustes. */
-export async function listarCajasParaAjustes(s: SesionActiva): Promise<Caja[]> {
+export interface CajaAjustes extends Caja {
+  /** Caja a la que pasa el neto al conciliar (solo digitales) y frecuencia del aviso. */
+  conciliarDestinoId: string | null; conciliarFrecuencia: 'diaria' | 'semanal' | 'quincenal' | 'mensual' | null;
+}
+
+/** Todas las cajas, también las archivadas (menos las que se sacaron de la lista), para la pantalla de ajustes. */
+export async function listarCajasParaAjustes(s: SesionActiva): Promise<CajaAjustes[]> {
   exigir(s, 'ajustes');
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
       `SELECT c.id, c.nombre, c.tipo, c.impuesto_transaccion::text, c.activa, ${SALDO_SQL}::text AS saldo,
-              (SELECT t.id FROM caja_turnos t WHERE t.caja_id = c.id AND t.cerrado_en IS NULL) AS turno_id
-         FROM cajas c ORDER BY c.activa DESC, c.orden, lower(c.nombre)`);
-    return r.rows.map(mapCaja);
+              (SELECT t.id FROM caja_turnos t WHERE t.caja_id = c.id AND t.cerrado_en IS NULL) AS turno_id,
+              c.conciliar_destino_id, c.conciliar_frecuencia
+         FROM cajas c WHERE c.oculta_en IS NULL ORDER BY c.activa DESC, c.orden, lower(c.nombre)`);
+    return r.rows.map((f) => ({ ...mapCaja(f), conciliarDestinoId: f.conciliar_destino_id, conciliarFrecuencia: f.conciliar_frecuencia }));
   });
 }
 
@@ -115,10 +121,11 @@ export async function cambiarEstadoCaja(s: SesionActiva, id: string, activa: boo
   exigir(s, 'ajustes');
   if (!UUID.test(id)) throw new ErrorDeUsuario('La caja no existe');
   await conTenant(s.tenantId, async (c) => {
-    const r = await c.query<{ activa: boolean; saldo: string; abierta: boolean }>(
-      `SELECT c.activa, ${SALDO_SQL}::text AS saldo, EXISTS (SELECT 1 FROM caja_turnos t WHERE t.caja_id = c.id AND t.cerrado_en IS NULL) AS abierta FROM cajas c WHERE c.id = $1 FOR UPDATE`, [id]);
+    const r = await c.query<{ activa: boolean; saldo: string; abierta: boolean; oculta: boolean }>(
+      `SELECT c.activa, ${SALDO_SQL}::text AS saldo, EXISTS (SELECT 1 FROM caja_turnos t WHERE t.caja_id = c.id AND t.cerrado_en IS NULL) AS abierta,
+              c.oculta_en IS NOT NULL AS oculta FROM cajas c WHERE c.id = $1 FOR UPDATE`, [id]);
     const k = r.rows[0];
-    if (!k) throw new ErrorDeUsuario('La caja no existe');
+    if (!k || k.oculta) throw new ErrorDeUsuario('La caja no existe');
     if (k.activa === activa) return;
     if (!activa) {
       if (k.abierta) throw new ErrorDeUsuario('Cerrá la caja antes de archivarla');
@@ -126,6 +133,26 @@ export async function cambiarEstadoCaja(s: SesionActiva, id: string, activa: boo
     }
     await c.query('UPDATE cajas SET activa = $2 WHERE id = $1', [id, activa]);
     await auditar(c, s.usuarioId, activa ? 'reactivar' : 'archivar', 'caja', undefined, { entidadId: id });
+  });
+}
+
+/**
+ * «Elimina» una caja archivada: la saca de la lista para siempre (D-072). No se borra, porque el libro de caja es de
+ * solo agregar: su historial sigue en los cierres, conciliaciones y comprobantes. Deja de ser destino de conciliación
+ * de otras cajas y de estar habilitada en los medios de pago.
+ */
+export async function ocultarCaja(s: SesionActiva, id: string): Promise<void> {
+  exigir(s, 'ajustes');
+  if (!UUID.test(id)) throw new ErrorDeUsuario('La caja no existe');
+  await conTenant(s.tenantId, async (c) => {
+    const r = await c.query<{ nombre: string; activa: boolean; oculta: boolean }>('SELECT nombre, activa, oculta_en IS NOT NULL AS oculta FROM cajas WHERE id = $1 FOR UPDATE', [id]);
+    const k = r.rows[0];
+    if (!k || k.oculta) throw new ErrorDeUsuario('La caja no existe');
+    if (k.activa) throw new ErrorDeUsuario('Archivá la caja antes de eliminarla');
+    await c.query('UPDATE cajas SET conciliar_destino_id = NULL WHERE conciliar_destino_id = $1', [id]);
+    await c.query('DELETE FROM medio_pago_cajas WHERE caja_id = $1', [id]);
+    await c.query('UPDATE cajas SET oculta_en = now() WHERE id = $1', [id]);
+    await auditar(c, s.usuarioId, 'eliminar', 'caja', { nombre: k.nombre }, { entidadId: id });
   });
 }
 

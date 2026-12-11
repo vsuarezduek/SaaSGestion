@@ -14,7 +14,7 @@ export default async function Ajustes() {
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Ajustes</h1>
       {puede(u, 'permisos') && <div style={tarjeta}><Link href="/ajustes/usuarios" style={enlace}>Usuarios y permisos</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Quién usa el sistema, qué puede hacer, qué cajas ve y su PIN de mostrador.</div></div>}
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/empresa" style={enlace}>Empresa y marca</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Datos fiscales, logo y color que salen en listas de precios y comprobantes.</div></div>}
-      {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/cajas" style={enlace}>Cajas</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Crear, ordenar y archivar cajas.</div></div>}
+      {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/cajas" style={enlace}>Cajas</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Crear, ordenar y archivar cajas, y con qué caja concilia cada una.</div></div>}
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/medios" style={enlace}>Medios de pago</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Efectivo, tarjetas, transferencias: sus cajas y comisiones.</div></div>}
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/revendedores" style={enlace}>Revendedores</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Cómo se calcula y cuándo se acredita la comisión de quienes venden por el comercio.</div></div>}
       {puede(u, 'ajustes') && <div style={tarjeta}><Link href="/ajustes/rubros" style={enlace}>Rubros</Link><div style={{ fontSize: 13, color: '#5c6d66' }}>Agregar y ordenar los rubros de los productos.</div></div>}

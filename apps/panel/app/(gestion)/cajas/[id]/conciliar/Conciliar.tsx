@@ -3,13 +3,13 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { aCentavos, formatearPesos, normalizarImporte } from '../../../../../../../packages/dominio/src/index.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../../../lib/estilos.ts';
-import { conciliarAccion, configConciliacionAccion } from '../../conciliaciones-acciones.ts';
+import { conciliarAccion } from '../../conciliaciones-acciones.ts';
 
 type Frecuencia = 'diaria' | 'semanal' | 'quincenal' | 'mensual';
 interface Props {
   caja: { id: string; nombre: string; saldo: string; abierta: boolean };
   config: { destinoId: string | null; destino: string | null; frecuencia: Frecuencia | null };
-  destinos: { id: string; nombre: string }[];
+  destinos?: { id: string; nombre: string }[];
   esAdmin: boolean;
   ultima: string | null;
   pendientes: { id: string; fecha: string; dia: string; tipo: string; concepto: string; importe: string; usuario: string }[];
@@ -22,11 +22,10 @@ const TIPOS: Record<string, string> = {
 const FRECUENCIAS: [Frecuencia, string][] = [['diaria', 'Diaria'], ['semanal', 'Semanal'], ['quincenal', 'Quincenal'], ['mensual', 'Mensual']];
 const gris = { fontSize: 12, color: '#5c6d66' } as const;
 
-export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pendientes }: Props) {
+export default function Conciliar({ caja, config, esAdmin, ultima, pendientes }: Props) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [pend, iniciar] = useTransition();
-  const [cfg, setCfg] = useState({ destinoId: config.destinoId ?? '', frecuencia: config.frecuencia ?? '' });
   const [tildados, setTildados] = useState<Set<string>>(new Set());
   const [neto, setNeto] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -42,11 +41,6 @@ export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pen
   const $ = (c: number) => formatearPesos(c);
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
 
-  const guardarCfg = () => iniciar(async () => {
-    const r = await configConciliacionAccion(caja.id, { destinoId: cfg.destinoId || null, frecuencia: cfg.frecuencia || null });
-    setMsg(r.error ? { ok: false, texto: r.error } : { ok: true, texto: 'Configuración guardada.' });
-    if (!r.error) router.refresh();
-  });
   const confirmar = () => iniciar(async () => {
     setMsg(null);
     if (tildados.size === 0) { setMsg({ ok: false, texto: 'Tildá los movimientos que la app liquidó' }); return; }
@@ -67,26 +61,7 @@ export default function Conciliar({ caja, config, destinos, esAdmin, ultima, pen
           <span>Destino: <b>{config.destino ?? 'el dinero queda en esta caja'}</b></span>
           <span>Frecuencia: <b>{FRECUENCIAS.find(([f]) => f === config.frecuencia)?.[1] ?? 'sin aviso'}</b></span>
         </div>
-        {esAdmin && (
-          <details style={{ marginTop: 8 }}>
-            <summary style={{ cursor: 'pointer', color: '#1c9764', fontSize: 13 }}>Configurar destino y frecuencia</summary>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', marginTop: 8 }}>
-              <label style={{ ...etiqueta, flex: '1 1 200px', marginBottom: 0 }}>Caja destino del neto
-                <select style={campo} value={cfg.destinoId} onChange={(e) => setCfg({ ...cfg, destinoId: e.target.value })}>
-                  <option value="">Ninguna (queda en esta caja)</option>
-                  {destinos.map((d) => (<option key={d.id} value={d.id}>{d.nombre}</option>))}
-                </select>
-              </label>
-              <label style={{ ...etiqueta, flex: '1 1 160px', marginBottom: 0 }}>Frecuencia (aviso en el Inicio)
-                <select style={campo} value={cfg.frecuencia} onChange={(e) => setCfg({ ...cfg, frecuencia: e.target.value })}>
-                  <option value="">Sin aviso</option>
-                  {FRECUENCIAS.map(([f, t]) => (<option key={f} value={f}>{t}</option>))}
-                </select>
-              </label>
-              <button type="button" style={botonSecundario} disabled={pend} onClick={guardarCfg}>Guardar</button>
-            </div>
-          </details>
-        )}
+        {esAdmin && <a href="/ajustes/cajas" style={{ display: 'inline-block', marginTop: 6, color: '#1c9764', fontSize: 13 }}>Configurar con qué caja concilia (Ajustes → Cajas)</a>}
       </div>
 
       <div style={{ ...tarjeta, overflowX: 'auto' }}>
