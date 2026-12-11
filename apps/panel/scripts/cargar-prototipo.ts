@@ -11,6 +11,12 @@
 // Producción solo con --produccion y VERCEL_ENV=production, y solo con datos NO anonimizados; en cualquier otro entorno
 // se exigen datos anonimizados (CLAUDE.md: staging nunca con datos reales de clientes).
 // Se puede correr de nuevo: lo que ya existe se omite (no duplica personas, productos, stock ni saldos).
+//
+// Puesta al día (D-071), el día del corte, sobre un comercio que ya se cargó antes y siguió usando el prototipo:
+//   node scripts/cargar-prototipo.ts --carpeta <salida de exportar.mjs del día> --comercio <slug> --poner-al-dia [--simular]
+//   Da de alta lo nuevo, actualiza datos, costos y precios de lo que ya está, deja las recetas iguales a las del prototipo
+//   e iguala saldos de cuenta corriente, stock y cajas con movimientos de ajuste (nunca toca un movimiento anterior).
+//   Lo que está en el sistema y no en el prototipo no se toca: se lista para que el dueño decida.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { comercioPorSlug, crearComercio, type SesionActiva } from '../lib/auth.ts';
@@ -20,6 +26,7 @@ import { cerrarPool, conTenant, nombreVariable } from '../lib/db.ts';
 import { crearDatoExtra, listarDatosExtra } from '../lib/extras.ts';
 import { importarLista, type TipoImportacion } from '../lib/importar.ts';
 import { guardarCategoria, listarCategorias } from '../lib/personas.ts';
+import { conceptoPuestaAlDia, igualarCajas, igualarRecetas, igualarSaldos, igualarStock, type ResultadoIgualar } from '../lib/puestaAlDia.ts';
 import { agregarIngrediente, fijarCantidadIngrediente, guardarInstrucciones, guardarRinde } from '../lib/recetas.ts';
 
 interface Receta {
@@ -43,16 +50,28 @@ async function main(): Promise<number> {
   if (!carpeta || !slug) { console.error('Faltan --carpeta y --comercio'); return 1; }
   const cfg = JSON.parse(readFileSync(join(carpeta, 'config.json'), 'utf8')) as Config;
   const simular = flag('--simular');
+  let errores = 0;
+  const ponerAlDia = flag('--poner-al-dia');
+  if (ponerAlDia && flag('--crear')) { console.error('--poner-al-dia es para un comercio que ya existe: no va con --crear.'); return 1; }
+  const concepto = conceptoPuestaAlDia('el prototipo');
+  const informar = (que: string, r: ResultadoIgualar): void => {
+    console.log(`✓ ${que}: ${r.revisados} revisados · ${r.ajustados} ${simular ? 'a ajustar' : 'ajustados'} · ${r.noEncontrados.length} no están en el sistema · ${r.soloEnSistema.length} solo en el sistema · ${r.errores.length} con error`);
+    errores += r.errores.length;
+    for (const e of r.errores) console.log(`   ${e}`);
+    if (r.noEncontrados.length) console.log(`   No están en el sistema: ${r.noEncontrados.slice(0, 20).join(' · ')}${r.noEncontrados.length > 20 ? ' …' : ''}`);
+    if (r.soloEnSistema.length) console.log(`   Solo en el sistema (no se tocan): ${r.soloEnSistema.slice(0, 20).join(' · ')}${r.soloEnSistema.length > 20 ? ' …' : ''}`);
+  };
 
   const variable = nombreVariable();
   if (variable === 'DATABASE_URL' && !flag('--produccion')) { console.error('Esto apunta a producción: hace falta --produccion (y el OK del dueño).'); return 1; }
   if (variable === 'DATABASE_URL' && cfg.anonimizado) { console.error('En producción se cargan los datos reales, no los anonimizados.'); return 1; }
   if (variable !== 'DATABASE_URL' && !cfg.anonimizado) { console.error('Fuera de producción solo se cargan datos anonimizados (exportar.mjs --anonimizar).'); return 1; }
-  console.log(`Base: ${variable} · comercio: ${slug}${simular ? ' · SIMULACIÓN (no guarda nada)' : ''}`);
+  console.log(`Base: ${variable} · comercio: ${slug}${ponerAlDia ? ' · PUESTA AL DÍA' : ''}${simular ? ' · SIMULACIÓN (no guarda nada)' : ''}`);
 
   // Comercio y sesión del administrador
   let tenantId = (await comercioPorSlug(slug))?.id;
   if (!tenantId) {
+    if (ponerAlDia) { console.error(`No existe el comercio «${slug}»: la puesta al día es sobre un comercio ya cargado.`); return 1; }
     if (!flag('--crear')) { console.error(`No existe el comercio «${slug}». Usá --crear para darlo de alta.`); return 1; }
     if (simular) { console.error('Con --simular no se crea el comercio.'); return 1; }
     const contrasena = process.env.CLAVE_ADMIN ?? '';
@@ -79,18 +98,24 @@ async function main(): Promise<number> {
   }
 
   // Listas por CSV, en orden: los productos buscan su proveedor por nombre.
-  let errores = 0;
   const pasos: [TipoImportacion, string][] = [['proveedores', '1-proveedores.csv'], ['clientes', '2-clientes.csv'], ['productos', '3-productos.csv']];
   for (const [tipo, archivo] of pasos) {
-    const r = await importarLista(s, tipo, readFileSync(join(carpeta, archivo), 'utf8'), { actualizar: false, simular });
+    const r = await importarLista(s, tipo, readFileSync(join(carpeta, archivo), 'utf8'), { actualizar: ponerAlDia, simular });
     errores += r.erroresTotales;
-    console.log(`✓ ${tipo}: ${r.total} filas · ${r.creados} nuevos · ${r.omitidos} ya estaban · ${r.erroresTotales} con error`);
+    console.log(`✓ ${tipo}: ${r.total} filas · ${r.creados} nuevos · ${ponerAlDia ? `${r.actualizados} ya estaban (datos y precios actualizados)` : `${r.omitidos} ya estaban`} · ${r.erroresTotales} con error`);
     for (const e of r.errores) console.log(`   fila ${e.fila}: ${e.mensaje}`);
   }
 
   // Recetas: después de los productos, porque cada ingrediente es un producto. Una receta que ya tiene ingredientes no se toca.
   const archivoRecetas = join(carpeta, '4-recetas.json');
-  if (!simular && existsSync(archivoRecetas)) {
+  if (ponerAlDia) {
+    // Saldos y stock: la importación no los toca en lo que ya existía; se igualan con ajustes.
+    informar('saldos de proveedores', await igualarSaldos(s, 'proveedores', readFileSync(join(carpeta, '1-proveedores.csv'), 'utf8'), concepto, simular));
+    informar('saldos de clientes', await igualarSaldos(s, 'clientes', readFileSync(join(carpeta, '2-clientes.csv'), 'utf8'), concepto, simular));
+    informar('stock', await igualarStock(s, readFileSync(join(carpeta, '3-productos.csv'), 'utf8'), concepto, simular));
+    if (existsSync(archivoRecetas)) informar('recetas', await igualarRecetas(s, JSON.parse(readFileSync(archivoRecetas, 'utf8')) as Receta[], simular));
+    informar('cajas', await igualarCajas(s, cfg.cajas, concepto, simular));
+  } else if (!simular && existsSync(archivoRecetas)) {
     const recetas = JSON.parse(readFileSync(archivoRecetas, 'utf8')) as Receta[];
     const ids = (await conTenant(tenantId, (c) => c.query<{ id: string; codigo: string | null; nombre: string; con_receta: boolean }>(
       'SELECT id, codigo, nombre, EXISTS (SELECT 1 FROM receta_ingredientes r WHERE r.producto_id = p.id) AS con_receta FROM productos p WHERE activo'))).rows;
@@ -121,7 +146,7 @@ async function main(): Promise<number> {
   }
 
   // Cajas: se crean si faltan, se abren y reciben su saldo inicial (una sola vez).
-  if (!simular) {
+  if (!simular && !ponerAlDia) {
     for (const k of cfg.cajas) {
       let caja = (await listarCajasParaAjustes(s)).find((x) => x.nombre.toLowerCase() === k.nombre.toLowerCase());
       if (!caja) { await guardarCaja(s, null, { nombre: k.nombre, tipo: k.tipo, impuestoTransaccion: 0 }); caja = (await listarCajasParaAjustes(s)).find((x) => x.nombre.toLowerCase() === k.nombre.toLowerCase())!; }
@@ -155,6 +180,14 @@ async function main(): Promise<number> {
     if (!ok) difs++;
     console.log(`${ok ? '✓' : '✗'} ${k.padEnd(24)} ${String(esperado).padStart(16)} ${String(t[k]).padStart(16)}`);
   }
+  const cajasSistema = await listarCajasParaAjustes(s);
+  for (const k of cfg.cajas) {
+    const real = cajasSistema.find((x) => x.nombre.toLowerCase() === k.nombre.toLowerCase())?.saldo ?? '(no está)';
+    const ok = Number(real) === Number(k.saldo);
+    if (!ok) difs++;
+    console.log(`${ok ? '✓' : '✗'} ${('caja ' + k.nombre).padEnd(24)} ${k.saldo.padStart(16)} ${real.padStart(16)}`);
+  }
+  if (ponerAlDia && difs) console.log('\nEn una puesta al día, lo que está solo en el sistema (ver arriba) también suma en los totales.');
   console.log(difs || errores ? `\n${difs} totales distintos y ${errores} filas con error: revisar antes de seguir.` : '\nTodo coincide con el prototipo.');
   return difs || errores ? 2 : 0;
 }
