@@ -555,3 +555,18 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Ajustes → ARCA:** al guardar o verificar, la página se vuelve a leer y aparece «Verificar conexión» sin salir y volver a entrar.
 - **Horas:** el ICU actual formatea `es-AR` en 12 h sin «a. m./p. m.» (13:14 salía «01:14»). Todas las fechas con hora usan `hourCycle: 'h23'`.
 - **Tests:** `apps/panel/test/arcaPuro.test.ts` (dato técnico del corte). El agente se probó a mano contra un servidor con DH de 1024 bits: `fetch` común falla con `dh key too small` y el de ARCA conecta.
+
+## D-071 · Puesta al día con el prototipo el día del corte
+- **Estado:** Aceptada (11/12). El dueño eligió poner al día el mismo comercio y no archivarlo para cargarlo de cero, para no perder la conexión con ARCA, la factura con CAE, el correo, los usuarios y los ajustes. Sin migraciones: usa los tipos `ajuste` que ya existen en los libros de cuenta corriente y stock, y los ingresos y egresos de caja.
+- **Contexto:** Mística se cargó en producción el 2/12 (D-042) y siguió operando en el prototipo. El día del corte la base tiene los datos del 2/12 más lo que se haya hecho en el sistema.
+- **Cómo:** `cargar-prototipo.ts --poner-al-dia` con el volcado del día, sobre el comercio que ya existe:
+  - La importación corre con «actualizar»: da de alta lo nuevo, con su saldo y stock inicial, y en lo que ya existe pone al día datos, costos y precios. Una celda vacía no borra lo cargado.
+  - **Saldos de cuenta corriente, stock y cajas** se igualan con el valor del prototipo: se registra **solo la diferencia** como un movimiento nuevo (`ajuste` en cuenta corriente y stock, ingreso o egreso en caja), con el concepto «Puesta al día con el prototipo (dd/mm/aaaa)». Nunca se modifica ni se borra un movimiento anterior (append-only). Las cuentas son exactas, con enteros (`ajusteParaIgualar` en `packages/dominio`).
+  - Una caja cerrada se abre contando su saldo actual, sin diferencia de apertura, porque una caja cerrada no admite movimientos. Una caja que falta se crea.
+  - **Recetas:** quedan iguales a las del prototipo. Se quitan los ingredientes que ya no van (primero, para no armar una receta circular de paso), se suman los nuevos y se corrigen cantidades, rinde e instrucciones.
+  - **Lo que está solo en el sistema** (clientes, productos, recetas o cajas que el prototipo no trae) no se toca: se lista para que el dueño decida si lo archiva.
+  - El prototipo es la referencia ese día: un precio o un dato cambiado a mano en el sistema después del 2/12 vuelve al valor del prototipo.
+- **Se puede correr de nuevo:** con el mismo volcado, la segunda vez no registra nada. `--simular` muestra qué cambiaría sin guardar.
+- **Control:** la tabla de control suma el saldo de cada caja. Lo que está solo en el sistema también suma en los totales, así que una diferencia ahí se explica con esa lista.
+- **Ensayo local** (datos anonimizados del 25/11, con un cliente y un producto nuevos, un saldo, un stock, una receta y una caja cambiados): un ajuste de cada uno, todos los totales y las 7 cajas coinciden, y la segunda corrida no ajusta nada. Tarda segundos en local.
+- **Tests:** `packages/dominio/test/puestaAlDia.test.ts` (diferencia exacta) y `apps/panel/test/puestaAlDia.test.ts` (saldos, stock, recetas, cajas, idempotencia, lo que está solo en el sistema y aislamiento por comercio).
