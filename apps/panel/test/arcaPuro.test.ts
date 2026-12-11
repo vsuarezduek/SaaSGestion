@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { emisorYSerie, firmarCms, pemADer } from '../lib/arcaCms.ts';
-import { armarTra, configArca, ErrorDeArca, pedirTicket, puntosDeVenta, ultimoAutorizado, URLS, type ConfigArca } from '../lib/arcaWs.ts';
+import { armarTra, causaDeRed, configArca, ErrorDeArca, pedirTicket, puntosDeVenta, ultimoAutorizado, URLS, type ConfigArca } from '../lib/arcaWs.ts';
 
 /** Certificado de prueba hecho con openssl (en CI está instalado). */
 function certificadoDePrueba(): { cert: string; clave: string; dir: string } {
@@ -120,4 +120,11 @@ test('QR fiscal: se arma la matriz y el PDF del comprobante lo dibuja junto al C
     saludo: '', cierre: 'Gracias', fiscal: { lineas: ['Factura B N° 0004-00000001', 'CAE N° 76000000000001', 'Comprobante autorizado por ARCA'], qr: url },
   }, { nombre: 'Comercio', razonSocial: null, cuit: '33693450239', domicilio: null, telefono: null, email: null, web: null, color: '#1c9764' } as never);
   assert.ok(pdf.length > 1000);
+});
+
+test('corte de red: se muestra un dato técnico corto para diagnosticarlo', () => {
+  assert.equal(causaDeRed(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ERR_SSL_DH_KEY_TOO_SMALL', reason: 'dh key too small' } })), 'ERR_SSL_DH_KEY_TOO_SMALL, dh key too small');
+  assert.equal(causaDeRed(Object.assign(new Error('x'), { code: 'ECONNRESET' })), 'ECONNRESET');
+  assert.equal(causaDeRed(new DOMException('t', 'TimeoutError')), 'sin respuesta en 20 segundos');
+  assert.equal(causaDeRed(null), '');
 });

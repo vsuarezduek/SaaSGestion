@@ -1,4 +1,5 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { aviso, boton, botonSecundario, campo, error as estiloError, etiqueta } from '../../../../lib/estilos.ts';
 import { guardarArcaAccion, verificarArcaAccion } from './acciones.ts';
@@ -6,11 +7,14 @@ import { guardarArcaAccion, verificarArcaAccion } from './acciones.ts';
 export default function FormArca({ cuit, puntoVenta, puedeVerificar }: { cuit: string; puntoVenta: number | null; puedeVerificar: boolean }) {
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [pend, iniciar] = useTransition();
+  const router = useRouter();
+  // Al guardar o verificar se vuelve a leer la página: aparece «Verificar conexión» y el estado nuevo sin salir y volver a entrar.
+  const correr = (accion: () => Promise<{ ok?: string; error?: string }>) => iniciar(async () => { setMsg(await accion()); router.refresh(); });
   return (
     <form onSubmit={(e) => {
       e.preventDefault();
       const d = new FormData(e.currentTarget);
-      iniciar(async () => setMsg(await guardarArcaAccion({ cuit: String(d.get('cuit') ?? ''), puntoVenta: String(d.get('puntoVenta') ?? '') })));
+      correr(() => guardarArcaAccion({ cuit: String(d.get('cuit') ?? ''), puntoVenta: String(d.get('puntoVenta') ?? '') }));
     }}>
       {msg.ok && <div style={aviso}>{msg.ok}</div>}
       {msg.error && <div style={estiloError}>{msg.error}</div>}
@@ -25,7 +29,7 @@ export default function FormArca({ cuit, puntoVenta, puedeVerificar }: { cuit: s
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button type="submit" style={boton} disabled={pend}>{pend ? 'Un momento…' : 'Guardar'}</button>
         {puedeVerificar && (
-          <button type="button" style={botonSecundario} disabled={pend} onClick={() => iniciar(async () => setMsg(await verificarArcaAccion()))}>
+          <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(verificarArcaAccion)}>
             {pend ? 'Consultando a ARCA…' : 'Verificar conexión'}
           </button>
         )}
