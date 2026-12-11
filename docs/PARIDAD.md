@@ -48,7 +48,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Proveedor: productos del proveedor, cargar compra de faltantes | ✅ | |
 | Informes de clientes y proveedores (deudores, top 10, etc.) | ✅ | `/informes`, con período, «solo con saldo» y CSV |
 | Saldos iniciales: herramienta de importación | ✅ | Columna Saldo en la importación de clientes y proveedores |
-| Migración desde el prototipo (productos, clientes, proveedores, saldos y cajas) | ✅ | D-042: `exportar.mjs` + `cargar-prototipo.ts`, con totales de control; incluye recetas; el historial queda en el prototipo |
+| Migración desde el prototipo (productos, clientes, proveedores, saldos y cajas) | ✅ | D-042: `exportar.mjs` + `cargar-prototipo.ts`, con totales de control; incluye recetas; el historial queda en el prototipo. Puesta al día el día del corte sobre el comercio ya cargado (`--poner-al-dia`, D-071) |
 
 ## Ventas
 | Función | Estado | Nota |
