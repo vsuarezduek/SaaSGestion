@@ -162,3 +162,4 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 |---|---|---|
 | **Página principal pública** (one page: qué hace, cómo empezar, preguntas) con ingreso | ✅ | D-060. Reemplaza el «Sistema en construcción» de la raíz |
 | **Prueba gratuita**: alta de comercio desde la página, con ingreso automático y bienvenida | 🟡 | D-060. Abierta en staging/Preview; en producción falta aplicar la migración 0034 y poner `PRUEBA_GRATUITA=activa`. Sin vencimiento ni cobro todavía |
+| **Términos y condiciones**: página pública `/terminos`, aceptación obligatoria en el alta de prueba con constancia (versión, administrador, fecha, hash de IP) | 🟡 | D-069. Migración 0038. Falta: revisión de un abogado, pedir aceptación a los comercios ya creados y a cada versión nueva, y botones de baja y arrepentimiento cuando haya planes pagos |

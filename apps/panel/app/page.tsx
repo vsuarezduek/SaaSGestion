@@ -6,6 +6,7 @@ import { crearPruebaAccion } from './prueba/acciones.ts';
 import e from './inicio.module.css';
 import Logo from './Logo.tsx';
 import { MARCA } from '../lib/marca.ts';
+import { TERMINOS_VERSION } from '../lib/terminos.ts';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -212,12 +213,17 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
                       <input name="contrasena" type="password" required minLength={8} maxLength={200} autoComplete="new-password" />
                     </label>
                   </div>
+                  <input type="hidden" name="terminos" value={TERMINOS_VERSION} />
                   <div className={e.trampa} aria-hidden="true">
                     <label>No completar <input name="sitio_web" tabIndex={-1} autoComplete="off" /></label>
                   </div>
                   <label className={e.casilla}>
                     <input type="checkbox" name="acepta" value="si" required />
-                    <span>Entiendo que es una prueba: el sistema sigue creciendo y puede cambiar. Uso datos de mi comercio bajo mi responsabilidad.</span>
+                    <span>
+                      Leí y acepto los <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a>. Entiendo que es una
+                      prueba de un sistema en desarrollo, que los datos que cargo y los comprobantes que emito son responsabilidad de mi
+                      comercio, y que debo guardar copia de lo que necesite.
+                    </span>
                   </label>
                   <button type="submit" className={`${e.botonPrincipal} ${e.formBoton}`}>Crear mi comercio</button>
                   <p className={e.ayuda}>Al terminar te mostramos el identificador de tu comercio: lo vas a usar para ingresar.</p>
@@ -275,7 +281,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
             <Logo tamano={28} id="logo-pie" /> © {new Date().getFullYear()} SaaS Gestión · Mendoza, Argentina
           </span>
           <span>
-            <a href={`mailto:${MARCA.contacto}`}>{MARCA.contacto}</a> · <a href="#prueba">Probar gratis</a> · <a href="#ingresar">Ingresar</a>
+            <a href={`mailto:${MARCA.contacto}`}>{MARCA.contacto}</a> · <a href="#prueba">Probar gratis</a> · <a href="#ingresar">Ingresar</a> · <a href="/terminos">Términos y condiciones</a>
             {process.env.VERCEL_ENV === 'production' ? null : <> · <a href="/diagnostico">Diagnóstico</a></>}
           </span>
         </div>

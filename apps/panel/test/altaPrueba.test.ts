@@ -5,6 +5,8 @@ import { randomBytes } from 'node:crypto';
 import { comercioPorSlug, ErrorDeUsuario, ingresar } from '../lib/auth.ts';
 import { crearComercioDePrueba, MAX_ALTAS_POR_IP, pruebaGratuitaAbierta } from '../lib/altaPrueba.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
+import { TERMINOS, TERMINOS_VERSION } from '../lib/terminos.ts';
+import { MARCA } from '../lib/marca.ts';
 
 const sufijo = Date.now().toString(36);
 const ipNueva = (): string => `10.${randomBytes(3).join('.')}`;
@@ -15,6 +17,7 @@ const datos = (nombre: string, ip: string) => ({
   email: 'rosa@ejemplo.test',
   contrasena: 'una-clave-larga',
   acepta: true,
+  terminos: TERMINOS_VERSION,
   ip,
 });
 
@@ -91,4 +94,40 @@ test('en producción solo se abre con PRUEBA_GRATUITA=activa', () => {
     if (antes.v === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = antes.v;
     if (antes.p === undefined) delete process.env.PRUEBA_GRATUITA; else process.env.PRUEBA_GRATUITA = antes.p;
   }
+});
+
+test('registra la aceptación de los términos con la versión, el administrador y el hash de la IP (D-069)', async () => {
+  const a = await crearComercioDePrueba(datos(`Acepta ${sufijo}`, ipNueva()));
+  const r = await conTenant(a.id, (c) => c.query<{ version: string; rol: string; ip_hash: string }>(
+    `SELECT t.version, u.rol, t.ip_hash FROM aceptaciones_terminos t JOIN usuarios u ON u.id = t.usuario_id`,
+  ));
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0]!.version, TERMINOS_VERSION);
+  assert.equal(r.rows[0]!.rol, 'administrador');
+  assert.ok(!r.rows[0]!.ip_hash.includes('.'), 'guarda el hash, nunca la IP');
+});
+
+test('rechaza el alta con una versión vieja o sin versión de los términos, y no crea nada', async () => {
+  await assert.rejects(crearComercioDePrueba({ ...datos(`Version vieja ${sufijo}`, ipNueva()), terminos: '2020-01-01' }), ErrorDeUsuario);
+  await assert.rejects(crearComercioDePrueba({ ...datos(`Sin version ${sufijo}`, ipNueva()), terminos: '' }), ErrorDeUsuario);
+  assert.equal(await comercioPorSlug(`version-vieja-${sufijo}`), null);
+  assert.equal(await comercioPorSlug(`sin-version-${sufijo}`), null);
+});
+
+test('la constancia es de solo agregar: la aplicación no puede modificarla ni borrarla, y otro comercio no la ve', async () => {
+  const a = await crearComercioDePrueba(datos(`Constancia A ${sufijo}`, ipNueva()));
+  const b = await crearComercioDePrueba(datos(`Constancia B ${sufijo}`, ipNueva()));
+  await assert.rejects(conTenant(a.id, (c) => c.query("UPDATE aceptaciones_terminos SET version = '2099-01-01'")));
+  await assert.rejects(conTenant(a.id, (c) => c.query('DELETE FROM aceptaciones_terminos')));
+  const desdeB = await conTenant(b.id, (c) => c.query<{ tenant_id: string }>('SELECT tenant_id FROM aceptaciones_terminos'));
+  assert.deepEqual(desdeB.rows.map((f) => f.tenant_id), [b.id]);
+});
+
+test('los términos identifican al prestador y dejan la facturación a cargo del comercio', () => {
+  assert.match(TERMINOS_VERSION, /^\d{4}-\d{2}-\d{2}$/);
+  const texto = TERMINOS.flatMap((s) => s.parrafos).join(' ');
+  assert.ok(texto.includes(MARCA.cuit) && texto.includes(MARCA.titular));
+  assert.ok(TERMINOS.some((s) => s.titulo.includes('ARCA')));
+  assert.match(texto, /exclusiva responsabilidad del Comercio/);
+  assert.match(texto, /dolo o culpa grave/);
 });

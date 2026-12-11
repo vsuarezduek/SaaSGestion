@@ -25,6 +25,7 @@ export async function crearPruebaAccion(datos: FormData): Promise<void> {
       email: campo('email'),
       contrasena: campo('contrasena'),
       acepta: datos.get('acepta') === 'si',
+      terminos: campo('terminos'),
       ip,
     }));
   } catch (e) {
