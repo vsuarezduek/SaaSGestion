@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { cifrar, descifrar } from './correoCifrado.ts';
-import { configArca, ErrorDeArca, pedirTicket, puntosDeVenta, TIPOS_COMPROBANTE, ultimoAutorizado, type AmbienteArca, type ConfigArca, type Ticket } from './arcaWs.ts';
+import { ambienteArca, configArca, ErrorDeArca, pedirTicket, puntosDeVenta, TIPOS_COMPROBANTE, ultimoAutorizado, type AmbienteArca, type ConfigArca, type Ticket } from './arcaWs.ts';
 import { conTenant, sinTenant } from './db.ts';
 import { exigir } from './permisos.ts';
 import { primerError } from './validacion.ts';
@@ -51,7 +51,7 @@ export async function obtenerArca(s: SesionActiva, env: NodeJS.ProcessEnv = proc
     return {
       disponible: Boolean(cfg && claveArca(env)),
       cuitPlataforma: cfg?.cuit ?? null,
-      ambiente: cfg?.ambiente ?? (env.VERCEL_ENV === 'production' ? 'produccion' : 'homologacion'),
+      ambiente: ambienteArca(env),
       cuitEmpresa: e.rows[0]?.cuit ?? null,
       conexion: f ? {
         cuit: f.cuit, puntoVenta: f.punto_venta, estado: f.estado, ambiente: f.ambiente, detalle: f.detalle, ultimos: f.ultimos, verificadoEn: f.verificado_en,

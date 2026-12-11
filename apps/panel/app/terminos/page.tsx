@@ -3,7 +3,7 @@ import { MARCA } from '../../lib/marca.ts';
 import Logo from '../Logo.tsx';
 import PieMarca from '../PieMarca.tsx';
 
-// Página pública con los términos y condiciones del servicio (D-067). Sin sesión.
+// Página pública con los términos y condiciones del servicio (D-069). Sin sesión.
 export const metadata = {
   title: 'Términos y condiciones · SaaS Gestión',
   description: 'Términos y condiciones del servicio SaaS Gestión, para la prueba gratuita y los planes pagos.',

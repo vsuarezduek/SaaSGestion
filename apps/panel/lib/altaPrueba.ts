@@ -34,7 +34,7 @@ const Entrada = z.object({
   email: z.string().trim().max(200).email('El correo no es válido'),
   contrasena: z.string(),
   acepta: z.literal(true, { errorMap: () => ({ message: 'Tenés que aceptar los términos y condiciones' }) }),
-  // La versión que la persona vio en el formulario (D-067). Si cambió mientras tenía la página abierta, vuelve a leer.
+  // La versión que la persona vio en el formulario (D-069). Si cambió mientras tenía la página abierta, vuelve a leer.
   terminos: z.literal(TERMINOS_VERSION, {
     errorMap: () => ({ message: 'Actualizamos los términos y condiciones. Recargá la página, leelos y volvé a aceptar.' }),
   }),
@@ -100,7 +100,7 @@ export async function crearComercioDePrueba(a: AltaPrueba): Promise<{ id: string
     // El registro del alta queda dentro del comercio nuevo (RLS), con el comercio fijado solo para este insert.
     await c.query("SELECT set_config('app.tenant_id', $1, true)", [creado.id]);
     await c.query('INSERT INTO altas_prueba (tenant_id, ip_hash) VALUES ($1, $2)', [creado.id, ipHash]);
-    // Constancia de la aceptación de los términos (D-067): versión, administrador, fecha y hash de la IP.
+    // Constancia de la aceptación de los términos (D-069): versión, administrador, fecha y hash de la IP.
     await c.query(
       `INSERT INTO aceptaciones_terminos (tenant_id, usuario_id, version, ip_hash)
        SELECT $1, u.id, $2, $3 FROM usuarios u WHERE u.tenant_id = $1 AND u.rol = 'administrador'`,

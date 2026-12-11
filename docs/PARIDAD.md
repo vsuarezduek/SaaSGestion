@@ -72,7 +72,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ falta. Se actualiza en cada entrega.
 | Pedidos de clientes (guardar como pedido, convertir en venta) | ✅ | D-017. Se ven en Ventas y en la ficha del cliente |
 | Nota de crédito y devolución | ✅ | D-018, D-036, D-038. Desde la venta o sin venta de origen (tipo de comprobante «Nota de crédito» o «+ Nota de crédito» en la ficha del cliente) (cliente, productos y precio a mano), con devolución a caja o cuenta corriente. El comprobante electrónico es de la etapa 3 (ARCA) |
 | PDF y email del comprobante (con IVA detallado) | ✅ | D-021. PDF con logo e IVA por alícuota; «Enviar por mail» abre el programa de mail con el texto (D-030). Con la casilla conectada (Ajustes → Correo, D-032) el envío es automático, con el detalle en el cuerpo y el **PDF adjunto** (D-041, pdf-lib) |
-| Facturación ARCA | 🟡 | Etapa 3. Conexión del comercio (Ajustes → ARCA, D-063) y emisión de facturas A/B/C y notas de crédito con CAE y QR (D-064). Ingresos brutos e inicio de actividades en el impreso (D-065). Falta probar en homologación con el certificado real, y servicios |
+| Facturación ARCA | 🟡 | Etapa 3. Conexión del comercio (Ajustes → ARCA, D-063) y emisión de facturas A/B/C y notas de crédito con CAE y QR (D-064). Ingresos brutos e inicio de actividades en el impreso (D-065). Production puede probar en homologación con `ARCA_AMBIENTE` (D-068). Falta probar en homologación con el certificado real, y servicios |
 
 ## Compras
 | Función | Estado | Nota |
@@ -162,4 +162,4 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 |---|---|---|
 | **Página principal pública** (one page: qué hace, cómo empezar, preguntas) con ingreso | ✅ | D-060. Reemplaza el «Sistema en construcción» de la raíz |
 | **Prueba gratuita**: alta de comercio desde la página, con ingreso automático y bienvenida | 🟡 | D-060. Abierta en staging/Preview; en producción falta aplicar la migración 0034 y poner `PRUEBA_GRATUITA=activa`. Sin vencimiento ni cobro todavía |
-| **Términos y condiciones**: página pública `/terminos`, aceptación obligatoria en el alta de prueba con constancia (versión, administrador, fecha, hash de IP) | 🟡 | D-067. Migración 0038. Falta: revisión de un abogado, pedir aceptación a los comercios ya creados y a cada versión nueva, y botones de baja y arrepentimiento cuando haya planes pagos |
+| **Términos y condiciones**: página pública `/terminos`, aceptación obligatoria en el alta de prueba con constancia (versión, administrador, fecha, hash de IP) | 🟡 | D-069. Migración 0038. Falta: revisión de un abogado, pedir aceptación a los comercios ya creados y a cada versión nueva, y botones de baja y arrepentimiento cuando haya planes pagos |

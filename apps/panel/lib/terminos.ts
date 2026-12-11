@@ -1,4 +1,4 @@
-// Términos y condiciones del servicio SaaS Gestión (D-067). Texto de la plataforma, no de un comercio.
+// Términos y condiciones del servicio SaaS Gestión (D-069). Texto de la plataforma, no de un comercio.
 // Sin dependencias de Next: la página /terminos lo muestra y el alta de prueba registra la versión aceptada.
 //
 // Cambiar el texto de fondo exige una VERSIÓN NUEVA (fecha AAAA-MM-DD): cada aceptación queda registrada con la

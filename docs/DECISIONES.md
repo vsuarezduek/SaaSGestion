@@ -526,8 +526,20 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Regla:** en producción las migraciones siguen sin aplicarse solas, pero la compilación (`apps/panel/scripts/migrar.mjs`) comprueba contra `DATABASE_URL` que todas las de `packages/db/migraciones` estén aplicadas y sin cambios. Si falta alguna, la compilación falla con la lista de las que faltan y Vercel deja en línea la versión anterior.
 - **Proceso:** un cambio con migración nueva avisa en el PR y en el informe que hay que aplicarla en producción (`scripts/db-migrar.sh`) antes de desplegar.
 
-## D-067 · Términos y condiciones del servicio
-- **Estado:** Aceptada (pedido del dueño del 10/12). Migración 0038, aditiva. **Texto pendiente de revisión por un abogado.**
+## D-067 · Marca de agua en la portada y enlaces internos visibles
+- **Estado:** Aceptada (pedido del dueño del 10/12). Sin cambios en la base.
+- **Marca de agua:** la portada de la página principal lleva el logo (D-061) en grande, tenue (9 % de opacidad, 7 % en celular) y apenas girado, detrás del texto. No se puede seleccionar ni tapa los botones.
+- **Enlaces internos:** «Probalo gratis», «Ya tengo cuenta» e «Ingresar» llevan a su sección dejando lugar para el encabezado fijo (`scroll-margin-top`), así los títulos «Prueba gratuita» e «Ingresar» quedan a la vista.
+
+## D-068 · Producción puede probar ARCA en homologación
+- **Estado:** Aceptada (pedido del dueño del 10/12: hacer la primera prueba de facturación desde www).
+- **Regla:** en Production de Vercel, `ARCA_AMBIENTE=homologacion` baja la instalación al ARCA de prueba. Solo baja: un Preview nunca pasa a producción de ARCA. Sin esa variable, Production sigue en producción de ARCA (D-063).
+- **Mientras dure:** todos los comercios de la instalación que conecten ARCA lo hacen contra homologación, y la página de ARCA y el comprobante avisan que es de prueba y sin validez fiscal. Para facturar de verdad se borra la variable y se vuelve a desplegar; cada comercio vuelve a tocar «Verificar conexión».
+- **Lo de prueba no traba:** cada comprobante guarda su ambiente. Uno de homologación que quedó en la base no impide anular ni editar la venta cuando la instalación vuelve a producción; uno de producción traba siempre.
+- **Tests:** `apps/panel/test/arcaPuro.test.ts` (ambiente) y `apps/panel/test/facturacion.test.ts` (bloqueo por ambiente).
+
+## D-069 · Términos y condiciones del servicio
+- **Estado:** Aceptada (pedido del dueño del 10/12). Migración 0038, aditiva (su comentario dice D-067: se renumeró al cruzarse con otra decisión, y la migración ya aplicada no se edita). **Texto pendiente de revisión por un abogado.**
 - **Qué hace:** página pública `/terminos` con los términos para la prueba gratuita y los planes pagos futuros. Se enlaza desde la casilla del alta de prueba, el pie de la página principal y el pie de todas las pantallas (`PieMarca`).
 - **Contenido:** identifica al prestador (titular, CUIT y domicilio en `apps/panel/lib/marca.ts`, datos de la plataforma). Deja a cargo del comercio sus datos, sus resultados y sus obligaciones. En facturación (ARCA, D-063/D-064), cada comprobante se emite a nombre y bajo la exclusiva responsabilidad del comercio. La plataforma solo transmite con su certificado, no es agente ni responsable solidario, no responde por ARCA, multas ni datos cargados, y el comercio la mantiene indemne. También cubre la Ley 25.326, con el comercio como responsable y la plataforma como encargada del tratamiento. Limita la responsabilidad a lo pagado en los últimos 12 meses y excluye lucro cesante y daños indirectos. Tiene arrepentimiento de 10 días y baja sin penalidad para el plan pago, cambios con 30 días de aviso, y jurisdicción en los tribunales de Mendoza.
 - **Límite legal:** no se puede dispensar por adelantado el dolo ni la culpa grave (art. 1743 CCyC), y en contratos por adhesión o de consumo son nulas las cláusulas que desnaturalizan obligaciones o renuncian derechos (arts. 988 CCyC y 37 Ley 24.240). Por eso el texto lo dice expresamente y tiene cláusula de divisibilidad: un juez puede caer una cláusula sin voltear el resto.

@@ -96,7 +96,7 @@ test('en producción solo se abre con PRUEBA_GRATUITA=activa', () => {
   }
 });
 
-test('registra la aceptación de los términos con la versión, el administrador y el hash de la IP (D-067)', async () => {
+test('registra la aceptación de los términos con la versión, el administrador y el hash de la IP (D-069)', async () => {
   const a = await crearComercioDePrueba(datos(`Acepta ${sufijo}`, ipNueva()));
   const r = await conTenant(a.id, (c) => c.query<{ version: string; rol: string; ip_hash: string }>(
     `SELECT t.version, u.rol, t.ip_hash FROM aceptaciones_terminos t JOIN usuarios u ON u.id = t.usuario_id`,
