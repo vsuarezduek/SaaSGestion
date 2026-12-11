@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import {
-  archivarCliente, guardarCategoria, guardarCliente, guardarProveedor, listarClientes, listarProveedores,
+  archivarCliente, cambiarCategoriaCliente, guardarCategoria, guardarCliente, guardarProveedor, listarClientes, listarProveedores,
   movimientosDe, obtenerCliente, obtenerProveedor, registrarMovimiento, revertirMovimiento,
 } from '../lib/personas.ts';
 
@@ -129,4 +129,25 @@ test('archivar oculta de la lista sin perder el historial', async () => {
   assert.equal((await listarClientes(A, { q: 'para archivar' })).total, 0);
   assert.equal((await listarClientes(A, { q: 'para archivar', estado: 'archivados' })).total, 1);
   assert.equal((await movimientosDe(A, { cliente: c })).length, 1);
+});
+
+test('la categoría del cliente se cambia desde la ficha y el listado muestra descuento y cuenta corriente', async () => {
+  const amigos = await guardarCategoria(A, null, { nombre: 'Amigos', listaId: null, cuentaCorriente: true, descuento: 5, ventaACosto: false });
+  const c = await guardarCliente(A, null, { ...cli, nombre: 'Zuleika Quispe' });
+  await cambiarCategoriaCliente(A, c, amigos);
+  assert.equal((await obtenerCliente(A, c))?.categoriaId, amigos);
+  const f = (await listarClientes(A, { q: 'zuleika quispe' })).filas[0]!;
+  assert.equal(f.categoria, 'Amigos');
+  assert.equal(f.descuento, 5);
+  assert.equal(f.cuentaCorriente, true);
+  assert.equal((await listarClientes(A, { q: 'amigos' })).filas.some((x) => x.id === c), true);   // se busca por categoría
+  await cambiarCategoriaCliente(A, c, null);
+  const g = (await listarClientes(A, { q: 'zuleika quispe' })).filas[0]!;
+  assert.equal(g.categoria, null);
+  assert.equal(g.descuento, 0);
+  assert.equal(g.cuentaCorriente, false);
+  // Otro comercio no puede usar esa categoría ni tocar al cliente.
+  await assert.rejects(cambiarCategoriaCliente(B, c, null), ErrorDeUsuario);
+  const otro = await guardarCliente(B, null, { ...cli, nombre: 'De B' });
+  await assert.rejects(cambiarCategoriaCliente(B, otro, amigos), ErrorDeUsuario);
 });

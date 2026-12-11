@@ -13,6 +13,7 @@ import { fechaCorta, TarjetasPerfil, TopProductos } from '../../PerfilPersona.ts
 import ListaPedidos from '../../ventas/ListaPedidos.tsx';
 import CuentaCorriente from '../../CuentaCorriente.tsx';
 import FichaPersona from '../../FichaPersona.tsx';
+import CategoriaCliente from './CategoriaCliente.tsx';
 import Comentarios from '../../Comentarios.tsx';
 import DescartarAbierta from '../../ventas/DescartarAbierta.tsx';
 import { listarComentarios } from '../../../../lib/comentarios.ts';
@@ -71,6 +72,15 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         {puedeOperar && medios.length > 0 && <Link href={`/clientes/${c.id}?abrir=recibo#cc`} style={enlace}>+ Recibo de pago</Link>}
         {puedeOperar && medios.length > 0 && saldoAFavor && <Link href={`/clientes/${c.id}?abrir=devolucion#cc`} style={enlace}>+ Devolución de pago</Link>}
       </FichaPersona>
+      {!c.esConsumidorFinal && (
+        <CategoriaCliente
+          clienteId={c.id} categoriaId={c.categoriaId ?? ''}
+          categorias={cats.filter((x) => x.activa || x.id === c.categoriaId).map((x) => ({
+            id: x.id, nombre: x.nombre, descuento: x.descuento, cuentaCorriente: x.cuentaCorriente, ventaACosto: x.ventaACosto,
+            lista: (x.listaId && listas.find((l) => l.id === x.listaId)?.nombre) || listas[0]?.nombre || '',
+          }))}
+        />
+      )}
       <ListaPedidos pedidos={pedidos} sinCliente />
       {ventasAbiertas.length > 0 && (
         <div style={{ ...tarjeta, borderColor: '#f0c36b', background: '#fffaf0' }}>
