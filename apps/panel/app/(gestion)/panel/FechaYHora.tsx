@@ -6,7 +6,7 @@ const TZ = 'America/Argentina/Buenos_Aires';
 
 export function formatearFechaYHora(d: Date): { fecha: string; hora: string } {
   const f = d.toLocaleDateString('es-AR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const hora = d.toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+  const hora = d.toLocaleTimeString('es-AR', { hourCycle: 'h23', timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
   return { fecha: f.charAt(0).toUpperCase() + f.slice(1), hora };
 }
 

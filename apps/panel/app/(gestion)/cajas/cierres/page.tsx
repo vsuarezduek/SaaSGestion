@@ -11,7 +11,7 @@ export default async function Cierres() {
   const cierres = await historialDeCierres(s);
   const $ = (n: string) => formatearPesos(aCentavos(n));
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
-  const fecha = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const fecha = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Historial de cierres</h1>

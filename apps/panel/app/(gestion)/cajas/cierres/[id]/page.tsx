@@ -19,7 +19,7 @@ export default async function DetalleCierre({ params }: { params: Promise<{ id: 
   const d = await detalleDeCierre(s, id);
   if (!d) notFound();
   const $ = (n: string) => formatearPesos(aCentavos(n));
-  const fecha = (x: Date) => new Date(x).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const fecha = (x: Date) => new Date(x).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
   const fila = (t: string, v: string, rojo = false) => <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: 14, color: rojo ? '#b4571a' : undefined }}><span>{t}</span><b>{v}</b></div>;
   return (

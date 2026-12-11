@@ -6,6 +6,7 @@ import type { PoolClient } from 'pg';
 import { ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { claveArca, ticketDeAcceso } from './arca.ts';
 import { ambienteArca, configArca, consultarComprobante, ErrorDeArca, solicitarCae, ultimoAutorizado, type AmbienteArca, type ConfigArca, type PedidoCae, type Ticket } from './arcaWs.ts';
+import { fetchArca } from './arcaHttp.ts';
 import { conTenant, esUuid } from './db.ts';
 import { exigir } from './permisos.ts';
 import {
@@ -175,7 +176,7 @@ export async function emitirEnArca(s: SesionActiva, ventaId: string, d: Dependen
   exigir(s, 'ventas');
   if (!esUuid(ventaId)) throw new ErrorDeUsuario('La venta no existe');
   const env = d.env ?? process.env;
-  const f = d.fetch ?? fetch;
+  const f = d.fetch ?? fetchArca;
   const cfg = configArca(env);
   const clave = claveArca(env);
   if (!cfg || !clave) throw new ErrorDeUsuario('La facturación con ARCA no está habilitada en esta instalación');

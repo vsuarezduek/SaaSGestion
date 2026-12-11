@@ -36,7 +36,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<{
     listarCategorias(s).then((l) => l.filter((c) => c.activa).map((c) => ({ id: c.id, nombre: c.nombre }))).catch(() => []),
     obtenerEmpresa(s),
   ]);
-  const hora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const hora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Ventas</h1>
@@ -61,7 +61,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<{
         abiertoInicial={Boolean(p.q || p.todas)}
         verMas={!p.q && !p.todas && ventas.length >= 10}
         filas={ventas.map((v) => ({
-          id: v.id, numero: v.numero, fechaMs: v.fecha.getTime(), fecha: v.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }),
+          id: v.id, numero: v.numero, fechaMs: v.fecha.getTime(), fecha: v.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }),
           cliente: v.cliente, comprobante: ETIQUETAS[v.comprobante] ?? v.comprobante, cobro: v.cobro,
           total: (v.comprobante === 'nota_credito' ? -1 : 1) * aCentavos(v.total), totalTexto: `${v.comprobante === 'nota_credito' ? '−' : ''}${formatearPesos(aCentavos(v.total))}`,
           anulada: v.estado === 'anulada', editable: v.estado === 'cerrada' && v.comprobante !== 'nota_credito',

@@ -58,7 +58,7 @@ export default async function Arca() {
         {c && estado && (
           <p style={{ fontSize: 14 }}>
             Estado: <span style={{ color: estado.color, background: estado.fondo, borderRadius: 6, padding: '2px 8px', fontWeight: 600 }}>{estado.texto}</span>
-            {c.verificadoEn && <> · última verificación {c.verificadoEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}{c.ambiente === 'homologacion' ? ' (prueba)' : ''}</>}
+            {c.verificadoEn && <> · última verificación {c.verificadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })}{c.ambiente === 'homologacion' ? ' (prueba)' : ''}</>}
             {c.detalle && <><br />{c.detalle}</>}
           </p>
         )}

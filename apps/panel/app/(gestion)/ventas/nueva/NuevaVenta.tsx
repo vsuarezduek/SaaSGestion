@@ -149,7 +149,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
       versionRef.current = r.version!;
       setAbiertaId(r.id!);
       if (typeof window !== 'undefined') window.history.replaceState(null, '', `/ventas/nueva?abierta=${r.id}`);
-      setGuardado(`Guardada automáticamente · ${new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`);
+      setGuardado(`Guardada automáticamente · ${new Date().toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })}`);
       return true;
     });
     cola.current = tarea.catch(() => false);

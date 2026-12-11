@@ -13,7 +13,7 @@ export default async function Devolucion({ params }: { params: Promise<{ id: str
   const s = await sesionObligatoria();
   const d = await obtenerDevolucion(s, id);
   if (!d) notFound();
-  const hora = (f: Date) => f.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const hora = (f: Date) => f.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   return (
     <main style={{ maxWidth: 700, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Devolución de pago N° {d.numero}{d.estado === 'anulada' ? ' (anulada)' : ''}</h1>

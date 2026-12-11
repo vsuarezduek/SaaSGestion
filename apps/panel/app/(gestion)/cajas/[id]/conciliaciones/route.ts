@@ -6,7 +6,7 @@ import { sesionActual } from '../../../../../lib/sesion.ts';
 
 export const dynamic = 'force-dynamic';
 
-const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
 
 /** GET /cajas/:id/conciliaciones → historial de conciliaciones de la caja en CSV (D-048). Pide el permiso «descargar». */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {

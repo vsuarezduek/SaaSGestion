@@ -70,7 +70,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
   }
   grupos.sort((a, b) => (a.proveedorId === null ? 1 : b.proveedorId === null ? -1 : a.proveedor.localeCompare(b.proveedor, 'es')));
   const totalPendiente = grupos.reduce((n, g) => n + g.items.length, 0);
-  const cuando = (d: Date) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
+  const cuando = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
   const totalAlertas = alertas.negativos.length + alertas.bajoMinimo.length;
   const kpi: CSSProperties = { background: '#f0f8f5', borderRadius: 8, padding: '10px 12px' };

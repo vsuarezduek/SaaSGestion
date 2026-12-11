@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { cifrar, descifrar } from './correoCifrado.ts';
 import { ambienteArca, configArca, ErrorDeArca, pedirTicket, puntosDeVenta, TIPOS_COMPROBANTE, ultimoAutorizado, type AmbienteArca, type ConfigArca, type Ticket } from './arcaWs.ts';
+import { fetchArca } from './arcaHttp.ts';
 import { conTenant, sinTenant } from './db.ts';
 import { exigir } from './permisos.ts';
 import { primerError } from './validacion.ts';
@@ -85,7 +86,7 @@ export async function guardarArca(s: SesionActiva, entrada: unknown): Promise<vo
 }
 
 /** Ticket de acceso de la plataforma: el guardado si sigue vigente; si no, uno nuevo que se guarda cifrado para todos. */
-export async function ticketDeAcceso(cfg: ConfigArca, clave: Buffer, f: typeof fetch = fetch, ahora: Date = new Date()): Promise<Ticket> {
+export async function ticketDeAcceso(cfg: ConfigArca, clave: Buffer, f: typeof fetch = fetchArca, ahora: Date = new Date()): Promise<Ticket> {
   const aad = `arca:${cfg.ambiente}:wsfe:${cfg.cuit}`;
   const leer = () => sinTenant(async (c) => {
     const r = await c.query<{ cifrado: string; vence_en: Date }>('SELECT cifrado, vence_en FROM app.arca_ticket_leer($1, $2)', [cfg.ambiente, 'wsfe']);
@@ -126,7 +127,7 @@ export interface ResultadoVerificacion { ok: boolean; mensaje: string }
 export async function verificarArca(s: SesionActiva, opciones: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; ahora?: Date } = {}): Promise<ResultadoVerificacion> {
   exigir(s, 'ajustes');
   const env = opciones.env ?? process.env;
-  const f = opciones.fetch ?? fetch;
+  const f = opciones.fetch ?? fetchArca;
   const cfg = configArca(env);
   const clave = claveArca(env);
   if (!cfg || !clave) throw new ErrorDeUsuario('La facturación con ARCA todavía no está habilitada en esta instalación (falta el certificado de SaaS Gestión, ver docs/ARCA.md).');

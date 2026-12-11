@@ -32,7 +32,7 @@ export default async function Compras({ searchParams }: { searchParams: Promise<
     listarCompras(s, { q: p.q, limite: p.todas || p.q ? 100 : 10 }), listarComprasAbiertas(s),
     categoriasDeProveedor(s).catch(() => []), // para el alta rápida de proveedor; sin permiso, va sin sugerencias
   ]);
-  const hora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const hora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Compras</h1>
@@ -60,7 +60,7 @@ export default async function Compras({ searchParams }: { searchParams: Promise<
         abiertoInicial={Boolean(p.q || p.todas)}
         verMas={!p.q && !p.todas && compras.length >= 10}
         filas={compras.map((c) => ({
-          id: c.id, numero: c.numero, fechaMs: c.fecha.getTime(), fecha: c.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }),
+          id: c.id, numero: c.numero, fechaMs: c.fecha.getTime(), fecha: c.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }),
           proveedor: c.proveedor, comprobante: ETIQUETAS[c.comprobante] ?? c.comprobante, categoria: c.categoria, pago: c.pago,
           total: aCentavos(c.total), totalTexto: formatearPesos(aCentavos(c.total)), anulada: c.estado === 'anulada', editable: c.estado === 'cerrada',
         }))}

@@ -21,7 +21,7 @@ export default async function Compra({ params }: { params: Promise<{ id: string 
   const conexion = await obtenerConexion(s);
   const proveedor = conexion ? await obtenerProveedor(s, c.proveedorId).catch(() => null) : null;
   const $ = (n: string) => formatearPesos(aCentavos(n));
-  const hora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const hora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
   const esFactura = c.comprobante === 'factura_a' || c.comprobante === 'factura_b';
   return (

@@ -14,7 +14,7 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
   const r = await obtenerRecibo(s, id);
   if (!r) notFound();
   const $ = (n: string) => formatearPesos(aCentavos(n));
-  const hora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const hora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   return (
     <main style={{ maxWidth: 700, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Recibo N° {r.numero}{r.estado === 'anulado' ? ' (anulado)' : ''}</h1>

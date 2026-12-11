@@ -2,6 +2,7 @@
 // SaaS Gestión se autentica con SU certificado; cada comercio le delega el servicio «Facturación electrónica»
 // y las consultas van a nombre del CUIT del comercio (campo Auth.Cuit). Sin delegación, ARCA responde el error 600.
 import { firmarCms } from './arcaCms.ts';
+import { fetchArca } from './arcaHttp.ts';
 
 export type AmbienteArca = 'homologacion' | 'produccion';
 
@@ -75,7 +76,7 @@ export function armarTra(servicio: string, ahora: Date = new Date()): string {
 export interface Ticket { token: string; sign: string; vence: Date }
 
 /** Pide un ticket de acceso al WSAA. Vale unas 12 horas y hay que reutilizarlo: ARCA rechaza pedir otro mientras haya uno vigente. */
-export async function pedirTicket(cfg: ConfigArca, servicio = 'wsfe', f: typeof fetch = fetch, ahora: Date = new Date()): Promise<Ticket> {
+export async function pedirTicket(cfg: ConfigArca, servicio = 'wsfe', f: typeof fetch = fetchArca, ahora: Date = new Date()): Promise<Ticket> {
   const cms = firmarCms(Buffer.from(armarTra(servicio, ahora), 'utf8'), cfg.cert, cfg.clave, ahora).toString('base64');
   const sobre = '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:wsaa="http://wsaa.view.sua.dvadac.desein.afip.gov">'
     + `<soapenv:Header/><soapenv:Body><wsaa:loginCms><wsaa:in0>${cms}</wsaa:in0></wsaa:loginCms></soapenv:Body></soapenv:Envelope>`;
@@ -94,12 +95,22 @@ export async function pedirTicket(cfg: ConfigArca, servicio = 'wsfe', f: typeof 
   return { token, sign, vence: new Date(vence) };
 }
 
+/** Un dato técnico corto del corte (código o motivo de TLS), para poder diagnosticarlo desde la pantalla. */
+export function causaDeRed(e: unknown): string {
+  const x = e as { code?: unknown; reason?: unknown; name?: unknown; cause?: { code?: unknown; reason?: unknown } } | null;
+  const partes = [x?.code, x?.reason, x?.cause?.code, x?.cause?.reason].filter((v): v is string => typeof v === 'string' && v.length > 0);
+  if (!partes.length && x?.name === 'TimeoutError') partes.push('sin respuesta en 20 segundos');
+  return [...new Set(partes)].join(', ').slice(0, 120);
+}
+
 async function llamar(f: typeof fetch, url: string, accion: string, sobre: string): Promise<string> {
   let r: Response;
   try {
     r = await f(url, { method: 'POST', headers: { 'content-type': 'text/xml; charset=utf-8', SOAPAction: accion }, body: sobre, signal: AbortSignal.timeout(20_000) });
-  } catch {
-    throw new ErrorDeArca('No se pudo comunicar con ARCA. Puede estar fuera de servicio: probá de nuevo en un rato.', 'red');
+  } catch (e) {
+    const causa = causaDeRed(e);
+    console.error('ARCA: falló la conexión con', url, e);
+    throw new ErrorDeArca(`No se pudo comunicar con ARCA${causa ? ` (${causa})` : ''}. Puede estar fuera de servicio: probá de nuevo en un rato.`, 'red');
   }
   const texto = await r.text();
   if (!r.ok && !/faultstring/.test(texto)) throw new ErrorDeArca(`ARCA respondió con un error (${r.status}). Probá de nuevo en un rato.`, 'http');
@@ -125,7 +136,7 @@ function errorDeConsulta(es: ErrorWsfe[]): ErrorDeArca {
   return new ErrorDeArca(`ARCA respondió: ${e.mensaje} (código ${e.codigo})`, String(e.codigo));
 }
 
-async function wsfe(cfg: ConfigArca, ticket: Ticket, cuit: string, metodo: string, extra = '', f: typeof fetch = fetch): Promise<string> {
+async function wsfe(cfg: ConfigArca, ticket: Ticket, cuit: string, metodo: string, extra = '', f: typeof fetch = fetchArca): Promise<string> {
   const sobre = '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="http://ar.gov.afip.dif.FEV1/"><soap:Body>'
     + `<ar:${metodo}><ar:Auth><ar:Token>${escXml(ticket.token)}</ar:Token><ar:Sign>${escXml(ticket.sign)}</ar:Sign><ar:Cuit>${escXml(cuit)}</ar:Cuit></ar:Auth>${extra}</ar:${metodo}>`
     + '</soap:Body></soap:Envelope>';
@@ -136,7 +147,7 @@ async function wsfe(cfg: ConfigArca, ticket: Ticket, cuit: string, metodo: strin
 }
 
 /** Puntos de venta habilitados para web services del CUIT. «Sin resultados» (602) es una lista vacía, no un error. */
-export async function puntosDeVenta(cfg: ConfigArca, ticket: Ticket, cuit: string, f: typeof fetch = fetch): Promise<PuntoDeVentaArca[]> {
+export async function puntosDeVenta(cfg: ConfigArca, ticket: Ticket, cuit: string, f: typeof fetch = fetchArca): Promise<PuntoDeVentaArca[]> {
   const r = await wsfe(cfg, ticket, cuit, 'FEParamGetPtosVenta', '', f);
   const es = errores(r).filter((e) => e.codigo !== 602);
   if (es.length) throw errorDeConsulta(es);
@@ -150,7 +161,7 @@ export async function puntosDeVenta(cfg: ConfigArca, ticket: Ticket, cuit: strin
 export const TIPOS_COMPROBANTE = { factura_a: 1, nota_credito_a: 3, factura_b: 6, nota_credito_b: 8, factura_c: 11, nota_credito_c: 13 } as const;
 
 /** Último número autorizado de un tipo de comprobante en el punto de venta (0 si todavía no se emitió ninguno). */
-export async function ultimoAutorizado(cfg: ConfigArca, ticket: Ticket, cuit: string, puntoVenta: number, tipo: number, f: typeof fetch = fetch): Promise<number> {
+export async function ultimoAutorizado(cfg: ConfigArca, ticket: Ticket, cuit: string, puntoVenta: number, tipo: number, f: typeof fetch = fetchArca): Promise<number> {
   const r = await wsfe(cfg, ticket, cuit, 'FECompUltimoAutorizado', `<ar:PtoVta>${puntoVenta}</ar:PtoVta><ar:CbteTipo>${tipo}</ar:CbteTipo>`, f);
   const es = errores(r);
   if (es.length) throw errorDeConsulta(es);
@@ -191,7 +202,7 @@ export function cuerpoCae(p: PedidoCae): string {
 }
 
 /** Pide el CAE de un comprobante. Un rechazo de ARCA vuelve como resultado 'R' con sus motivos (no es una excepción). */
-export async function solicitarCae(cfg: ConfigArca, ticket: Ticket, cuit: string, p: PedidoCae, f: typeof fetch = fetch): Promise<RespuestaCae> {
+export async function solicitarCae(cfg: ConfigArca, ticket: Ticket, cuit: string, p: PedidoCae, f: typeof fetch = fetchArca): Promise<RespuestaCae> {
   const r = await wsfe(cfg, ticket, cuit, 'FECAESolicitar', cuerpoCae(p), f);
   const det = etiqueta(r, 'FECAEDetResponse');
   const motivos = [
@@ -213,7 +224,7 @@ export async function solicitarCae(cfg: ConfigArca, ticket: Ticket, cuit: string
 export interface ComprobanteConsultado { cae: string; vence: string; total: string; docNro: string; fecha: string }
 
 /** Busca un comprobante ya autorizado (para no repetirlo si un pedido anterior se cortó). null si ARCA no lo tiene. */
-export async function consultarComprobante(cfg: ConfigArca, ticket: Ticket, cuit: string, puntoVenta: number, tipo: number, numero: number, f: typeof fetch = fetch): Promise<ComprobanteConsultado | null> {
+export async function consultarComprobante(cfg: ConfigArca, ticket: Ticket, cuit: string, puntoVenta: number, tipo: number, numero: number, f: typeof fetch = fetchArca): Promise<ComprobanteConsultado | null> {
   const r = await wsfe(cfg, ticket, cuit, 'FECompConsultar', `<ar:FeCompConsReq><ar:CbteTipo>${tipo}</ar:CbteTipo><ar:CbteNro>${numero}</ar:CbteNro><ar:PtoVta>${puntoVenta}</ar:PtoVta></ar:FeCompConsReq>`, f);
   const es = errores(r);
   if (es.some((e) => e.codigo === 602)) return null;

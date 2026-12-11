@@ -14,7 +14,7 @@ export default async function OrdenPago({ params }: { params: Promise<{ id: stri
   const o = await obtenerOrdenPago(s, id);
   if (!o) notFound();
   const $ = (n: string) => formatearPesos(aCentavos(n));
-  const hora = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const hora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   return (
     <main style={{ maxWidth: 700, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Orden de pago N° {o.numero}{o.estado === 'anulada' ? ' (anulada)' : ''}</h1>

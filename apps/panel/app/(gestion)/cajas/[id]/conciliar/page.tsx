@@ -9,7 +9,7 @@ import Conciliar from './Conciliar.tsx';
 
 export const dynamic = 'force-dynamic';
 
-const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
+const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
 
 /** Conciliación de una caja digital (D-048): movimientos pendientes para tildar, lo acreditado y el historial. */
 export default async function ConciliarCaja({ params }: { params: Promise<{ id: string }> }) {

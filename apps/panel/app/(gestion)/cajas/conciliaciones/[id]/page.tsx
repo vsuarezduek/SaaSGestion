@@ -8,7 +8,7 @@ import Deshacer from './Deshacer.tsx';
 
 export const dynamic = 'force-dynamic';
 
-const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
+const fecha = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
 
 export default async function DetalleConciliacion({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

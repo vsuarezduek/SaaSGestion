@@ -30,7 +30,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
       {avisos && <div style={{ ...aviso, background: '#fff4cc', color: '#8a6d00' }}>⚠ Stock negativo: {avisos}</div>}
       {v.estado === 'anulada' && (
         <div style={{ ...aviso, background: '#fbeae0', color: '#b4571a' }}>
-          Venta anulada{v.anuladaEn ? ` el ${v.anuladaEn.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}` : ''}{v.motivoAnulacion ? ` · Motivo: ${v.motivoAnulacion}` : ''}. Sus movimientos de caja, stock y cuenta corriente fueron revertidos.
+          Venta anulada{v.anuladaEn ? ` el ${v.anuladaEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })}` : ''}{v.motivoAnulacion ? ` · Motivo: ${v.motivoAnulacion}` : ''}. Sus movimientos de caja, stock y cuenta corriente fueron revertidos.
         </div>
       )}
       {esNota && v.origen && (
@@ -41,7 +41,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
       )}
       <div style={tarjeta}>
         <div><b>Cliente:</b> <Link href={`/clientes/${v.clienteId}`} style={{ color: '#1c9764' }}>{v.cliente}</Link></div>
-        <div><b>Fecha:</b> {v.fecha.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</div>
+        <div><b>Fecha:</b> {v.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })}</div>
         <div><b>Comprobante:</b> {ETIQUETAS[v.comprobante] ?? v.comprobante}{v.nroComprobante ? ` N° ${v.nroComprobante}` : ''}</div>
         {v.pagos.length > 1
           ? v.pagos.map((p, i) => (

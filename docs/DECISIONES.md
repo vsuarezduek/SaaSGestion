@@ -547,3 +547,11 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Versiones:** el texto vive en `apps/panel/lib/terminos.ts`. Cambiar el fondo exige una versión nueva (`TERMINOS_VERSION`, fecha AAAA-MM-DD).
 - **Pendiente:** revisión legal; pedir aceptación a los comercios ya creados (Mística incluida) y a cada versión nueva al ingresar; plazo de la prueba; botones de baja y de arrepentimiento en el sitio cuando haya cobro (normativa de contratación a distancia).
 - **Tests:** `apps/panel/test/altaPrueba.test.ts` (constancia con versión y administrador, rechazo con versión vieja o sin aceptar, solo agregar, aislamiento y contenido mínimo del texto).
+
+## D-070 · Conexión con ARCA tolerante a su TLS, y horas en formato de 24 h
+- **Estado:** Aceptada (11/12, primera verificación real de Mística en producción: «No se pudo comunicar con ARCA»).
+- **TLS de ARCA:** los servidores de ARCA negocian parámetros Diffie-Hellman que OpenSSL 3 rechaza con su nivel de seguridad por defecto («dh key too small»). Las llamadas a ARCA usan su propio agente HTTPS (`lib/arcaHttp.ts`) con `DEFAULT@SECLEVEL=1` y TLS 1.2 como mínimo, solo para ARCA; el resto del sistema no cambia.
+- **Diagnóstico:** si la conexión se corta, el mensaje suma un dato técnico corto (código o motivo) y el error completo queda en el log del servidor.
+- **Ajustes → ARCA:** al guardar o verificar, la página se vuelve a leer y aparece «Verificar conexión» sin salir y volver a entrar.
+- **Horas:** el ICU actual formatea `es-AR` en 12 h sin «a. m./p. m.» (13:14 salía «01:14»). Todas las fechas con hora usan `hourCycle: 'h23'`.
+- **Tests:** `apps/panel/test/arcaPuro.test.ts` (dato técnico del corte). El agente se probó a mano contra un servidor con DH de 1024 bits: `fetch` común falla con `dh key too small` y el de ARCA conecta.

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const gris = { fontSize: 12, color: '#5c6d66' } as const;
 const fila = { display: 'flex', gap: 10, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #d3e6de' } as const;
 const chip = (abierta: boolean) => ({ fontSize: 12, padding: '2px 8px', borderRadius: 999, background: abierta ? '#d9f1e6' : '#eef1f0', color: abierta ? '#1c9764' : '#5c6d66', fontWeight: 600 });
-const fecha = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fecha = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Cajas como en el prototipo: la lista con su estado y saldo, «Movimientos de caja de los usuarios» (desplegable, abierto)

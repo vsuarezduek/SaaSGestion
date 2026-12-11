@@ -14,7 +14,7 @@ export default async function EditarUsuario({ params }: { params: Promise<{ id: 
   const s = await sesionObligatoria();
   const [u, cajas, act] = await Promise.all([obtenerUsuario(s, id), listarCajas(s), actividadDeUsuario(s, id)]);
   if (!u || !act) notFound();
-  const cuando = (d: Date) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
+  const cuando = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', padding: 24 }}>
       <p style={{ margin: 0 }}><Link href="/ajustes/usuarios" style={{ color: '#1c9764' }}>← Usuarios</Link></p>
