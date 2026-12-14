@@ -606,6 +606,7 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
   - La alícuota de cada producto se sigue usando para los comprobantes (IVA discriminado en facturas).
 - **Ajuste único al activar:** la pantalla lista los productos activos con IVA y costo, agrupados por proveedor, con el costo con IVA al lado; de entrada tilda los que tienen su **última compra con factura A o B**, y se pueden tildar proveedores enteros (el historial de compras del prototipo no se migró, así que lo cargado antes de la puesta en marcha se elige a mano). Al confirmar, en una sola transacción: suma el IVA al costo de los tildados (historial del producto con origen «masiva»), marca el comercio y queda en auditoría. No se puede activar dos veces (no suma el IVA dos veces). Desactivar no revierte costos.
 - **No cambia:** los productos con receta toman el costo de sus ingredientes al «Aplicar costo»; si un insumo subió por el ajuste, conviene volver a aplicar el costo de la receta.
+- **Producción:** las migraciones 0040 a 0043 se aplicaron a mano en la rama main de Neon el 14/12, antes del deploy (SQL en los archivos del proyecto, `lote-correcciones/aplicar-0040-0043/`).
 - **Tests:** `packages/dominio/test/ivaEnCosto.test.ts` y `apps/panel/test/ivaEnCosto.test.ts` (propuesta por última compra, permisos y aislamiento, ajuste sin tocar precios y una sola vez, compras A/B/remito, mantener utilidad, rentabilidad, desactivar).
 
 ## D-075 · Revendedor solo en clientes que lo permiten (14/12)
