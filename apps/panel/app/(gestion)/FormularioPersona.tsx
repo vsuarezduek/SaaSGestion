@@ -9,6 +9,8 @@ export interface Persona {
   condicionIva: string; categoriaId: string; contacto: string; categoria: string; activo: boolean; esConsumidorFinal: boolean;
   /** Solo proveedores (D-047): vende por nosotros y cobra este % de comisión. */
   esRevendedor?: boolean; comisionRevendedorPct?: string;
+  /** Cliente: permite cargar un revendedor en sus ventas (D-075). */
+  permiteRevendedor?: boolean;
 }
 interface Props {
   tipo: 'cliente' | 'proveedor';
@@ -43,7 +45,7 @@ export default function FormularioPersona({ tipo, inicial, categorias = [], cate
       setMsg(null);
       const comunes = { nombre: d.nombre, telefono: d.telefono, email: d.email, domicilio: d.domicilio, localidad: d.localidad, cuit: d.cuit };
       const datos = tipo === 'cliente'
-        ? { ...comunes, categoriaId: d.categoriaId || null, condicionIva: d.condicionIva || 'consumidor_final' }
+        ? { ...comunes, categoriaId: d.categoriaId || null, condicionIva: d.condicionIva || 'consumidor_final', permiteRevendedor: !!d.permiteRevendedor }
         : {
             ...comunes, contacto: d.contacto, categoria: d.categoria, condicionIva: d.condicionIva || null,
             esRevendedor: !!d.esRevendedor, comisionRevendedorPct: d.esRevendedor ? Number(String(d.comisionRevendedorPct ?? '0').replace(',', '.')) : 0,
@@ -108,6 +110,12 @@ export default function FormularioPersona({ tipo, inicial, categorias = [], cate
           </select>
         </label>
       </div>
+      {tipo === 'cliente' && (
+        <label style={{ ...etiqueta, display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'inherit' }}>
+          <input type="checkbox" checked={!!d.permiteRevendedor} onChange={(e) => set('permiteRevendedor', e.target.checked)} />
+          Permite revendedor (en sus ventas se puede cargar un revendedor)
+        </label>
+      )}
       {tipo === 'proveedor' && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <label style={{ ...etiqueta, flex: '1 1 200px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'inherit' }}>

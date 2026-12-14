@@ -54,6 +54,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         ['Descuento automático', cat?.descuento ? `${cat.descuento}% sobre cada venta` : 'Sin descuento'],
         ['Cuenta corriente', cat?.cuentaCorriente ? 'Habilitada' : 'No habilitada'],
         ['Vende a costo', cat?.ventaACosto ? 'Sí' : 'No'],
+        ['Permite revendedor', c.permiteRevendedor ? 'Sí' : 'No'],
       ] as [string, string][],
     },
     { titulo: 'Actividad', filas: [['Cliente desde', fechaCorta(perfil.desde)], ['Última compra', fechaCorta(perfil.ultima)], ['Compras realizadas', String(perfil.operaciones)], ['Saldo de cuenta corriente', saldoTexto]] as [string, string][] },
@@ -65,7 +66,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
       <div style={{ marginTop: 10 }} />
       <FichaPersona
         tipo="cliente" categorias={cats.filter((x) => x.activa || x.id === c.categoriaId)} grupos={grupos}
-        persona={{ id: c.id, nombre: c.nombre, telefono: c.telefono ?? '', email: c.email ?? '', domicilio: c.domicilio ?? '', localidad: c.localidad ?? '', cuit: c.cuit ?? '', condicionIva: c.condicionIva, categoriaId: c.categoriaId ?? '', contacto: '', categoria: '', activo: c.activo, esConsumidorFinal: c.esConsumidorFinal }}
+        persona={{ id: c.id, nombre: c.nombre, telefono: c.telefono ?? '', email: c.email ?? '', domicilio: c.domicilio ?? '', localidad: c.localidad ?? '', cuit: c.cuit ?? '', condicionIva: c.condicionIva, categoriaId: c.categoriaId ?? '', contacto: '', categoria: '', activo: c.activo, esConsumidorFinal: c.esConsumidorFinal, permiteRevendedor: c.permiteRevendedor }}
       >
         {c.activo && <Link href={`/ventas/nueva?cliente=${c.id}`} style={{ ...boton, ...igual }}>+ Venta</Link>}
         {c.activo && <Link href={`/ventas/nota-de-credito/nueva?cliente=${c.id}`} style={enlace}>+ Nota de crédito</Link>}

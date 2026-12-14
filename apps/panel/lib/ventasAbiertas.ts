@@ -5,7 +5,7 @@ import { conTenant } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaBorrador, primerError, type Borrador } from './validacion.ts';
 import { normalizarImporte } from '../../../packages/dominio/src/index.ts';
-import type { ClienteParaVenta } from './ventas.ts';
+import { aClienteParaVenta, type ClienteParaVenta } from './ventas.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,14 +62,14 @@ export async function obtenerAbierta(s: SesionActiva, id: string): Promise<Venta
     const datos = esquemaBorrador.safeParse(f.datos);
     if (!datos.success) return null;
     const cl = await c.query(
-      `SELECT c.id, c.nombre, c.es_consumidor_final, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
+      `SELECT c.id, c.nombre, c.es_consumidor_final, c.permite_revendedor, k.nombre AS categoria, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
               COALESCE((SELECT sum(m.importe) FROM cuenta_corriente_movimientos m WHERE m.cliente_id = c.id), 0)::numeric(14,2)::text AS saldo
          FROM clientes c LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id WHERE c.id = $1`, [datos.data.clienteId]);
     const x = cl.rows[0];
     if (!x) return null;
     return {
       id: f.id, version: f.version, datos: datos.data,
-      cliente: { id: x.id, nombre: x.nombre, saldo: x.saldo, listaId: x.lista_id, descuento: Number(x.descuento), cuentaCorriente: x.cc && !x.es_consumidor_final, esConsumidorFinal: x.es_consumidor_final },
+      cliente: aClienteParaVenta(x),
     };
   });
 }

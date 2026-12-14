@@ -8,7 +8,7 @@ import type { Borrador } from '../../../../lib/validacion.ts';
 import ModalNuevoCliente from '../../ModalNuevoCliente.tsx';
 import { buscarClientesAccion, buscarProductosAccion, cerrarVentaAccion, descartarAbiertaAccion, guardarAbiertaAccion } from '../acciones.ts';
 
-interface Cliente { id: string; nombre: string; saldo: string; listaId: string | null; descuento: number; cuentaCorriente: boolean; esConsumidorFinal: boolean }
+interface Cliente { id: string; nombre: string; saldo: string; listaId: string | null; descuento: number; cuentaCorriente: boolean; esConsumidorFinal: boolean; categoria?: string | null; permiteRevendedor?: boolean }
 interface Producto { id: string; nombre: string; codigo: string | null; unidad: string; precio: string; iva: number; stock: string }
 interface Renglon { clave: number; productoId: string | null; descripcion: string; cantidad: string; precio: string; descuentoPct: string; iva: number; stock: string | null }
 interface Props {
@@ -69,6 +69,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [importe2, setImporte2] = useState(ini?.pago2Importe ?? '');
   const [revId, setRevId] = useState(ini?.revendedorId ?? '');
   const [revPct, setRevPct] = useState(ini?.revendedorPct ?? '');
+  const [verRevendedor, setVerRevendedor] = useState(Boolean(ini?.revendedorId));
   const [nota, setNota] = useState(ini?.nota ?? '');
   const [esPedido, setEsPedido] = useState(ini?.pedido ?? false);
   const [entrega] = useState(ini?.entrega ?? ''); // ya no se edita desde la venta; se conserva si venía de un pedido
@@ -204,6 +205,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
     setDescTotal(String(c.descuento || 0));
     setModoDesc('pct');
     if (!c.cuentaCorriente && cobroTipo === 'cuenta_corriente') setCobroTipo('caja');
+    if (!c.permiteRevendedor) { setRevId(''); setRevPct(''); setVerRevendedor(false); }
   };
   const buscarProducto = async (q: string) => {
     setBusquedaProd(q);
@@ -431,11 +433,17 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
             </>
           )}
         </div>
-        {(revendedores.length > 0 || revId) && (
+        {/* Revendedor (D-075): un botón, solo si el cliente lo permite (o si la venta ya lo traía). */}
+        {!verRevendedor && revendedores.length > 0 && cliente.permiteRevendedor && (
+          <div style={{ marginTop: 12 }}>
+            <button type="button" style={botonSecundario} onClick={() => setVerRevendedor(true)}>+ Revendedor</button>
+          </div>
+        )}
+        {verRevendedor && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', marginTop: 12 }}>
             <label style={{ ...etiqueta, flex: '1 1 220px', marginBottom: 0 }}>Revendedor
               <select style={campo} value={revId} onChange={(e) => { setRevId(e.target.value); const r = revendedores.find((x) => x.id === e.target.value); setRevPct(r ? String(Number(r.pct)) : ''); }}>
-                <option value="">Sin revendedor</option>
+                <option value="">Elegir revendedor…</option>
                 {revendedores.map((r) => (<option key={r.id} value={r.id}>{r.nombre} ({Number(r.pct)}%)</option>))}
                 {revId && !revendedores.some((r) => r.id === revId) && <option value={revId}>Revendedor archivado</option>}
               </select>
@@ -451,6 +459,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
                 {cobroTipo === 'cuenta_corriente' ? ' · se acredita según Ajustes → Revendedores' : ''}
               </div>
             )}
+            <button type="button" style={{ background: 'none', border: 0, padding: 0, color: '#1c9764', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', fontSize: 13 }}
+              onClick={() => { setRevId(''); setRevPct(''); setVerRevendedor(false); }}>Quitar revendedor</button>
           </div>
         )}
         <div style={{ marginTop: 14 }}>
