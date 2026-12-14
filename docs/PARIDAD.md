@@ -155,7 +155,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | 13 | **Listas para distribuidores**: precio por kg en productos por peso, teléfono al pie, columnas rubro/proveedor/costo | ✅ | D-059. Opción «Para distribuidores» en la lista de precios; columnas rubro, proveedor y costo (solo administrador) |
 | 14 | Filtro por **tipo de producto** en Productos | ⬜ | |
 | 15 | Movimiento de caja: otra punta de la transferencia; editar ambas puntas; pasar un movimiento a otra caja | ⬜ | En el sistema real, con movimientos inversos |
-| 16 | Atrás / Adelante con Alt + ← / → | 🟡 | El navegador lo hace; verificar pantallas con estado |
+| 16 | Atrás / Adelante con Alt + ← / → | ✅ | D-080. Botones ← → en la barra (usan el historial del navegador; se deshabilitan si no hay adónde ir) |
 | 17 | **«Preguntale a la IA»** en el Inicio (solo lectura, con permisos del usuario) | ⬜ | ⚠️ Usa la API de Claude (servicio pago) |
 
 ## Más allá del prototipo (Etapa 2: SaaS)
@@ -165,3 +165,10 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | **Prueba gratuita**: alta de comercio desde la página, con ingreso automático y bienvenida | 🟡 | D-060. Abierta en staging/Preview; en producción falta aplicar la migración 0034 y poner `PRUEBA_GRATUITA=activa`. Sin vencimiento ni cobro todavía |
 | **Términos y condiciones**: página pública `/terminos`, aceptación obligatoria en el alta de prueba con constancia (versión, administrador, fecha, hash de IP) | 🟡 | D-069. Migración 0038. Falta: revisión de un abogado, pedir aceptación a los comercios ya creados y a cada versión nueva, y botones de baja y arrepentimiento cuando haya planes pagos |
 | **Sumar los datos de otro gestor** a un comercio que ya opera (insumos, costos, precios, recetas, clientes con saldo y notas) | ✅ | D-073. `scripts/sumar-carpeta.ts`; se usó para pasar la producción de Primal a Mística |
+| **IVA como costo** (Ajustes → Precios e IVA): el precio no suma IVA, las compras con factura A o B dejan el costo con IVA, ajuste único de costos al activarlo | ✅ | D-074. Migración 0040 |
+| Cliente con **«Permite revendedor»**; en la venta, el revendedor es un botón y solo para esos clientes | ✅ | D-075. Migración 0041 |
+| **Pedidos de clientes en el Inicio, ordenados por prioridad** (▲▼); «Guardar como pedido» lleva al Inicio | ✅ | D-076. Migración 0042 |
+| **Lista de producción** en el Inicio: elaborados bajo el mínimo o comprometidos en pedidos, agregados a mano, orden ▲▼ y «Elaborar» | ✅ | D-077. Migración 0043 |
+| Guardar un producto o una ficha **sin volver a cargar la pantalla**; el alta de producto queda lista para el siguiente | ✅ | D-078 |
+| **Encabezado de la venta** con el cliente grande y lápiz para editar; **top 5 del cliente** con «+» | ✅ | D-079 |
+| Frase del día arriba a la derecha, en la barra | ✅ | D-080 |

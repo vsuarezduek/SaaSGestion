@@ -595,3 +595,52 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Si Mística activa los costos fijos** del sistema, se suman también a estos productos, encima del fijo de Primal que ya va en la receta.
 - **Ensayo:** sobre una copia anonimizada de Mística (datos del 25/11) los 12 costos de receta coinciden con el gestor de Primal y la segunda corrida no cambia nada.
 - **Tests:** `apps/panel/test/sumarCarpeta.test.ts` (código inexistente frena sin guardar, simulación, código automático, costo y precio, receta, saldo nuevo y sumado, notas, aislamiento por comercio, segunda corrida sin cambios).
+
+## D-074 · IVA como costo, por comercio (14/12)
+- **Estado:** Aceptada (OK del dueño: «Sí, como lo propusiste»; la factura B va igual que la A). Migración aditiva 0040.
+- **Contexto:** el precio se calculaba como costo × (1 + utilidad) × (1 + IVA). Un comercio que no toma el IVA de sus compras como crédito fiscal (Mística) paga ese IVA como un costo más.
+- **Decisión:** ajuste por comercio en **Ajustes → Precios e IVA** (`empresa.iva_en_costo`), apagado por defecto (un responsable inscripto sigue como antes). Activado:
+  - El precio es costo × (1 + utilidad): la utilidad se calcula y se muestra sin IVA. **Los precios guardados no cambian**; como la utilidad no se guarda, la que se ve sube sola.
+  - Una compra con **factura A o B** deja en el producto el costo con el IVA integrado (`costoConIva`, redondeo mitad hacia arriba al centavo). En «Nueva compra», el costo sugerido de un renglón de factura A/B es el costo sin IVA (y se convierte al cambiar el comprobante), así el IVA no se suma dos veces.
+  - Rentabilidad de Estadísticas = precio cobrado − costo actual (sin descontar IVA).
+  - La alícuota de cada producto se sigue usando para los comprobantes (IVA discriminado en facturas).
+- **Ajuste único al activar:** la pantalla lista los productos activos con IVA y costo, agrupados por proveedor, con el costo con IVA al lado; de entrada tilda los que tienen su **última compra con factura A o B**, y se pueden tildar proveedores enteros (el historial de compras del prototipo no se migró, así que lo cargado antes de la puesta en marcha se elige a mano). Al confirmar, en una sola transacción: suma el IVA al costo de los tildados (historial del producto con origen «masiva»), marca el comercio y queda en auditoría. No se puede activar dos veces (no suma el IVA dos veces). Desactivar no revierte costos.
+- **No cambia:** los productos con receta toman el costo de sus ingredientes al «Aplicar costo»; si un insumo subió por el ajuste, conviene volver a aplicar el costo de la receta.
+- **Tests:** `packages/dominio/test/ivaEnCosto.test.ts` y `apps/panel/test/ivaEnCosto.test.ts` (propuesta por última compra, permisos y aislamiento, ajuste sin tocar precios y una sola vez, compras A/B/remito, mantener utilidad, rentabilidad, desactivar).
+
+## D-075 · Revendedor solo en clientes que lo permiten (14/12)
+- **Estado:** Aceptada. Migración aditiva 0041 (`clientes.permite_revendedor`, arranca en «no» para todos, como eligió el dueño).
+- En la ficha del cliente, «Permite revendedor». En la venta, el revendedor deja de estar siempre a la vista: es un botón «+ Revendedor» que aparece solo para esos clientes (con «Quitar revendedor»). Al cambiar a un cliente que no lo permite, se quita.
+- El servidor rechaza una venta con revendedor a un cliente sin el tilde, salvo al **editar** una venta que ya lo tenía (para no trabar correcciones de ventas viejas). La comisión no cambia.
+- Un alta o edición rápida del cliente que no manda el dato lo conserva.
+- **Tests:** `apps/panel/test/revendedores.test.ts`.
+
+## D-076 · Pedidos de clientes en el Inicio, por prioridad (14/12)
+- **Estado:** Aceptada. Migración aditiva 0042 (`ventas_abiertas.prioridad`; los pedidos pendientes que ya existían toman el orden de antes).
+- **Error corregido:** «Guardar como pedido» a veces grababa una venta abierta común (no aparecía en «Pedidos de clientes»): un render intermedio, por ejemplo el de un guardado automático en curso, volvía a dejar el borrador con `pedido: false` antes de enviarlo. Ahora el guardado recibe `pedido: true` explícito. Después de guardar va al Inicio.
+- Los pedidos se muestran en el orden de prioridad (abierto si hay alguno); ▲▼ los cambia de lugar al instante y lo guarda sin recargar. El servidor renumera 1..n. Los nuevos van al final; guardarlo de nuevo no le cambia el lugar; si deja de ser pedido, pierde la prioridad.
+- **Tests:** `apps/panel/test/ventasAbiertas.test.ts`.
+
+## D-077 · Lista de producción en el Inicio (14/12)
+- **Estado:** Aceptada. Migración aditiva 0043 (`produccion_lista`: orden y lo agregado a mano; con RLS).
+- Muestra los productos **con receta** que hay que elaborar (incluye los de Primal, D-073), calculado al vuelo (`faltaProducir`, en milésimas): disponible = stock − lo comprometido en pedidos pendientes; si queda bajo el mínimo se produce hasta el ideal (o el mínimo); sin mínimo, lo que falta para cubrir los pedidos. Lo agregado a mano se suma aparte.
+- ▲▼ reordena (sin recargar), «Agregar a mano» con cantidad, «Quitar» lo agregado a mano, y «Elaborar» registra la elaboración de siempre desde el Inicio (mueve stock con su libro). Lo elaborado descuenta lo agregado a mano.
+- La ven todos los roles (sección Productos, incluida cocina).
+- **Tests:** `packages/dominio/test/produccion.test.ts` y `apps/panel/test/produccion.test.ts`.
+
+## D-078 · Guardar sin volver a cargar la pantalla (14/12)
+- **Estado:** Aceptada. Sin migraciones.
+- Al guardar la ficha de un producto, cliente o proveedor, la acción ya devuelve la página actualizada (`revalidatePath` de esa ficha): se sacó el `router.refresh()` que la pedía otra vez (eran dos viajes por guardado).
+- **Alta de producto:** ya no vuelve al listado. Queda en «Nuevo producto» con el aviso «Se creó…» (link a la ficha) y el formulario listo para el siguiente, conservando rubro, tipo, unidad, IVA y proveedor.
+- Reordenar pedidos y producción cambia la pantalla al instante y guarda sin recargar.
+
+## D-079 · Encabezado de la venta y top 5 del cliente (14/12)
+- **Estado:** Aceptada. Sin migraciones.
+- El cliente se ve grande (título de la venta) con su categoría, saldo y descuento; comprobante, lista y fecha quedan como texto. «✎ Editar» (o tocar el nombre) abre una ventana con cliente, comprobante, N° de factura, lista y fecha.
+- **Top 5:** «Lo que más lleva este cliente»: los 5 productos con más unidades en sus ventas cerradas (las anuladas no cuentan, las notas de crédito restan), solo los que se siguen vendiendo, con el precio de la lista elegida; «+» los agrega. No se muestra para Consumidor Final.
+- **Tests:** `apps/panel/test/frecuentesCliente.test.ts`.
+
+## D-080 · Atrás / adelante y frase en la barra (14/12)
+- **Estado:** Aceptada. Sin migraciones.
+- Botones ← → en la barra de arriba: usan el historial del navegador (como Alt + ← / →) y se deshabilitan si no hay adónde ir (cada entrada del historial lleva su número).
+- La frase del día pasa del pie del Inicio a la barra, a la derecha y en chico, en todas las pantallas; en pantallas angostas se oculta.
