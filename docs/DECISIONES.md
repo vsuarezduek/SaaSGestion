@@ -579,3 +579,19 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Clientes:** la ficha muestra la **categoría** arriba, con lo que implica (descuento, cuenta corriente, lista, venta a costo), y se cambia con un desplegable que guarda al elegir (`cambiarCategoriaCliente`, auditado, valida que la categoría sea del comercio y esté activa). El buscador y el listado muestran la categoría con su descuento y cuenta corriente, y se puede buscar por categoría.
 - **Producción:** la migración 0039 se aplica sola en staging/Preview; en producción hay que aplicarla antes (o junto con) el despliegue, porque Ajustes → Cajas lee `oculta_en`.
 - **Tests:** `apps/panel/test/ajustesCajas.test.ts` (configuración de conciliación en ajustes; eliminar solo archivadas, no se reactiva, conserva el libro, aislamiento y permisos) y `apps/panel/test/personas.test.ts` (cambio de categoría, descuento y cuenta corriente en el listado, búsqueda por categoría, aislamiento).
+
+## D-073 · Sumar a Mística la producción de Primal (14/12)
+- **Estado:** Aceptada. Sin migraciones. El dueño eligió que las recetas usen **insumos propios de Primal**, con el costo y la unidad del gestor de Primal, para que el costo quede igual que allá (el stock de esos insumos va aparte del de Mística; se pueden unificar después desde Recetas).
+- **Contexto:** Primal (tinturas, extractos y cápsulas) se llevaba en un gestor aparte. Mística ya tenía los 16 productos de Primal como reventa (costo = lo que le pagaba a Primal). Ahora los elabora como el resto de su producción.
+- **Cómo:** `scripts/sumar-carpeta.ts` con `lib/sumarCarpeta.ts`, genérico para sumar los datos de otro gestor a un comercio que ya opera (no es la puesta al día de D-071: el archivo no es la referencia de todo el comercio):
+  - Proveedores y clientes **nuevos** se dan de alta; los que ya están no se tocan.
+  - Un producto con **código** tiene que existir: se ponen al día solo las columnas con dato (costo y precio mayorista). Un código que no existe frena todo antes de guardar.
+  - Un producto **sin código** es nuevo y toma el siguiente código numérico libre (D-058).
+  - Las **recetas** del archivo quedan iguales a las del archivo; las demás no se tocan.
+  - **Saldos de clientes:** se registran aparte, con el concepto «Saldo traído de <origen>»: saldo inicial si el cliente es nuevo, ajuste que **suma** si ya existía (nunca iguala ni pisa). Una sola vez por cliente y origen.
+  - **Notas** (responsable, horarios, redes) como comentario del cliente, una sola vez.
+  - Se puede correr de nuevo sin duplicar nada; `--simular` muestra qué cambiaría.
+- **Datos de Primal** (`generar.ts` en los archivos del proyecto, `primal/`): 18 insumos más «Costos Fijos Primal por unidad» ($ 1.337,50 = fijos del mes $ 267.500 ÷ 200 unidades, como calcula el gestor de Primal), que va en cada receta con cantidad igual al rinde. Así el costo de receta del sistema es exactamente el del gestor de Primal. Costo y precio mayorista de los 12 productos con receta; precio mayorista de los 4 sin receta (Diente de León, Hipérico, Curcubita, Pasionaria), que conservan su costo. El precio minorista de Mística no se toca. 24 clientes como «6. MAYORISTA» (Diego Herrera sin categoría); saldo de Gabriela Pedernera $ 9.000. Lo que Mística le debía a Primal ($ 32.250) no se carga: ahora es el mismo comercio. El historial de ventas y compras de Primal queda en su gestor.
+- **Si Mística activa los costos fijos** del sistema, se suman también a estos productos, encima del fijo de Primal que ya va en la receta.
+- **Ensayo:** sobre una copia anonimizada de Mística (datos del 25/11) los 12 costos de receta coinciden con el gestor de Primal y la segunda corrida no cambia nada.
+- **Tests:** `apps/panel/test/sumarCarpeta.test.ts` (código inexistente frena sin guardar, simulación, código automático, costo y precio, receta, saldo nuevo y sumado, notas, aislamiento por comercio, segunda corrida sin cambios).
