@@ -6,11 +6,14 @@ import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../pac
 import { puede, type Rol } from '../../../../../packages/seguridad/src/index.ts';
 import { faltantesParaComprar } from '../../../lib/compras.ts';
 import { mercaderiaManual, proveedoresParaPedir } from '../../../lib/aPedir.ts';
-import { actividadReciente, fraseDelDia, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
+import { actividadReciente, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { listarPedidos } from '../../../lib/ventasAbiertas.ts';
 import { avisosDeConciliacion } from '../../../lib/conciliaciones.ts';
 import FechaYHora from './FechaYHora.tsx';
+import Ordenable from './Ordenable.tsx';
+import Produccion from './Produccion.tsx';
+import { elaboradosParaProducir, listaDeProduccion } from '../../../lib/produccion.ts';
 import PedirMercaderia, { type GrupoPedir } from './PedirMercaderia.tsx';
 import Link from 'next/link';
 import { sesionActual } from '../../../lib/sesion.ts';
@@ -46,7 +49,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
   const verMontos = puede(quien, 'informes');
   const esAdmin = puede(quien, 'ajustes');
   const sinPermiso = (e: unknown) => { if (e instanceof ErrorDePermiso) return null; throw e; };
-  const [resumen, alertas, pedidos, faltantes, actividad, totalHistorial, manuales, provsPedir, conciliar] = await Promise.all([
+  const [resumen, alertas, pedidos, faltantes, actividad, totalHistorial, manuales, provsPedir, conciliar, produccion, elaborados] = await Promise.all([
     resumenDeHoy(sesion),
     alertasDeStock(sesion),
     listarPedidos(sesion).catch(sinPermiso),
@@ -56,8 +59,9 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
     mercaderiaManual(sesion).catch(sinPermiso),
     proveedoresParaPedir(sesion).catch(sinPermiso),
     avisosDeConciliacion(sesion).catch(sinPermiso),
+    listaDeProduccion(sesion).catch(sinPermiso),
+    elaboradosParaProducir(sesion).catch(sinPermiso),
   ]);
-  const frase = fraseDelDia();
   const grupos: GrupoPedir[] = [];
   for (const f of faltantes ?? []) {
     const g = grupos.find((x) => x.proveedorId === f.proveedorId) ?? (grupos.push({ proveedorId: f.proveedorId, proveedor: f.proveedorNombre ?? 'Sin proveedor asignado', items: [] }), grupos[grupos.length - 1]!);
@@ -107,16 +111,17 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
       )}
 
       {pedidos && (
-        <Desplegable titulo={`Pedidos de clientes (${pedidos.length})`}>
+        <Desplegable titulo={`Pedidos de clientes (${pedidos.length})`} abierto={pedidos.length > 0}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={gris}>Lo que los clientes encargaron: avisar cuando llega o entregar. No mueven stock ni caja hasta pasarlos a venta.</span>
             <Link href="/ventas" style={chico}>+ Nuevo</Link>
           </div>
           {pedidos.length === 0 && <div style={{ ...gris, padding: 6 }}>Sin pedidos pendientes.</div>}
-          {pedidos.map((p) => {
+          <div style={gris}>Ordenalos por prioridad con ▲▼: el de arriba es el próximo a preparar.</div>
+          <Ordenable tipo="pedido" items={pedidos.map((p) => {
             const vencido = p.entrega !== null && p.entrega < hoy;
-            return (
-              <div key={p.id} style={fila}>
+            return { id: p.id, fila: (
+              <div style={fila}>
                 <span style={{ flex: '1 1 260px' }}>
                   <Link href={`/clientes/${p.clienteId}`} style={{ color: '#1c9764' }}><b>{p.cliente}</b></Link> · {formatearPesos(aCentavos(p.total))}
                   <div style={{ ...gris, color: vencido ? '#b4571a' : '#5c6d66' }}>
@@ -126,8 +131,14 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
                 </span>
                 <Link href={`/ventas/nueva?abierta=${p.id}`} style={chico}>Pasar a venta / editar</Link>
               </div>
-            );
-          })}
+            ) };
+          })} />
+        </Desplegable>
+      )}
+
+      {produccion && elaborados && (produccion.length > 0 || elaborados.length > 0) && (
+        <Desplegable titulo={`Producción (${produccion.length})`} abierto={produccion.length > 0}>
+          <Produccion filas={produccion} elaborados={elaborados} />
         </Desplegable>
       )}
 
@@ -169,7 +180,6 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
         </Desplegable>
       )}
 
-      <p style={{ color: '#5c6d66', fontStyle: 'italic', fontSize: 14 }}>«{frase.texto}» — {frase.autor}</p>
     </main>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition, type KeyboardEvent } from 'react';
-import { aCentavos, calcularCompra, deCentavos, formatearCantidad, formatearPesos, impuestoDeTransaccion, normalizarCantidad, normalizarImporte } from '../../../../../../packages/dominio/src/index.ts';
+import { aCentavos, calcularCompra, costoConIva, costoSinIva, deCentavos, formatearCantidad, formatearPesos, impuestoDeTransaccion, normalizarCantidad, normalizarImporte } from '../../../../../../packages/dominio/src/index.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../../lib/estilos.ts';
 import ModalNuevoProveedor from '../../ModalNuevoProveedor.tsx';
 import { agregarCategoriaAccion, buscarProductosCompraAccion, buscarProveedoresAccion, cerrarCompraAccion, faltantesAccion, guardarCompraAbiertaAccion } from '../acciones.ts';
@@ -15,6 +15,8 @@ interface Props {
   proveedorInicial: Proveedor | null;
   /** Tipo de comprobante elegido en «Nueva compra». */
   comprobanteInicial?: string;
+  /** IVA como costo (D-074): el costo del producto ya trae el IVA; en una factura A o B se sugiere el costo sin IVA. */
+  ivaEnCosto?: boolean;
   /** Categorías de proveedor, para dar de alta uno en la ventana emergente. */
   categoriasProveedor: string[];
   /** Compra cerrada que se está corrigiendo: al cerrar, esa se anula y la nueva la reemplaza. */
@@ -33,12 +35,20 @@ interface Props {
   puedeAgregarCategorias: boolean;
 }
 
+const esFacturaConIva = (c: string) => c === 'factura_a' || c === 'factura_b';
+/** Costo a sugerir en el renglón: con el IVA como costo, una factura A o B se carga sin IVA (el IVA se suma abajo). */
+function costoSugerido(costo: string, iva: number, comprobante: string, ivaEnCosto: boolean): string {
+  if (!ivaEnCosto || !esFacturaConIva(comprobante)) return costo;
+  const n = normalizarImporte(costo);
+  return n === null ? costo : deCentavos(costoSinIva(aCentavos(n), iva));
+}
+
 const COMPROBANTES: [string, string][] = [['remito', 'Remito'], ['factura_a', 'Factura A'], ['factura_b', 'Factura B'], ['sin_comprobante', 'Sin comprobante']];
 const MODOS: [string, string][] = [['costo_y_precio', 'Actualizar costo y mantener rentabilidad'], ['costo', 'Actualizar costo, no modificar precio'], ['ninguno', 'No actualizar costos']];
 const pctNum = (t: string) => Number(t.replace(',', '.') || '0');
 let contador = 0;
 
-export default function NuevaCompra({ categorias, cajas, proveedorInicial, comprobanteInicial, categoriasProveedor, edicion, abierta, faltantes, libres, puedeAgregarCategorias }: Props) {
+export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, proveedorInicial, comprobanteInicial, categoriasProveedor, edicion, abierta, faltantes, libres, puedeAgregarCategorias }: Props) {
   const ini = edicion?.datos ?? abierta?.datos;
   const abiertaRef = useRef<{ id: string | null; version: number }>({ id: abierta?.id ?? null, version: abierta?.version ?? 1 });
   const router = useRouter();
@@ -58,7 +68,7 @@ export default function NuevaCompra({ categorias, cajas, proveedorInicial, compr
   const [modoCostos, setModoCostos] = useState(ini?.modoCostos ?? 'costo_y_precio');
   const [renglones, setRenglones] = useState<Renglon[]>(() =>
     ini ? ini.renglones.map((r) => ({ clave: ++contador, ...r, stock: null }))
-      : [...(faltantes ?? []).map((f) => ({ clave: ++contador, productoId: f.id, descripcion: f.nombre, cantidad: f.cantidad, costo: f.costo, descuentoPct: '0', iva: f.iva, stock: f.stock })),
+      : [...(faltantes ?? []).map((f) => ({ clave: ++contador, productoId: f.id, descripcion: f.nombre, cantidad: f.cantidad, costo: costoSugerido(f.costo, f.iva, comprobanteInicial ?? 'remito', ivaEnCosto), descuentoPct: '0', iva: f.iva, stock: f.stock })),
          ...(libres ?? []).map((l) => ({ clave: ++contador, productoId: null, descripcion: l.descripcion, cantidad: l.cantidad, costo: '', descuentoPct: '0', iva: 21, stock: null }))]);
   const [busquedaProd, setBusquedaProd] = useState('');
   const [resultadosProd, setResultadosProd] = useState<Producto[]>([]);
@@ -70,7 +80,18 @@ export default function NuevaCompra({ categorias, cajas, proveedorInicial, compr
   const refs = useRef<Record<number, HTMLInputElement | null>>({});
   const buscarRef = useRef<HTMLInputElement | null>(null);
   const enterABuscar = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); buscarRef.current?.focus(); } };
-  const esFactura = comprobante === 'factura_a' || comprobante === 'factura_b';
+  const esFactura = esFacturaConIva(comprobante);
+  // Con el IVA como costo, al pasar de/a factura A o B los costos de los productos se pasan a sin/con IVA.
+  const cambiarComprobante = (nuevo: string) => {
+    if (ivaEnCosto && esFacturaConIva(nuevo) !== esFacturaConIva(comprobante)) {
+      setRenglones((rs) => rs.map((r) => {
+        const n = r.productoId ? normalizarImporte(r.costo) : null;
+        if (n === null) return r;
+        return { ...r, costo: deCentavos(esFacturaConIva(nuevo) ? costoSinIva(aCentavos(n), r.iva) : costoConIva(aCentavos(n), r.iva)) };
+      }));
+    }
+    setComprobante(nuevo);
+  };
   const caja = cajas.find((c) => c.id === cajaId) ?? null;
 
   const calculo = useMemo(() => {
@@ -116,7 +137,7 @@ export default function NuevaCompra({ categorias, cajas, proveedorInicial, compr
     const ya = renglones.find((r) => r.productoId === p.id);
     if (ya) { sumarUno(ya.clave); return; }
     const k = ++contador;
-    setRenglones((r) => [{ clave: k, productoId: p.id, descripcion: p.nombre, cantidad: '1', costo: p.costo, descuentoPct: '0', iva: p.iva, stock: p.stock }, ...r]);
+    setRenglones((r) => [{ clave: k, productoId: p.id, descripcion: p.nombre, cantidad: '1', costo: costoSugerido(p.costo, p.iva, comprobante, ivaEnCosto), descuentoPct: '0', iva: p.iva, stock: p.stock }, ...r]);
     setResultadosProd([]);
     setBusquedaProd('');
     setTimeout(() => refs.current[k]?.select(), 0);
@@ -131,7 +152,7 @@ export default function NuevaCompra({ categorias, cajas, proveedorInicial, compr
     setMsg(null);
     setRenglones((rs) => {
       const ya = new Set(rs.map((r) => r.productoId));
-      const nuevos = f.filter((x) => !ya.has(x.id)).map((x) => ({ clave: ++contador, productoId: x.id, descripcion: x.nombre, cantidad: x.cantidad, costo: x.costo, descuentoPct: '0', iva: x.iva, stock: x.stock }));
+      const nuevos = f.filter((x) => !ya.has(x.id)).map((x) => ({ clave: ++contador, productoId: x.id, descripcion: x.nombre, cantidad: x.cantidad, costo: costoSugerido(x.costo, x.iva, comprobante, ivaEnCosto), descuentoPct: '0', iva: x.iva, stock: x.stock }));
       return [...nuevos, ...rs];
     });
   };
@@ -139,7 +160,7 @@ export default function NuevaCompra({ categorias, cajas, proveedorInicial, compr
     const ids = renglones.map((r) => r.productoId).filter((x): x is string => x !== null);
     if (!ids.length) return;
     const actuales = await buscarProductosCompraAccion('', ids);
-    setRenglones((rs) => rs.map((r) => { const p = actuales.find((x) => x.id === r.productoId); return p ? { ...r, costo: p.costo } : r; }));
+    setRenglones((rs) => rs.map((r) => { const p = actuales.find((x) => x.id === r.productoId); return p ? { ...r, costo: costoSugerido(p.costo, p.iva, comprobante, ivaEnCosto) } : r; }));
   };
   const cambiar = (k: number, campoR: keyof Renglon, valor: string) => setRenglones((rs) => rs.map((r) => (r.clave === k ? { ...r, [campoR]: valor } : r)));
   const nuevaCategoria = async () => {
@@ -206,7 +227,7 @@ export default function NuevaCompra({ categorias, cajas, proveedorInicial, compr
             {proveedor && deuda < 0 && <div style={{ color: '#1c9764', fontSize: 13 }}>Tenemos un saldo a favor de {$(-deuda)} con este proveedor</div>}
           </div>
           <label style={{ ...etiqueta, flex: '1 1 150px' }}>Comprobante
-            <select style={campo} value={comprobante} onChange={(e) => setComprobante(e.target.value)}>{COMPROBANTES.map(([v, t]) => (<option key={v} value={v}>{t}</option>))}</select>
+            <select style={campo} value={comprobante} onChange={(e) => cambiarComprobante(e.target.value)}>{COMPROBANTES.map(([v, t]) => (<option key={v} value={v}>{t}</option>))}</select>
           </label>
           {esFactura && <label style={{ ...etiqueta, flex: '1 1 140px' }}>N° de factura<input style={campo} placeholder="0001-00001234" value={nroComprobante} onChange={(e) => setNroComprobante(e.target.value)} /></label>}
           <label style={{ ...etiqueta, flex: '1 1 160px' }}>Categoría

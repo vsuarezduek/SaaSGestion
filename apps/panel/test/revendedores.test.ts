@@ -51,7 +51,7 @@ before(async () => {
   await abrirCaja(A, efectivo, { contado: '0' });
   medio = await guardarMedioDePago(A, null, { nombre: 'Efectivo', comisionPct: 0, ivaComision: 21, cajaIds: [efectivo] });
   const cat = await guardarCategoria(A, null, { nombre: 'Con cuenta', listaId: null, cuentaCorriente: true, descuento: 0, ventaACosto: false });
-  cliente = await guardarCliente(A, null, { nombre: 'Cliente', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: cat });
+  cliente = await guardarCliente(A, null, { nombre: 'Cliente', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: cat, permiteRevendedor: true });
   rev = await guardarProveedor(A, null, datosProv('Revendedora', { esRevendedor: true, comisionRevendedorPct: 10 }));
   comun = await guardarProveedor(A, null, datosProv('Distribuidora'));
   jabon = await guardarProducto(A, null, { codigo: '', nombre: 'Jabón', rubroId: null, tipo: '', unidad: 'unidad', costo: '500', iva: 21, vendible: true, comprable: true, integrable: false, publicadoWeb: false, urlWeb: '', precios: { [lista]: '1210' }, stockMinimo: '', stockIdeal: '' });
@@ -167,4 +167,22 @@ test('estadísticas: comisiones por revendedor y rentabilidad sin las comisiones
   assert.equal(serie?.puntos[0]?.etiqueta, 'Revendedora');
   assert.equal(serie?.puntos[0]?.valor, e.comisionesRevendedores);
   assert.ok(e.comisionesRevendedores > 0);
+});
+
+test('revendedor solo en clientes con «Permite revendedor» (D-075); editar el cliente sin el dato lo conserva', async () => {
+  const sinPermiso = await guardarCliente(A, null, { nombre: 'Sin revendedor', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: null });
+  await assert.rejects(vender({ clienteId: sinPermiso }), (e: unknown) => e instanceof ErrorDeUsuario && /no permite revendedor/.test(e.message));
+  // Sin revendedor, la venta a ese cliente sale normal
+  await vender({ clienteId: sinPermiso, revendedor: null });
+  await guardarCliente(A, sinPermiso, { nombre: 'Sin revendedor', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: null, permiteRevendedor: true });
+  const v = await vender({ clienteId: sinPermiso });
+  assert.ok(v.id);
+  // Un alta o edición rápida sin el dato no lo pierde
+  await guardarCliente(A, sinPermiso, { nombre: 'Sin revendedor', telefono: '1', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: null });
+  const r = await conTenant(A.tenantId, (c) => c.query<{ permite_revendedor: boolean }>('SELECT permite_revendedor FROM clientes WHERE id = $1', [sinPermiso]));
+  assert.equal(r.rows[0]!.permite_revendedor, true);
+  // Si se destilda, una venta que ya tenía revendedor se puede editar conservándolo
+  await guardarCliente(A, sinPermiso, { nombre: 'Sin revendedor', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: null, permiteRevendedor: false });
+  const editada = await vender({ clienteId: sinPermiso, reemplazaVentaId: v.id });
+  assert.ok(editada.id);
 });

@@ -5,6 +5,7 @@ import type { PoolClient } from 'pg';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
+import { descontarProducido } from './produccion.ts';
 import { esquemaElaboracion, primerError } from './validacion.ts';
 import { costoFijoDe, costoIngredientesDe } from './costosFijos.ts';
 import {
@@ -204,6 +205,7 @@ export async function registrarElaboracion(s: SesionActiva, entrada: unknown): P
         `INSERT INTO stock_movimientos (tenant_id, producto_id, tipo, cantidad, concepto, usuario_id, elaboracion_id)
          VALUES (app.tenant_id(), $1, 'elaboracion', $2, $3, $4, $5)`, [u.id, '-' + u.usa, concepto, s.usuarioId, id]);
     }
+    await descontarProducido(c, d.productoId, d.cantidad);   // lo agregado a mano en la lista de producción (D-077)
     const faltantes: { nombre: string; stock: string }[] = [];
     for (const u of usos) {
       const st = await c.query<{ s: string }>('SELECT COALESCE(sum(cantidad), 0)::text AS s FROM stock_movimientos WHERE producto_id = $1', [u.id]);

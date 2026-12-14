@@ -12,7 +12,8 @@ import FichaProducto from '../FichaProducto.tsx';
 import RecetaProducto from '../receta/RecetaProducto.tsx';
 import StockProducto from '../StockProducto.tsx';
 import { formaParteDe, obtenerReceta } from '../../../../lib/recetas.ts';
-import { aCentavos, estadoStock, formatearCantidad, formatearPesos, utilidadDesdePrecio } from '../../../../../../packages/dominio/src/index.ts';
+import { ivaEnCosto } from '../../../../lib/ivaEnCosto.ts';
+import { aCentavos, estadoStock, formatearCantidad, formatearPesos, ivaDelPrecio, utilidadDesdePrecio } from '../../../../../../packages/dominio/src/index.ts';
 import { Seccion } from '../../Orden.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export default async function FichaDeProducto({ params, searchParams }: { params
   const { id } = await params;
   const { duplicado } = await searchParams;
   const s = await sesionObligatoria();
-  const [p, listas, rubros, movs, proveedores, datosExtra, hist, receta, marcado, usos] = await Promise.all([obtenerProducto(s, id), listasDePrecios(s), listarRubros(s), movimientosDeStock(s, id), proveedoresParaProducto(s), datosExtraConValores(s), historialDeProducto(s, id), obtenerReceta(s, id), estaMarcadoParaPedir(s, id), formaParteDe(s, id)]);
+  const [p, listas, rubros, movs, proveedores, datosExtra, hist, receta, marcado, usos, conIvaEnCosto] = await Promise.all([obtenerProducto(s, id), listasDePrecios(s), listarRubros(s), movimientosDeStock(s, id), proveedoresParaProducto(s), datosExtraConValores(s), historialDeProducto(s, id), obtenerReceta(s, id), estaMarcadoParaPedir(s, id), formaParteDe(s, id), ivaEnCosto(s)]);
   const completo = await historialCompleto(s, id);
   if (!p) notFound();
   const proveedor = proveedores.find((x) => x.id === p.proveedorId);
@@ -65,7 +66,7 @@ export default async function FichaDeProducto({ params, searchParams }: { params
     ...listas.map((l): [string, string, string?] => {
       const precio = p.precios[l.id];
       if (!precio) return [l.nombre, '—'];
-      const u = utilidadDesdePrecio(costo, aCentavos(precio), p.iva);
+      const u = utilidadDesdePrecio(costo, aCentavos(precio), ivaDelPrecio(p.iva, conIvaEnCosto));
       return [l.nombre, formatearPesos(aCentavos(precio)), u === null ? undefined : `utilidad ${u.toFixed(1).replace('.', ',')}%`];
     }),
     ['Unidades vendidas', formatearCantidad(hist.totalVendido)],
@@ -91,6 +92,7 @@ export default async function FichaDeProducto({ params, searchParams }: { params
       <FichaProducto
         cabecera={cabecera} numeros={numeros} marcado={p.comprable ? marcado : null}
         formulario={{
+          ivaEnCosto: conIvaEnCosto,
           listas, proveedores, datosExtra, rubros: rubros.filter((r) => r.activo || r.id === p.rubroId),
           inicial: { ...p, id: p.id, codigo: p.codigo ?? '', rubroId: p.rubroId ?? '', tipo: p.tipo ?? '', urlWeb: p.urlWeb ?? '', proveedorId: p.proveedorId ?? '' },
         }}

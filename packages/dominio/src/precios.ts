@@ -52,3 +52,23 @@ export function precioMantenerUtilidad(precio: Centavos, costoAnterior: Centavos
 export function ivaIncluido(precio: Centavos, iva: number): Centavos {
   return Number(dividirRedondeado(BigInt(precio) * decimasIva(iva), 1000n + decimasIva(iva)));
 }
+
+/**
+ * IVA como costo (D-074): un comercio que no toma el IVA de sus compras como crédito fiscal lo suma al costo y no lo vuelve
+ * a sumar al precio. Devuelve la alícuota con la que se calcula el precio (0 si el IVA ya está en el costo).
+ */
+export function ivaDelPrecio(iva: number, ivaEnCosto: boolean): number {
+  return ivaEnCosto ? 0 : iva;
+}
+
+/** Costo con el IVA integrado: costo × (1 + IVA), redondeado "mitad hacia arriba" al centavo. */
+export function costoConIva(costo: Centavos, iva: number): Centavos {
+  if (costo < 0) throw new Error('El costo no puede ser negativo');
+  return Number(dividirRedondeado(BigInt(costo) * (1000n + decimasIva(iva)), 1000n));
+}
+
+/** Inverso de costoConIva: el costo neto que, con el IVA, da ese costo. Para sugerir el costo de un renglón de factura A o B. */
+export function costoSinIva(costo: Centavos, iva: number): Centavos {
+  if (costo < 0) throw new Error('El costo no puede ser negativo');
+  return Number(dividirRedondeado(BigInt(costo) * 1000n, 1000n + decimasIva(iva)));
+}

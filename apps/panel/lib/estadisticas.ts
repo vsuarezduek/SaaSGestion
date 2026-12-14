@@ -4,6 +4,7 @@
 import { ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { conTenant } from './db.ts';
 import { exigir } from './permisos.ts';
+import { ivaEnCostoEn } from './ivaEnCosto.ts';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,9 +96,12 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
 
   return conTenant(s.tenantId, async (c) => {
     const q = async <T extends object>(sql: string, extra: unknown[] = []): Promise<T[]> => (await c.query<T>(sql, [...p, ...extra])).rows;
+    // Rentabilidad = precio cobrado sin IVA − costo actual. Con el IVA como costo (D-074) el costo ya lo trae: precio − costo.
+    const conIvaEnCosto = await ivaEnCostoEn(c);
+    const netoRenglon = conIvaEnCosto ? 'r.total' : '(r.total / (1 + r.iva / 100))';
     const k = (await q<{ ventas: string; ops: string }>(`SELECT COALESCE(sum(v.total * ${signo}), 0) * 100 AS ventas, count(*) FILTER (WHERE v.comprobante <> 'nota_credito') AS ops ${base}`))[0]!;
     const rent = (await q<{ r: string }>(
-      `SELECT COALESCE(sum(${signo} * (r.total / (1 + r.iva / 100) - r.cantidad * pr.costo)), 0) * 100 AS r
+      `SELECT COALESCE(sum(${signo} * (${netoRenglon} - r.cantidad * pr.costo)), 0) * 100 AS r
          FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos pr ON pr.id = r.producto_id
         WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`))[0]!;
     const comp = (await q<{ t: string }>(
@@ -165,7 +169,7 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
       for (let h = Math.min(...hs); h <= Math.max(...hs); h++) porHora.push({ etiqueta: `${h}h`, valor: centavos(horas.find((f) => f.h === h)?.t ?? 0) });
     }
 
-    const exprOrden = { unidades: 'sum(r.cantidad * ' + signo + ') * 1000', monto: 'sum(r.total * ' + signo + ') * 100', rentabilidad: 'sum(' + signo + ' * (r.total / (1 + r.iva / 100) - r.cantidad * pr.costo)) * 100' }[orden];
+    const exprOrden = { unidades: 'sum(r.cantidad * ' + signo + ') * 1000', monto: 'sum(r.total * ' + signo + ') * 100', rentabilidad: 'sum(' + signo + ' * (' + netoRenglon + ' - r.cantidad * pr.costo)) * 100' }[orden];
     const topProd = (await q<{ g: string; t: string }>(
       `SELECT pr.nombre AS g, ${exprOrden} AS t FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos pr ON pr.id = r.producto_id
         WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
@@ -211,7 +215,7 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
         { clave: 'usuario', titulo: 'Ventas por usuario', formato: 'pesos', forma: 'barras', puntos: await grupo('u.nombre', 'LEFT JOIN usuarios u ON u.id = v.usuario_id') },
         { clave: 'semana', titulo: 'Ventas por día de la semana', formato: 'pesos', forma: 'columnas', puntos: porSemana },
         { clave: 'hora', titulo: 'Ventas por hora', formato: 'pesos', forma: 'columnas', puntos: porHora },
-        { clave: 'productos', titulo: `Top 10 productos · ${nombreOrden}`, formato: orden === 'unidades' ? 'unidades' : 'pesos', forma: 'barras', puntos: topProd, nota: orden === 'rentabilidad' ? 'Precio sin IVA menos el costo actual del producto.' : undefined },
+        { clave: 'productos', titulo: `Top 10 productos · ${nombreOrden}`, formato: orden === 'unidades' ? 'unidades' : 'pesos', forma: 'barras', puntos: topProd, nota: orden === 'rentabilidad' ? (conIvaEnCosto ? 'Precio cobrado menos el costo actual del producto (con el IVA en el costo).' : 'Precio sin IVA menos el costo actual del producto.') : undefined },
         { clave: 'clientes', titulo: 'Top 10 clientes', formato: 'pesos', forma: 'barras', puntos: await grupo('cl.nombre', 'LEFT JOIN clientes cl ON cl.id = v.cliente_id') },
         { clave: 'tipos', titulo: 'Ventas por tipo de producto', formato: 'pesos', forma: 'barras', puntos: porTipo },
         { clave: 'revendedores', titulo: 'Comisiones por revendedor', formato: 'pesos', forma: 'barras', puntos: comisiones, nota: 'Comisión acreditada por las ventas del período.' },

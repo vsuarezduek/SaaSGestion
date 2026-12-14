@@ -145,7 +145,7 @@ export async function ultimosClientesConOperaciones(s: SesionActiva): Promise<Ul
 }
 
 export interface DetalleCliente extends DatosCliente {
-  id: string; activo: boolean; esConsumidorFinal: boolean; saldo: string;
+  id: string; activo: boolean; esConsumidorFinal: boolean; saldo: string; permiteRevendedor: boolean;
 }
 
 async function clienteEn(c: PoolClient, id: string): Promise<DetalleCliente | null> {
@@ -158,6 +158,7 @@ async function clienteEn(c: PoolClient, id: string): Promise<DetalleCliente | nu
   return {
     id: f.id, nombre: f.nombre, categoriaId: f.categoria_id, telefono: f.telefono, email: f.email, domicilio: f.domicilio, localidad: f.localidad,
     cuit: f.cuit, condicionIva: f.condicion_iva, activo: f.activo, esConsumidorFinal: f.es_consumidor_final, saldo: f.saldo,
+    permiteRevendedor: Boolean(f.permite_revendedor),
   };
 }
 
@@ -180,11 +181,12 @@ export async function guardarCliente(s: SesionActiva, id: string | null, entrada
       if (id) {
         antes = await clienteEn(c, id);
         if (!antes) throw new ErrorDeUsuario('El cliente no existe');
-        await c.query('UPDATE clientes SET nombre=$2, categoria_id=$3, telefono=$4, email=$5, domicilio=$6, localidad=$7, cuit=$8, condicion_iva=$9 WHERE id=$1', [id, ...valores]);
+        await c.query('UPDATE clientes SET nombre=$2, categoria_id=$3, telefono=$4, email=$5, domicilio=$6, localidad=$7, cuit=$8, condicion_iva=$9, permite_revendedor=$10 WHERE id=$1',
+          [id, ...valores, d.permiteRevendedor ?? antes.permiteRevendedor]);
       } else {
         const r = await c.query<{ id: string }>(
-          'INSERT INTO clientes (tenant_id, nombre, categoria_id, telefono, email, domicilio, localidad, cuit, condicion_iva) VALUES (app.tenant_id(),$1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
-          valores,
+          'INSERT INTO clientes (tenant_id, nombre, categoria_id, telefono, email, domicilio, localidad, cuit, condicion_iva, permite_revendedor) VALUES (app.tenant_id(),$1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
+          [...valores, d.permiteRevendedor ?? false],
         );
         cid = r.rows[0]!.id;
       }

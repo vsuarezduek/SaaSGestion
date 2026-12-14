@@ -7,8 +7,9 @@ import { cajaEn } from './cajas.ts';
 import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
 import { esquemaCompra, primerError } from './validacion.ts';
+import { ivaEnCostoEn } from './ivaEnCosto.ts';
 import {
-  aCentavos, calcularCompra, deCentavos, escaparLike, impuestoDeTransaccion, precioMantenerUtilidad, terminosDeBusqueda,
+  aCentavos, calcularCompra, costoConIva, deCentavos, escaparLike, impuestoDeTransaccion, precioMantenerUtilidad, terminosDeBusqueda,
 } from '../../../packages/dominio/src/index.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,6 +199,7 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
     );
     const compraId = cr.rows[0]!.id;
 
+    const ivaComoCosto = await ivaEnCostoEn(c);
     const cambiosDeCosto: { producto: string; antes: string; despues: string }[] = [];
     for (const [i, r] of lineas.entries()) {
       const k = calc.renglones[i]!;
@@ -216,7 +218,9 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
       if (d.modoCostos === 'ninguno') continue;
       // El costo nuevo es el de la compra, ya con el descuento del renglón (el descuento total no cambia el costo de lista).
       const actual = (await c.query<{ costo: string }>('SELECT costo::text FROM productos WHERE id = $1', [r.productoId])).rows[0]!.costo;
-      const nuevo = costoConDescuento(aCentavos(r.costo), r.descuentoPct);
+      // Con el IVA como costo (D-074), en una factura A o B el costo del producto lleva el IVA integrado.
+      const neto = costoConDescuento(aCentavos(r.costo), r.descuentoPct);
+      const nuevo = conIva && ivaComoCosto ? costoConIva(neto, r.iva) : neto;
       const anterior = aCentavos(actual);
       if (nuevo === anterior) continue;
       await marcarOrigen(c, s.usuarioId, 'compra');

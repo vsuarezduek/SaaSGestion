@@ -13,17 +13,21 @@ export interface Resultado {
   error?: string;
 }
 
-export async function guardarProductoAccion(id: string | null, datos: unknown): Promise<Resultado> {
+/**
+ * Guarda y se queda en la pantalla, sin volver a cargar nada más (D-078): un producto existente devuelve su ficha actualizada
+ * en la misma respuesta; uno nuevo devuelve su id, y el formulario queda listo para cargar el siguiente.
+ */
+export async function guardarProductoAccion(id: string | null, datos: unknown): Promise<Resultado & { id?: string }> {
   const s = await sesionObligatoria();
+  let guardado: string;
   try {
-    await guardarProducto(s, id, datos);
+    guardado = await guardarProducto(s, id, datos);
   } catch (e) {
     if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
     throw e;
   }
-  // Un producto existente se queda en su página (ya guardado); uno nuevo vuelve al listado.
-  if (id !== null) { revalidatePath('/productos', 'layout'); return {}; }
-  redirect('/productos');
+  if (id !== null) revalidatePath(`/productos/${id}`);
+  return { id: guardado };
 }
 
 export async function archivarProductoAccion(id: string, activo: boolean): Promise<void> {

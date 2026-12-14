@@ -68,7 +68,20 @@ export async function guardarMedioDePago(s: SesionActiva, id: string | null, ent
 }
 
 // ───────── Datos para armar la venta ─────────
-export interface ClienteParaVenta { id: string; nombre: string; saldo: string; listaId: string | null; descuento: number; cuentaCorriente: boolean; esConsumidorFinal: boolean }
+export interface ClienteParaVenta {
+  id: string; nombre: string; saldo: string; listaId: string | null; descuento: number; cuentaCorriente: boolean; esConsumidorFinal: boolean;
+  /** Nombre de su categoría, para mostrarlo junto al cliente en la venta. */
+  categoria: string | null;
+  /** Se le puede cargar un revendedor (D-075). */
+  permiteRevendedor: boolean;
+}
+
+/** De una fila con las columnas de cliente que usa la venta (c.*, categoría k, saldo) al cliente para la venta. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const aClienteParaVenta = (f: Record<string, any>): ClienteParaVenta => ({
+  id: f.id, nombre: f.nombre, saldo: f.saldo, listaId: f.lista_id, descuento: Number(f.descuento), cuentaCorriente: f.cc && !f.es_consumidor_final,
+  esConsumidorFinal: f.es_consumidor_final, categoria: f.categoria ?? null, permiteRevendedor: Boolean(f.permite_revendedor),
+});
 
 export async function buscarClientesParaVenta(s: SesionActiva, q: string): Promise<ClienteParaVenta[]> {
   exigir(s, 'ventas');
@@ -81,14 +94,14 @@ export async function buscarClientesParaVenta(s: SesionActiva, q: string): Promi
     // El Consumidor Final siempre existe (se crea la primera vez).
     await c.query(`INSERT INTO clientes (tenant_id, nombre, es_consumidor_final) VALUES (app.tenant_id(), 'Consumidor Final', true) ON CONFLICT DO NOTHING`);
     const r = await c.query(
-      `SELECT c.id, c.nombre, c.es_consumidor_final, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
+      `SELECT c.id, c.nombre, c.es_consumidor_final, c.permite_revendedor, k.nombre AS categoria, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
               COALESCE((SELECT sum(m.importe) FROM cuenta_corriente_movimientos m WHERE m.cliente_id = c.id), 0)::numeric(14,2)::text AS saldo
          FROM clientes c LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id
         WHERE c.activo ${cond.length ? 'AND ' + cond.join(' AND ') : ''}
         ORDER BY c.es_consumidor_final DESC, lower(c.nombre) LIMIT 15`,
       params,
     );
-    return r.rows.map((f) => ({ id: f.id, nombre: f.nombre, saldo: f.saldo, listaId: f.lista_id, descuento: Number(f.descuento), cuentaCorriente: f.cc && !f.es_consumidor_final, esConsumidorFinal: f.es_consumidor_final }));
+    return r.rows.map(aClienteParaVenta);
   });
 }
 
@@ -98,12 +111,12 @@ export async function clienteParaVenta(s: SesionActiva, id: string): Promise<Cli
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
-      `SELECT c.id, c.nombre, c.es_consumidor_final, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
+      `SELECT c.id, c.nombre, c.es_consumidor_final, c.permite_revendedor, k.nombre AS categoria, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
               COALESCE((SELECT sum(m.importe) FROM cuenta_corriente_movimientos m WHERE m.cliente_id = c.id), 0)::numeric(14,2)::text AS saldo
          FROM clientes c LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id
         WHERE c.activo AND c.id = $1`, [id]);
     const f = r.rows[0];
-    return f ? { id: f.id, nombre: f.nombre, saldo: f.saldo, listaId: f.lista_id, descuento: Number(f.descuento), cuentaCorriente: f.cc && !f.es_consumidor_final, esConsumidorFinal: f.es_consumidor_final } : null;
+    return f ? aClienteParaVenta(f) : null;
   });
 }
 
@@ -132,6 +145,26 @@ export async function buscarProductosParaVenta(s: SesionActiva, q: string, lista
     );
     return r.rows.map((f) => ({ id: f.id, nombre: f.nombre, codigo: f.codigo, unidad: f.unidad, precio: f.precio, iva: Number(f.iva), stock: f.stock }));
   });
+}
+
+export interface ProductoFrecuente extends ProductoParaVenta { unidades: string }
+
+/**
+ * Los 5 productos que más compró un cliente (por unidades), para sugerirlos en la venta (D-079). Cuentan sus ventas cerradas
+ * (las anuladas no) y las notas de crédito restan. Solo productos que se siguen vendiendo, con el precio de la lista elegida.
+ */
+export async function productosFrecuentesDeCliente(s: SesionActiva, clienteId: string, listaId: string | null): Promise<ProductoFrecuente[]> {
+  exigir(s, 'ventas');
+  if (!UUID.test(clienteId)) return [];
+  const top = await conTenant(s.tenantId, async (c) => (await c.query<{ producto_id: string; unidades: string }>(
+    `SELECT r.producto_id, sum(CASE WHEN v.comprobante = 'nota_credito' THEN -r.cantidad ELSE r.cantidad END)::numeric(14,3)::text AS unidades
+       FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos p ON p.id = r.producto_id
+      WHERE v.cliente_id = $1 AND v.estado = 'cerrada' AND p.activo AND p.vendible
+      GROUP BY r.producto_id HAVING sum(CASE WHEN v.comprobante = 'nota_credito' THEN -r.cantidad ELSE r.cantidad END) > 0
+      ORDER BY sum(CASE WHEN v.comprobante = 'nota_credito' THEN -r.cantidad ELSE r.cantidad END) DESC, r.producto_id LIMIT 5`, [clienteId])).rows);
+  if (top.length === 0) return [];
+  const datos = new Map((await buscarProductosParaVenta(s, '', listaId, top.map((f) => f.producto_id))).map((p) => [p.id, p]));
+  return top.flatMap((f) => { const p = datos.get(f.producto_id); return p ? [{ ...p, unidades: f.unidades }] : []; });
 }
 
 // ───────── Cerrar una venta ─────────
@@ -168,8 +201,8 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       if (ab.rows[0].estado !== 'abierta') throw new ErrorDeUsuario('Esa venta abierta ya fue cerrada o descartada por otra persona');
     }
 
-    const cli = await c.query<{ activo: boolean; es_cf: boolean; cc: boolean | null }>(
-      `SELECT c.activo, c.es_consumidor_final AS es_cf, k.cuenta_corriente AS cc FROM clientes c
+    const cli = await c.query<{ activo: boolean; es_cf: boolean; cc: boolean | null; permite_revendedor: boolean }>(
+      `SELECT c.activo, c.es_consumidor_final AS es_cf, k.cuenta_corriente AS cc, c.permite_revendedor FROM clientes c
          LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id WHERE c.id = $1`, [d.clienteId]);
     if (!cli.rows[0] || !cli.rows[0].activo) throw new ErrorDeUsuario('El cliente no existe o está archivado');
     if (d.listaId) {
@@ -234,6 +267,13 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       }
     }
     const comision = pagos.reduce((a, p) => a + p.comision, 0);
+    // Revendedor solo en clientes que lo permiten (D-075). Al editar una venta que ya lo tenía, se conserva aunque el cliente no esté tildado.
+    if (d.revendedor && !cli.rows[0].permite_revendedor) {
+      const yaLoTenia = d.reemplazaVentaId
+        ? (await c.query('SELECT 1 FROM ventas WHERE id = $1 AND revendedor_id = $2', [d.reemplazaVentaId, d.revendedor.id])).rowCount !== 0
+        : false;
+      if (!yaLoTenia) throw new ErrorDeUsuario('Este cliente no permite revendedor: tildá «Permite revendedor» en su ficha');
+    }
     const reventa = await revendedorDeVenta(c, d.revendedor);
 
     const numero = await siguienteNumero(c);
@@ -743,7 +783,7 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
               (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = r.producto_id)::numeric(14,3)::text AS stock
          FROM venta_renglones r WHERE r.venta_id = $1 ORDER BY r.orden`, [ventaId]);
     const cl = await c.query(
-      `SELECT c.id, c.nombre, c.es_consumidor_final, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
+      `SELECT c.id, c.nombre, c.es_consumidor_final, c.permite_revendedor, k.nombre AS categoria, k.lista_id, COALESCE(k.descuento, 0)::text AS descuento, COALESCE(k.cuenta_corriente, false) AS cc,
               COALESCE((SELECT sum(m.importe) FROM cuenta_corriente_movimientos m WHERE m.cliente_id = c.id), 0)::numeric(14,2)::text AS saldo
          FROM clientes c LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id WHERE c.id = $1`, [f.cliente_id]);
     const x = cl.rows[0];
@@ -764,7 +804,7 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
         stock: r.producto_id ? String(Number(r.stock) + Number(r.cantidad)) : null,
       })),
     };
-    const cliente: ClienteParaVenta = { id: x.id, nombre: x.nombre, saldo: x.saldo, listaId: x.lista_id, descuento: Number(x.descuento), cuentaCorriente: x.cc && !x.es_consumidor_final, esConsumidorFinal: x.es_consumidor_final };
+    const cliente: ClienteParaVenta = aClienteParaVenta(x);
     return { numero: f.numero, datos, cliente };
   });
 }

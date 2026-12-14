@@ -93,6 +93,8 @@ export const esquemaCliente = z.object({
   ...datosPersona,
   categoriaId: z.string().uuid().nullable(),
   condicionIva: z.enum(CONDICIONES),
+  // Permite cargar un revendedor en sus ventas (D-075). Si no viene (alta rápida desde la venta), uno nuevo no lo permite y uno existente conserva lo que tenía.
+  permiteRevendedor: z.boolean().optional(),
 });
 export type DatosCliente = z.infer<typeof esquemaCliente>;
 
