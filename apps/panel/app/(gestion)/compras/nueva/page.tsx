@@ -6,6 +6,7 @@ import { obtenerCompraAbierta } from '../../../../lib/comprasAbiertas.ts';
 import { categoriasDeProveedor, obtenerProveedor } from '../../../../lib/personas.ts';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import NuevaCompra from './NuevaCompra.tsx';
+import { ivaEnCosto } from '../../../../lib/ivaEnCosto.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ export default async function Nueva({ searchParams }: { searchParams: Promise<{ 
     categoriasDeProveedor(s).catch(() => []), // sin permiso de Proveedores, el alta rápida va sin sugerencias
     manuales && !edicion ? mercaderiaManual(s, { ids: manuales.split(',') }) : Promise.resolve([]),
   ]);
+  const conIvaEnCosto = await ivaEnCosto(s);
   const inicial = edicion?.proveedor ?? abierta?.proveedor ?? (elegido ? { id: elegido.id, nombre: elegido.nombre, saldo: elegido.saldo } : null);
   return (
     <main style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
@@ -39,6 +41,7 @@ export default async function Nueva({ searchParams }: { searchParams: Promise<{ 
         edicion={edicion ? { compraId: editar!, numero: edicion.numero, datos: edicion.datos } : null}
         faltantes={sugeridos}
         libres={anotados.map((m) => ({ descripcion: m.descripcion, cantidad: m.cantidad ? formatearCantidad(m.cantidad) : '1' }))}
+        ivaEnCosto={conIvaEnCosto}
         puedeAgregarCategorias={s.rol === 'administrador' || s.permisos.includes('ajustes')}
       />
     </main>

@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { aCentavos, ALICUOTAS_IVA, deCentavos, normalizarImporte, precioDesdeUtilidad, utilidadDesdePrecio } from '../../../../../packages/dominio/src/index.ts';
+import { aCentavos, ALICUOTAS_IVA, deCentavos, ivaDelPrecio, normalizarImporte, precioDesdeUtilidad, utilidadDesdePrecio } from '../../../../../packages/dominio/src/index.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../lib/estilos.ts';
 import { archivarProductoAccion, eliminarProductoAccion, guardarProductoAccion } from './acciones.ts';
 import { BotonEditar, Campos } from '../Edicion.tsx';
@@ -21,11 +21,13 @@ interface Props {
   datosExtra: { id: string; nombre: string; valores: string[] }[];
   /** Desde la ficha (vista de resumen, «✏️ Editar»): se abre editando, con la barra fija Guardar / Cancelar; al terminar vuelve a la vista. */
   onTerminar?: () => void;
+  /** IVA como costo (D-074): el costo ya trae el IVA y el precio no lo vuelve a sumar. */
+  ivaEnCosto?: boolean;
 }
 
 const NUEVO = '__nuevo__';
 
-export default function FormularioProducto({ inicial, listas, rubros, proveedores, datosExtra, onTerminar }: Props) {
+export default function FormularioProducto({ inicial, listas, rubros, proveedores, datosExtra, onTerminar, ivaEnCosto = false }: Props) {
   const router = useRouter();
   const [d, setD] = useState(inicial);
   // Un producto existente se ve primero tal cual está; «Editar» habilita los campos y «Cancelar» vuelve a lo último guardado.
@@ -40,13 +42,13 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
   const utilidad = (lista: string): string => {
     const p = normalizarImporte(d.precios[lista] ?? '');
     if (costoN === null || p === null || p === '0') return '';
-    const u = utilidadDesdePrecio(aCentavos(costoN), aCentavos(p), d.iva);
+    const u = utilidadDesdePrecio(aCentavos(costoN), aCentavos(p), ivaDelPrecio(d.iva, ivaEnCosto));
     return u === null ? '' : String(u);
   };
   const ponerUtilidad = (lista: string, texto: string) => {
     const u = Number(texto.replace(',', '.'));
     if (costoN === null || !Number.isFinite(u)) return;
-    set('precios', { ...d.precios, [lista]: deCentavos(precioDesdeUtilidad(aCentavos(costoN), u, d.iva)) });
+    set('precios', { ...d.precios, [lista]: deCentavos(precioDesdeUtilidad(aCentavos(costoN), u, ivaDelPrecio(d.iva, ivaEnCosto))) });
   };
 
   const guardar = () =>
@@ -103,7 +105,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
         </select>
       </label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <label style={{ ...etiqueta, flex: '1 1 140px' }}>Costo (sin IVA)<input style={campo} inputMode="decimal" value={d.costo} onChange={(e) => set('costo', e.target.value)} /></label>
+        <label style={{ ...etiqueta, flex: '1 1 140px' }}>{ivaEnCosto ? 'Costo (con el IVA si se compra con factura A o B)' : 'Costo (sin IVA)'}<input style={campo} inputMode="decimal" value={d.costo} onChange={(e) => set('costo', e.target.value)} /></label>
         <label style={{ ...etiqueta, flex: '1 1 100px' }}>IVA %
           <select style={campo} value={d.iva} onChange={(e) => set('iva', Number(e.target.value))}>
             {ALICUOTAS_IVA.map((a) => (<option key={a} value={a}>{a}</option>))}
@@ -114,7 +116,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
         <label style={{ ...etiqueta, flex: '1 1 140px' }}>Stock mínimo (avisa si baja de acá)<input style={campo} inputMode="decimal" value={d.stockMinimo} onChange={(e) => set('stockMinimo', e.target.value)} /></label>
         <label style={{ ...etiqueta, flex: '1 1 140px' }}>Stock ideal (para armar compras)<input style={campo} inputMode="decimal" value={d.stockIdeal} onChange={(e) => set('stockIdeal', e.target.value)} /></label>
       </div>
-      <b style={{ fontSize: 14 }}>Precios de venta (con IVA incluido)</b>
+      <b style={{ fontSize: 14 }}>{ivaEnCosto ? 'Precios de venta (finales)' : 'Precios de venta (con IVA incluido)'}</b>
       {listas.map((l) => (
         <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
           <label style={{ ...etiqueta, flex: '1 1 140px' }}>{l.nombre}
