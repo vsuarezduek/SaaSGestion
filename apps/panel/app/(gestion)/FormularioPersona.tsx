@@ -1,5 +1,4 @@
 'use client';
-import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../lib/estilos.ts';
 import { archivarPersonaAccion, guardarPersonaAccion } from './personas.ts';
@@ -25,7 +24,6 @@ const CONDICIONES: [string, string][] = [
 ];
 
 export default function FormularioPersona({ tipo, inicial, categorias = [], categoriasProveedor = [], onTerminar }: Props) {
-  const router = useRouter();
   const [d, setD] = useState(inicial);
   // Una ficha existente se ve primero tal cual está; «✏️ Editar» habilita los campos y «Cancelar» vuelve a lo último guardado.
   const esNueva = inicial.id === null;
@@ -54,7 +52,8 @@ export default function FormularioPersona({ tipo, inicial, categorias = [], cate
       const r = await guardarPersonaAccion(tipo, d.id, datos);
       if (r?.error) { setMsg(r.error); return; }
       setBase(d);
-      if (onTerminar) { router.refresh(); onTerminar(); return; }
+      // La acción ya devolvió la ficha actualizada (revalidatePath): no se vuelve a pedir la página.
+      if (onTerminar) { onTerminar(); return; }
       if (!esNueva) setEditando(false);
     });
   const archivar = () =>

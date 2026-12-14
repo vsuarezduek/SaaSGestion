@@ -1,5 +1,5 @@
 'use client';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { aCentavos, ALICUOTAS_IVA, deCentavos, ivaDelPrecio, normalizarImporte, precioDesdeUtilidad, utilidadDesdePrecio } from '../../../../../packages/dominio/src/index.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../lib/estilos.ts';
@@ -28,13 +28,13 @@ interface Props {
 const NUEVO = '__nuevo__';
 
 export default function FormularioProducto({ inicial, listas, rubros, proveedores, datosExtra, onTerminar, ivaEnCosto = false }: Props) {
-  const router = useRouter();
   const [d, setD] = useState(inicial);
   // Un producto existente se ve primero tal cual está; «Editar» habilita los campos y «Cancelar» vuelve a lo último guardado.
   const esNuevo = inicial.id === null;
   const [editando, setEditando] = useState(esNuevo || !!onTerminar);
   const [base, setBase] = useState(inicial);
   const [msg, setMsg] = useState<string | null>(null);
+  const [creado, setCreado] = useState<{ id: string; nombre: string } | null>(null);
   const [pend, iniciar] = useTransition();
   const set = <K extends keyof Inicial>(k: K, v: Inicial[K]) => setD((x) => ({ ...x, [k]: v }));
 
@@ -62,9 +62,17 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
         extras: Object.fromEntries(datosExtra.map((x) => [x.id, d.extras[x.id] ?? ''])),
       });
       if (r?.error) { setMsg(r.error); return; }
+      if (esNuevo) {
+        // Se queda en «Nuevo producto», listo para el siguiente (conserva rubro, tipo, unidad, IVA y proveedor), sin ir al listado.
+        setCreado(r.id ? { id: r.id, nombre: d.nombre } : null);
+        setD({ ...inicial, rubroId: d.rubroId, tipo: d.tipo, unidad: d.unidad, iva: d.iva, proveedorId: d.proveedorId });
+        window.scrollTo({ top: 0 });
+        return;
+      }
       setBase(d);
-      if (onTerminar) { router.refresh(); onTerminar(); return; }
-      if (!esNuevo) setEditando(false);
+      // La acción ya devolvió la ficha actualizada (revalidatePath): no se vuelve a pedir la página.
+      if (onTerminar) { onTerminar(); return; }
+      setEditando(false);
     });
   const cancelar = () => { if (onTerminar) { onTerminar(); return; } setD(base); setMsg(null); setEditando(false); };
 
@@ -85,6 +93,11 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
     )}
     <div style={tarjeta}>
       {msg && <div style={estiloError}>{msg}</div>}
+      {creado && (
+        <div style={{ background: '#d9f1e6', color: '#1c6b4a', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 14 }}>
+          ✓ Se creó «{creado.nombre}». Podés cargar el siguiente. <Link href={`/productos/${creado.id}`} style={{ color: '#1c9764', fontWeight: 600 }}>Ver su ficha</Link> · <Link href="/productos" style={{ color: '#1c9764' }}>Ir a Productos</Link>
+        </div>
+      )}
       <Campos editando={editando}>
       <label style={etiqueta}>Nombre<input style={campo} value={d.nombre} onChange={(e) => set('nombre', e.target.value)} /></label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
