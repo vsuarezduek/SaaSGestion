@@ -35,12 +35,12 @@ const SELECT_PEDIDOS = `SELECT a.id, a.cliente_id, cl.nombre AS cliente, a.rengl
    WHERE a.estado = 'abierta' AND a.es_pedido`;
 const aPedido = (f: Record<string, any>): FilaPedido => ({ id: f.id, clienteId: f.cliente_id, cliente: f.cliente, renglones: f.renglones, total: f.total, entrega: f.entrega, nota: f.nota, items: f.items, creadoPor: f.creado_por, creadoEn: f.creado_en }); // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** Pedidos pendientes de entrega, los de entrega más próxima primero (los sin fecha al final). Los ven todos los usuarios. */
+/** Pedidos pendientes de entrega, en el orden de prioridad que se les dio en el Inicio (D-076). Los ven todos los usuarios. */
 export async function listarPedidos(s: SesionActiva, clienteId?: string): Promise<FilaPedido[]> {
   exigir(s, 'ventas');
   if (clienteId !== undefined && !UUID.test(clienteId)) return [];
   return conTenant(s.tenantId, async (c) => {
-    const r = await c.query(`${SELECT_PEDIDOS}${clienteId ? ' AND a.cliente_id = $1' : ''} ORDER BY a.entrega NULLS LAST, a.creado_en LIMIT 200`, clienteId ? [clienteId] : []);
+    const r = await c.query(`${SELECT_PEDIDOS}${clienteId ? ' AND a.cliente_id = $1' : ''} ORDER BY a.prioridad NULLS LAST, a.entrega NULLS LAST, a.creado_en LIMIT 200`, clienteId ? [clienteId] : []);
     return r.rows.map(aPedido);
   });
 }
@@ -86,14 +86,15 @@ export async function guardarAbierta(s: SesionActiva, id: string | null, version
     try {
       if (!id) {
         const r = await c.query<{ id: string; version: number }>(
-          `INSERT INTO ventas_abiertas (tenant_id, cliente_id, datos, renglones, total, creada_por, modificada_por, es_pedido, entrega)
-           VALUES (app.tenant_id(), $1, $2::jsonb, $3, $4, $5, $5, $6, $7) RETURNING id, version`, [d.clienteId, JSON.stringify(d), d.renglones.length, total, s.usuarioId, d.pedido, d.pedido && d.entrega ? d.entrega : null]);
+          `INSERT INTO ventas_abiertas (tenant_id, cliente_id, datos, renglones, total, creada_por, modificada_por, es_pedido, entrega, prioridad)
+           VALUES (app.tenant_id(), $1, $2::jsonb, $3, $4, $5, $5, $6, $7, CASE WHEN $6 THEN (SELECT COALESCE(max(x.prioridad), 0) + 1 FROM ventas_abiertas x WHERE x.es_pedido AND x.estado = 'abierta') END) RETURNING id, version`, [d.clienteId, JSON.stringify(d), d.renglones.length, total, s.usuarioId, d.pedido, d.pedido && d.entrega ? d.entrega : null]);
         await auditar(c, s.usuarioId, 'abrir', 'venta_abierta', { cliente: d.clienteId, renglones: d.renglones.length }, { entidadId: r.rows[0]!.id });
         return r.rows[0]!;
       }
       if (!UUID.test(id)) throw new ErrorDeUsuario('La venta abierta no existe');
       const r = await c.query<{ id: string; version: number }>(
-        `UPDATE ventas_abiertas SET cliente_id = $2, datos = $3::jsonb, renglones = $4, total = $5, modificada_por = $6, modificado_en = now(), version = version + 1, es_pedido = $8, entrega = $9
+        `UPDATE ventas_abiertas SET cliente_id = $2, datos = $3::jsonb, renglones = $4, total = $5, modificada_por = $6, modificado_en = now(), version = version + 1, es_pedido = $8, entrega = $9,
+                prioridad = CASE WHEN $8 THEN COALESCE(prioridad, (SELECT COALESCE(max(x.prioridad), 0) + 1 FROM ventas_abiertas x WHERE x.es_pedido AND x.estado = 'abierta')) END
           WHERE id = $1 AND estado = 'abierta' AND version = $7 RETURNING id, version`, [id, d.clienteId, JSON.stringify(d), d.renglones.length, total, s.usuarioId, version, d.pedido, d.pedido && d.entrega ? d.entrega : null]);
       if (r.rows[0]) return r.rows[0];
       const e = await c.query<{ estado: string }>('SELECT estado FROM ventas_abiertas WHERE id = $1', [id]);
@@ -104,6 +105,29 @@ export async function guardarAbierta(s: SesionActiva, id: string | null, version
       if ((e as { code?: string }).code === '23503') throw new ErrorDeUsuario('El cliente no existe');
       throw e;
     }
+  });
+}
+
+/**
+ * Sube o baja un pedido en la lista del Inicio (D-076): lo cambia de lugar con el de al lado y renumera la lista 1..n,
+ * así el orden queda siempre completo y sin huecos. No toca el pedido (ni su versión): solo el orden.
+ */
+export async function moverPedido(s: SesionActiva, id: string, direccion: 'arriba' | 'abajo'): Promise<void> {
+  exigir(s, 'ventas');
+  if (!UUID.test(id) || (direccion !== 'arriba' && direccion !== 'abajo')) throw new ErrorDeUsuario('El pedido no existe');
+  await conTenant(s.tenantId, async (c) => {
+    const r = await c.query<{ id: string }>(
+      "SELECT id FROM ventas_abiertas WHERE estado = 'abierta' AND es_pedido ORDER BY prioridad NULLS LAST, entrega NULLS LAST, creado_en FOR UPDATE");
+    const ids = r.rows.map((f) => f.id);
+    const i = ids.indexOf(id);
+    if (i < 0) throw new ErrorDeUsuario('El pedido no existe o ya se entregó');
+    const j = direccion === 'arriba' ? i - 1 : i + 1;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    await c.query(
+      `UPDATE ventas_abiertas v SET prioridad = o.n FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, n)
+        WHERE v.id = o.id AND v.prioridad IS DISTINCT FROM o.n`, [ids]);
+    await auditar(c, s.usuarioId, 'ordenar', 'pedido', { direccion, posicion: j + 1 }, { entidadId: id });
   });
 }
 

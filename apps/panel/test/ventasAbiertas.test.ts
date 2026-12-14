@@ -7,7 +7,7 @@ import { abrirCaja, guardarCaja, obtenerCaja } from '../lib/cajas.ts';
 import { guardarProducto, listasDePrecios, obtenerProducto } from '../lib/catalogo.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { cerrarVenta, buscarClientesParaVenta, guardarMedioDePago, listarVentas } from '../lib/ventas.ts';
-import { ConflictoDeVersion, descartarAbierta, guardarAbierta, listarAbiertas, listarAbiertasDeCliente, listarPedidos, obtenerAbierta } from '../lib/ventasAbiertas.ts';
+import { ConflictoDeVersion, descartarAbierta, guardarAbierta, listarAbiertas, listarAbiertasDeCliente, listarPedidos, moverPedido, obtenerAbierta } from '../lib/ventasAbiertas.ts';
 
 const sufijo = Date.now().toString(36);
 let A: SesionActiva;   // un usuario
@@ -148,12 +148,23 @@ test('pedido de cliente: se guarda con fecha de entrega, no figura como venta ab
   assert.ok(r.id);
 });
 
-test('pedidos: orden por entrega (sin fecha al final), cancelar y aislamiento entre comercios', async () => {
+test('pedidos: los nuevos van al final de la prioridad, ▲▼ los reordena, cancelar y aislamiento (D-076)', async () => {
   const sinFecha = await guardarAbierta(A, null, 0, borrador({ pedido: true }));
   const tarde = await guardarAbierta(A, null, 0, borrador({ pedido: true, entrega: '2031-02-01' }));
   const pronto = await guardarAbierta(A, null, 0, borrador({ pedido: true, entrega: '2031-01-01' }));
-  const ids = (await listarPedidos(A)).map((x) => x.id).filter((i) => [sinFecha.id, tarde.id, pronto.id].includes(i));
-  assert.deepEqual(ids, [pronto.id, tarde.id, sinFecha.id]);
+  const orden = async () => (await listarPedidos(A)).map((x) => x.id).filter((i) => [sinFecha.id, tarde.id, pronto.id].includes(i));
+  assert.deepEqual(await orden(), [sinFecha.id, tarde.id, pronto.id]);
+  await moverPedido(A2, pronto.id, 'arriba');
+  await moverPedido(A2, pronto.id, 'arriba');
+  assert.deepEqual(await orden(), [pronto.id, sinFecha.id, tarde.id]);
+  await moverPedido(A, pronto.id, 'arriba');                       // ya está primero: no cambia nada
+  await moverPedido(A, tarde.id, 'abajo');                         // ya está último entre estos (puede haber otros después)
+  assert.deepEqual((await orden()).slice(0, 2), [pronto.id, sinFecha.id]);
+  // Guardar el pedido (autoguardado) no le cambia el lugar
+  const v = await guardarAbierta(A, pronto.id, pronto.version, borrador({ pedido: true, entrega: '2031-01-01', nota: 'urgente' }));
+  assert.equal(v.id, pronto.id);
+  assert.equal((await orden())[0], pronto.id);
+  await assert.rejects(moverPedido(B, pronto.id, 'abajo'), ErrorDeUsuario);   // otro comercio no lo ve
   assert.equal((await listarPedidos(B)).length, 0);
   await descartarAbierta(A2, pronto.id);
   assert.ok(!(await listarPedidos(A)).some((x) => x.id === pronto.id));
@@ -162,4 +173,13 @@ test('pedidos: orden por entrega (sin fecha al final), cancelar y aislamiento en
   assert.equal((await listarPedidos(A)).some((x) => x.id === comun.id), false);
   assert.ok((await listarAbiertasDeCliente(A, consumidor)).some((x) => x.id === comun.id));
   await assert.rejects(guardarAbierta(A, null, 0, borrador({ pedido: true, entrega: '20/05/2030' })), ErrorDeUsuario);
+});
+
+test('un pedido guardado sin pedido: true después deja de ser pedido y pierde la prioridad', async () => {
+  const p = await guardarAbierta(A, null, 0, borrador({ pedido: true }));
+  assert.ok((await listarPedidos(A)).some((x) => x.id === p.id));
+  await guardarAbierta(A, p.id, p.version, borrador());
+  assert.ok(!(await listarPedidos(A)).some((x) => x.id === p.id));
+  const r = await conTenant(A.tenantId, (c) => c.query<{ prioridad: number | null }>('SELECT prioridad FROM ventas_abiertas WHERE id = $1', [p.id]));
+  assert.equal(r.rows[0]!.prioridad, null);
 });

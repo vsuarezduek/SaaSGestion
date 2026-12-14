@@ -146,11 +146,14 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   };
   const borradorRef = useRef(borrador);
   borradorRef.current = borrador;
-  const guardarAhora = (): Promise<boolean> => {
+  // `forzar` pisa campos del borrador al momento de guardar. «Guardar como pedido» lo usa para marcarlo como pedido: no alcanza
+  // con cambiar el estado, porque un render intermedio (por ejemplo, el de un guardado automático en curso) volvía a dejar
+  // borradorRef con pedido: false y el pedido se grababa como venta abierta común (no aparecía en el Inicio).
+  const guardarAhora = (forzar: Partial<Borrador> = {}): Promise<boolean> => {
     const tarea = cola.current.then(async () => {
       if (detenido.current || borradorRef.current.renglones.length === 0) return false;
       setGuardado('Guardando…');
-      const r = await guardarAbiertaAccion(abiertaRef.current, versionRef.current, borradorRef.current);
+      const r = await guardarAbiertaAccion(abiertaRef.current, versionRef.current, { ...borradorRef.current, ...forzar });
       if (r.error) {
         if (r.conflicto) detenido.current = true;
         setGuardado('');
@@ -184,9 +187,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const guardarPedido = () => iniciar(async () => {
     setMsg(null);
     if (renglones.length === 0) { setMsg('Cargá al menos un producto para guardar el pedido'); return; }
-    borradorRef.current = { ...borradorRef.current, pedido: true, entrega };
     setEsPedido(true);
-    if (await guardarAhora()) router.push('/ventas');
+    if (await guardarAhora({ pedido: true, entrega })) router.push('/panel');
   });
   const descartar = () => iniciar(async () => {
     setMsg(null);
