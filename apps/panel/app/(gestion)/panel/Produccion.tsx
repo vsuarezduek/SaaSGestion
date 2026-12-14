@@ -16,7 +16,8 @@ function Fila({ f, alTerminar }: { f: FilaProduccion; alTerminar: (m: string) =>
   const [elaborando, setElaborando] = useState(false);
   const [pend, iniciar] = useTransition();
   const motivos = [
-    Number(f.porStock) > 0 ? (Number(f.pedidos) > 0 ? `pedidos ${formatearCantidad(f.pedidos)}` : `stock ${formatearCantidad(f.stock)} (mínimo ${formatearCantidad(f.minimo)})`) : null,
+    Number(f.pedidos) > 0 ? `en pedidos ${formatearCantidad(f.pedidos)}` : null,
+    Number(f.porStock) > 0 && Number(f.minimo) > 0 ? `mínimo ${formatearCantidad(f.minimo)}, ideal ${formatearCantidad(f.ideal)}` : null,
     f.manual ? `agregado a mano ${formatearCantidad(f.manual)}` : null,
   ].filter(Boolean).join(' · ');
   return (
