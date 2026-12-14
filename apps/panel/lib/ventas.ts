@@ -147,6 +147,26 @@ export async function buscarProductosParaVenta(s: SesionActiva, q: string, lista
   });
 }
 
+export interface ProductoFrecuente extends ProductoParaVenta { unidades: string }
+
+/**
+ * Los 5 productos que más compró un cliente (por unidades), para sugerirlos en la venta (D-079). Cuentan sus ventas cerradas
+ * (las anuladas no) y las notas de crédito restan. Solo productos que se siguen vendiendo, con el precio de la lista elegida.
+ */
+export async function productosFrecuentesDeCliente(s: SesionActiva, clienteId: string, listaId: string | null): Promise<ProductoFrecuente[]> {
+  exigir(s, 'ventas');
+  if (!UUID.test(clienteId)) return [];
+  const top = await conTenant(s.tenantId, async (c) => (await c.query<{ producto_id: string; unidades: string }>(
+    `SELECT r.producto_id, sum(CASE WHEN v.comprobante = 'nota_credito' THEN -r.cantidad ELSE r.cantidad END)::numeric(14,3)::text AS unidades
+       FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos p ON p.id = r.producto_id
+      WHERE v.cliente_id = $1 AND v.estado = 'cerrada' AND p.activo AND p.vendible
+      GROUP BY r.producto_id HAVING sum(CASE WHEN v.comprobante = 'nota_credito' THEN -r.cantidad ELSE r.cantidad END) > 0
+      ORDER BY sum(CASE WHEN v.comprobante = 'nota_credito' THEN -r.cantidad ELSE r.cantidad END) DESC, r.producto_id LIMIT 5`, [clienteId])).rows);
+  if (top.length === 0) return [];
+  const datos = new Map((await buscarProductosParaVenta(s, '', listaId, top.map((f) => f.producto_id))).map((p) => [p.id, p]));
+  return top.flatMap((f) => { const p = datos.get(f.producto_id); return p ? [{ ...p, unidades: f.unidades }] : []; });
+}
+
 // ───────── Cerrar una venta ─────────
 export interface ResultadoVenta { id: string; numero: number; total: string; comision: string; avisosStock: string[]; repetida: boolean }
 

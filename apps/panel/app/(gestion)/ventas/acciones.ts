@@ -6,8 +6,8 @@ import { sesionObligatoria } from '../../../lib/sesion.ts';
 import { emitirEnArca, emitirSiCorresponde } from '../../../lib/facturacion.ts';
 import { ConflictoDeVersion, descartarAbierta, guardarAbierta } from '../../../lib/ventasAbiertas.ts';
 import {
-  anularVenta, separarComoRecibo, buscarClientesParaVenta, buscarProductosParaVenta, cerrarVenta, emitirNotaCredito, emitirNotaCreditoLibre, guardarMedioDePago,
-  type ClienteParaVenta, type ProductoParaVenta,
+  anularVenta, separarComoRecibo, buscarClientesParaVenta, buscarProductosParaVenta, cerrarVenta, emitirNotaCredito, emitirNotaCreditoLibre, guardarMedioDePago, productosFrecuentesDeCliente,
+  type ClienteParaVenta, type ProductoFrecuente, type ProductoParaVenta,
 } from '../../../lib/ventas.ts';
 
 export interface ResultadoCierre { error?: string; id?: string; numero?: number; avisosStock?: string[] }
@@ -32,6 +32,10 @@ export async function buscarClientesAccion(q: string): Promise<ClienteParaVenta[
 
 export async function buscarProductosAccion(q: string, listaId: string | null, ids?: string[]): Promise<ProductoParaVenta[]> {
   return buscarProductosParaVenta(await sesionObligatoria(), q, listaId, ids);
+}
+
+export async function productosFrecuentesAccion(clienteId: string, listaId: string | null): Promise<ProductoFrecuente[]> {
+  return productosFrecuentesDeCliente(await sesionObligatoria(), clienteId, listaId);
 }
 
 export async function cerrarVentaAccion(datos: unknown): Promise<ResultadoCierre> {

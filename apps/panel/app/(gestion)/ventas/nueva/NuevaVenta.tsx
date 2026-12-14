@@ -6,7 +6,9 @@ import { ETIQUETAS_COMPROBANTE } from '../../../../lib/etiquetas.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../../lib/estilos.ts';
 import type { Borrador } from '../../../../lib/validacion.ts';
 import ModalNuevoCliente from '../../ModalNuevoCliente.tsx';
-import { buscarClientesAccion, buscarProductosAccion, cerrarVentaAccion, descartarAbiertaAccion, guardarAbiertaAccion } from '../acciones.ts';
+import Emergente from '../../Emergente.tsx';
+import type { ProductoFrecuente } from '../../../../lib/ventas.ts';
+import { buscarClientesAccion, buscarProductosAccion, cerrarVentaAccion, productosFrecuentesAccion, descartarAbiertaAccion, guardarAbiertaAccion } from '../acciones.ts';
 
 interface Cliente { id: string; nombre: string; saldo: string; listaId: string | null; descuento: number; cuentaCorriente: boolean; esConsumidorFinal: boolean; categoria?: string | null; permiteRevendedor?: boolean }
 interface Producto { id: string; nombre: string; codigo: string | null; unidad: string; precio: string; iva: number; stock: string }
@@ -70,6 +72,15 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [revId, setRevId] = useState(ini?.revendedorId ?? '');
   const [revPct, setRevPct] = useState(ini?.revendedorPct ?? '');
   const [verRevendedor, setVerRevendedor] = useState(Boolean(ini?.revendedorId));
+  const [editarEncabezado, setEditarEncabezado] = useState(false);
+  // Top 5 del cliente (D-079): se pide al elegir cliente o cambiar la lista (el precio es el de la lista).
+  const [frecuentes, setFrecuentes] = useState<ProductoFrecuente[]>([]);
+  useEffect(() => {
+    if (cliente.esConsumidorFinal) { setFrecuentes([]); return; }
+    let vigente = true;
+    productosFrecuentesAccion(cliente.id, listaId || null).then((r) => { if (vigente) setFrecuentes(r); }).catch(() => undefined);
+    return () => { vigente = false; };
+  }, [cliente.id, cliente.esConsumidorFinal, listaId]);
   const [nota, setNota] = useState(ini?.nota ?? '');
   const [esPedido, setEsPedido] = useState(ini?.pedido ?? false);
   const [entrega] = useState(ini?.entrega ?? ''); // ya no se edita desde la venta; se conserva si venía de un pedido
@@ -277,8 +288,46 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
     <>
       {msg && <div style={estiloError}>{msg}</div>}
       {edicion && <div style={{ ...tarjeta, borderColor: '#f0c36b', background: '#fffaf0', fontSize: 14 }}>Estás corrigiendo la venta N° {edicion.numero}. Al guardar, esa venta se anula (queda registrada, con sus movimientos revertidos) y se crea una nueva con estos datos.</div>}
+      {/* Encabezado (D-079): el cliente bien grande y el resto como texto; el lápiz abre los datos para cambiarlos. */}
       <div style={tarjeta}>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12, color: '#5c6d66', textTransform: 'uppercase', letterSpacing: 0.5 }}>Cliente</div>
+            <button type="button" onClick={() => setEditarEncabezado(true)} title="Cambiar cliente"
+              style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'Georgia, serif', fontSize: 28, fontWeight: 700, color: '#1d2b26', lineHeight: 1.2 }}>
+              {cliente.nombre}
+            </button>
+            <div style={{ fontSize: 13, color: '#5c6d66', marginTop: 2 }}>
+              {cliente.esConsumidorFinal ? 'Consumidor final' : (cliente.categoria ?? 'Sin categoría')}
+              {!cliente.esConsumidorFinal && <> · saldo {$(aCentavos(cliente.saldo))}</>}
+              {cliente.descuento ? <> · {cliente.descuento}% de descuento</> : null}
+            </div>
+            {saldoDeuda && <div style={{ color: '#b4571a', fontSize: 13 }}>⚠ Este cliente tiene un saldo pendiente de {$(aCentavos(cliente.saldo))}</div>}
+          </div>
+          <button type="button" style={botonSecundario} onClick={() => setEditarEncabezado(true)} aria-label="Editar cliente, comprobante, lista y fecha" title="Editar cliente, comprobante, lista y fecha">✎ Editar</button>
+        </div>
+        <div style={{ fontSize: 14, color: '#3d4f48', marginTop: 8, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          <span>{ETIQUETAS_COMPROBANTE[comprobante] ?? comprobante}{comprobante.startsWith('factura_') && nroComprobante ? ` N° ${nroComprobante}` : ''}</span>
+          <span>Lista: {listas.find((l) => l.id === listaId)?.nombre ?? '—'}</span>
+          <span>Fecha: {fecha ? fecha.replace('T', ' ').split(' ').map((x, i) => (i === 0 ? x.split('-').reverse().join('/') : x)).join(' ') : 'ahora'}</span>
+        </div>
+        {frecuentes.length > 0 && (
+          <div style={{ marginTop: 10, borderTop: '1px solid #d3e6de', paddingTop: 8 }}>
+            <div style={{ fontSize: 13, color: '#5c6d66', marginBottom: 4 }}>Lo que más lleva este cliente</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {frecuentes.map((p) => (
+                <button key={p.id} type="button" onClick={() => agregar(p)} title={`Agregar ${p.nombre} a la venta`}
+                  style={{ border: '1px solid #d3e6de', background: '#f3faf6', borderRadius: 999, padding: '4px 10px', fontSize: 13, cursor: 'pointer' }}>
+                  <b style={{ color: '#1c9764' }}>+</b> {p.nombre} <span style={{ color: '#5c6d66' }}>· {formatearCantidad(p.unidades)} u. · {$(aCentavos(p.precio))}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {editarEncabezado && (
+        <Emergente titulo="Datos de la venta" onCerrar={() => { setEditarEncabezado(false); setResultadosCliente([]); setClienteSinResultados(false); setBusquedaCliente(''); }} ancho={640}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: '2 1 260px', position: 'relative' }}>
             <label style={etiqueta}>Cliente: <b>{cliente.nombre}</b>
               <input style={campo} placeholder="Buscar otro cliente…" value={busquedaCliente} onChange={(e) => buscarCliente(e.target.value)} />
@@ -290,10 +339,9 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
             )}
             {clienteSinResultados && (
               <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: '#fff', border: '1px solid #d3e6de', borderRadius: 8 }}>
-                <div style={{ padding: 8, cursor: 'pointer', color: '#1c9764', fontWeight: 600 }} onClick={() => { setModalCliente(busquedaCliente); setClienteSinResultados(false); }}>+ Crear cliente «{busquedaCliente.trim()}»</div>
+                <div style={{ padding: 8, cursor: 'pointer', color: '#1c9764', fontWeight: 600 }} onClick={() => { setModalCliente(busquedaCliente); setClienteSinResultados(false); setEditarEncabezado(false); }}>+ Crear cliente «{busquedaCliente.trim()}»</div>
               </div>
             )}
-            {saldoDeuda && <div style={{ color: '#b4571a', fontSize: 13 }}>⚠ Este cliente tiene un saldo pendiente de {$(aCentavos(cliente.saldo))}</div>}
           </div>
           <label style={{ ...etiqueta, flex: '1 1 150px' }}>Comprobante
             <select style={campo} value={comprobante} onChange={(e) => setComprobante(e.target.value)}>{opcionesComprobante.map((v) => (<option key={v} value={v}>{ETIQUETAS_COMPROBANTE[v] ?? v}</option>))}</select>
@@ -305,8 +353,12 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
             <select style={campo} value={listaId} onChange={(e) => setListaId(e.target.value)}>{listas.map((l) => (<option key={l.id} value={l.id}>{l.nombre}</option>))}</select>
           </label>
           <label style={{ ...etiqueta, flex: '1 1 180px' }}>Fecha y hora (opcional)<input style={campo} type="datetime-local" value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
-        </div>
-      </div>
+          </div>
+          <div style={{ marginTop: 12, textAlign: 'right' }}>
+            <button type="button" style={boton} onClick={() => { setEditarEncabezado(false); setResultadosCliente([]); setClienteSinResultados(false); setBusquedaCliente(''); }}>Listo</button>
+          </div>
+        </Emergente>
+      )}
 
       <div style={tarjeta}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', position: 'relative' }}>
