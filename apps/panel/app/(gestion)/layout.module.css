@@ -1,0 +1,12 @@
+.frase {
+  margin-left: auto;
+  max-width: 340px;
+  font-size: 12px;
+  font-style: italic;
+  color: #5c6d66;
+  text-align: right;
+  line-height: 1.3;
+}
+@media (max-width: 900px) {
+  .frase { display: none; }
+}

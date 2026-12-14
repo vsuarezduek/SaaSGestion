@@ -6,7 +6,7 @@ import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../pac
 import { puede, type Rol } from '../../../../../packages/seguridad/src/index.ts';
 import { faltantesParaComprar } from '../../../lib/compras.ts';
 import { mercaderiaManual, proveedoresParaPedir } from '../../../lib/aPedir.ts';
-import { actividadReciente, fraseDelDia, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
+import { actividadReciente, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { listarPedidos } from '../../../lib/ventasAbiertas.ts';
 import { avisosDeConciliacion } from '../../../lib/conciliaciones.ts';
@@ -57,7 +57,6 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
     proveedoresParaPedir(sesion).catch(sinPermiso),
     avisosDeConciliacion(sesion).catch(sinPermiso),
   ]);
-  const frase = fraseDelDia();
   const grupos: GrupoPedir[] = [];
   for (const f of faltantes ?? []) {
     const g = grupos.find((x) => x.proveedorId === f.proveedorId) ?? (grupos.push({ proveedorId: f.proveedorId, proveedor: f.proveedorNombre ?? 'Sin proveedor asignado', items: [] }), grupos[grupos.length - 1]!);
@@ -169,7 +168,6 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
         </Desplegable>
       )}
 
-      <p style={{ color: '#5c6d66', fontStyle: 'italic', fontSize: 14 }}>«{frase.texto}» — {frase.autor}</p>
     </main>
   );
 }
