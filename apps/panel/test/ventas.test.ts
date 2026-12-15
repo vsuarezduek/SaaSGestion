@@ -81,7 +81,7 @@ test('cerrar una venta en efectivo cobra en la caja y descuenta el stock', async
 test('descuentos por renglón y total, e IVA incluido en facturas', async () => {
   const r = await venta(A, {
     clienteId: consumidor, comprobante: 'factura_b', nroComprobante: '0001-00000042', descuentoTotalPct: 5,
-    renglones: [renglon(cafe, '2', { descuentoPct: 10 }), renglon(te, '1', { precio: '500' })],
+    renglones: [renglon(cafe, '2', { descuentoPct: 10 }), renglon(te, '1', { precio: '500', iva: 10.5 })],
   });
   assert.equal(r.total, '2185.00'); // (1800 + 500) − 5 %
   const v = await obtenerVenta(A, r.id);
@@ -89,7 +89,7 @@ test('descuentos por renglón y total, e IVA incluido en facturas', async () => 
   assert.equal(v?.descuentoTotal, '115.00');
   assert.equal(v?.nroComprobante, '0001-00000042');
   assert.equal(v?.renglones[0]?.iva, '21.0');
-  assert.equal(v?.renglones[1]?.iva, '10.5'); // el IVA lo da el producto, no el cliente
+  assert.equal(v?.renglones[1]?.iva, '10.5'); // el renglón trae la alícuota del producto (se puede cambiar en la factura, D-083)
   assert.equal(v?.ivaIncluido, '341.92'); // 1710 × 21/121 = 296,78  +  475 × 10,5/110,5 = 45,14
 });
 
@@ -342,6 +342,14 @@ test('descuento por total final reparte el IVA de una factura sobre el total que
   const v = await obtenerVenta(A, r.id);
   assert.equal(v?.total, '605.00');
   assert.equal(v?.ivaIncluido, '105.00'); // 605 × 21 ÷ 121
+});
+
+test('la alícuota se elige en el renglón de la factura (de entrada, la del producto) y el producto no cambia (D-083)', async () => {
+  const r = await venta(A, { clienteId: consumidor, comprobante: 'factura_b', renglones: [renglon(cafe, '1', { iva: 10.5 })], totalFinal: '' });
+  const v = await obtenerVenta(A, r.id);
+  assert.equal(Number(v?.renglones[0]?.iva), 10.5);
+  assert.equal((await obtenerProducto(A, cafe))?.iva, 21);
+  await assert.rejects(venta(A, { clienteId: consumidor, comprobante: 'factura_b', renglones: [renglon(cafe, '1', { iva: 15 })] }), ErrorDeUsuario);
 });
 
 // ───────── Pantalla Clientes y alta desde la venta (correcciones de noviembre) ─────────

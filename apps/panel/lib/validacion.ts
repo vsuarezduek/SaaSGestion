@@ -137,6 +137,13 @@ export const esquemaMovimientoStock = z.object({
   concepto: textoOpcional(200),
 });
 
+/** Stock actual, mínimo e ideal editados desde la ficha (D-082): solo los campos que vienen. */
+export const esquemaStockFicha = z.object({
+  stock: cantidad('Stock actual', { negativo: true }).optional(),
+  minimo: cantidad('Stock mínimo').optional(),
+  ideal: cantidad('Stock ideal').optional(),
+});
+
 // ───────── Cajas ─────────
 const importePositivo = (campo: string) =>
   z.string().transform((s, ctx) => {

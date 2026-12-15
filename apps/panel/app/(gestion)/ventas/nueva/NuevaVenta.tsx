@@ -393,9 +393,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
                     <td style={{ ...celda, width: 110 }}><input style={chico} inputMode="decimal" value={r.precio} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'precio', e.target.value)} /></td>
                     <td style={{ ...celda, width: 70 }}><input style={chico} inputMode="decimal" value={r.descuentoPct} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'descuentoPct', e.target.value)} /></td>
                     {muestraIvaDetallado(comprobante) && (
-                      <td style={{ ...celda, width: 70 }}>{r.productoId ? `${r.iva}%` : (
-                        <select style={chico} value={r.iva} onChange={(e) => setRenglones((rs) => rs.map((x) => (x.clave === r.clave ? { ...x, iva: Number(e.target.value) } : x)))}>{[0, 10.5, 21, 27].map((a) => (<option key={a} value={a}>{a}%</option>))}</select>
-                      )}</td>
+                      <td style={{ ...celda, width: 70 }}><select style={chico} value={r.iva} onChange={(e) => setRenglones((rs) => rs.map((x) => (x.clave === r.clave ? { ...x, iva: Number(e.target.value) } : x)))}>{[0, 10.5, 21, 27].map((a) => (<option key={a} value={a}>{a}%</option>))}</select></td>
                     )}
                     <td style={{ ...celda, whiteSpace: 'nowrap' }}>{calculo.ok ? $(calculo.v.renglones[i]!.subtotal) : '—'}</td>
                     <td style={celda}><button type="button" style={botonSecundario} onClick={() => setRenglones((rs) => rs.filter((x) => x.clave !== r.clave))}>✕</button></td>

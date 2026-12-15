@@ -7,12 +7,12 @@ import type { FilaProduccion } from '../../../lib/produccion.ts';
 import { boton, botonSecundario, campo } from '../../../lib/estilos.ts';
 import { agregarProduccionAccion, elaborarDesdeInicioAccion, quitarProduccionManualAccion } from './acciones.ts';
 import Ordenable from './Ordenable.tsx';
+import DialogoElaboracion from '../productos/receta/DialogoElaboracion.tsx';
 
 const gris = { fontSize: 12, color: '#5c6d66' } as const;
 const chico = { ...botonSecundario, padding: '4px 10px', fontSize: 13 } as const;
 
 function Fila({ f, alTerminar }: { f: FilaProduccion; alTerminar: (m: string) => void }) {
-  const [cant, setCant] = useState(formatearCantidad(f.cantidad));
   const [elaborando, setElaborando] = useState(false);
   const [pend, iniciar] = useTransition();
   const motivos = [
@@ -26,19 +26,13 @@ function Fila({ f, alTerminar }: { f: FilaProduccion; alTerminar: (m: string) =>
         <Link href={`/productos/${f.productoId}`} style={{ color: '#1c9764' }}><b>{f.nombre}</b></Link> · producir <b>{formatearCantidad(f.cantidad)} {f.unidad}</b>
         <div style={gris}>Stock {formatearCantidad(f.stock)}{motivos ? ` · ${motivos}` : ''}</div>
       </span>
-      {!elaborando && <button type="button" style={chico} onClick={() => setElaborando(true)}>Elaborar</button>}
+      <button type="button" style={chico} onClick={() => setElaborando(true)}>Elaborar</button>
       {elaborando && (
-        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-          <input style={{ ...campo, marginTop: 0, width: 80, padding: 5 }} inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value)} aria-label="Cantidad que salió" />
-          <button type="button" style={{ ...boton, padding: '4px 10px', fontSize: 13 }} disabled={pend} onClick={() => iniciar(async () => {
-            const r = await elaborarDesdeInicioAccion(f.productoId, crypto.randomUUID(), cant);
-            alTerminar(r.error ?? r.aviso ?? `Elaboración de ${f.nombre} registrada`);
-            if (!r.error) setElaborando(false);
-          })}>{pend ? 'Registrando…' : 'Registrar'}</button>
-          <button type="button" style={chico} disabled={pend} onClick={() => setElaborando(false)}>Cancelar</button>
-        </span>
+        <DialogoElaboracion productoId={f.productoId} nombre={f.nombre} unidad={f.unidad} cantidadInicial={f.cantidad}
+          registrar={(clave, cant) => elaborarDesdeInicioAccion(f.productoId, clave, cant)}
+          onCerrar={() => setElaborando(false)} onHecho={(m) => { setElaborando(false); alTerminar(m); }} />
       )}
-      {f.manual && !elaborando && (
+      {f.manual && (
         <button type="button" style={{ ...chico, color: '#5c6d66' }} disabled={pend} title="Quitar lo agregado a mano"
           onClick={() => iniciar(async () => { const r = await quitarProduccionManualAccion(f.productoId); if (r.error) alTerminar(r.error); })}>Quitar</button>
       )}

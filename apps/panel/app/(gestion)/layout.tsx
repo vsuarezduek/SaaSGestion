@@ -18,8 +18,7 @@ export default async function Gestion({ children }: { children: ReactNode }) {
   return (
     <div>
       <nav style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', padding: '12px 24px', background: '#fff', borderBottom: '1px solid #d3e6de' }}>
-        <Historial />
-        {empresa.tieneLogo && <img src="/empresa/logo" alt="" style={{ height: 28 }} />}
+        {empresa.tieneLogo && <img src="/empresa/logo" alt="" style={{ height: 44, maxWidth: 180, objectFit: 'contain' }} />}
         <b style={{ fontFamily: 'Georgia, serif', color: empresa.color }}>{empresa.nombre}</b>
         <Link href="/panel" style={enlace}>Inicio</Link>
         <Link href="/ventas" style={enlace}>Ventas</Link>
@@ -32,6 +31,8 @@ export default async function Gestion({ children }: { children: ReactNode }) {
         <Link href="/ajustes" style={enlace}>Ajustes</Link>
         <span className={css.frase}>«{frase.texto}» — {frase.autor}</span>
       </nav>
+      {/* ← → debajo del menú, para no cargar la barra (D-084) */}
+      <div style={{ padding: '6px 24px 0' }}><Historial /></div>
       {children}
       <PieMarca />
     </div>

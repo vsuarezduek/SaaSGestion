@@ -11,9 +11,10 @@ import { tarjeta } from '../../../../lib/estilos.ts';
 import FichaProducto from '../FichaProducto.tsx';
 import RecetaProducto from '../receta/RecetaProducto.tsx';
 import StockProducto from '../StockProducto.tsx';
+import StockEditable from '../StockEditable.tsx';
 import { formaParteDe, obtenerReceta } from '../../../../lib/recetas.ts';
 import { ivaEnCosto } from '../../../../lib/ivaEnCosto.ts';
-import { aCentavos, estadoStock, formatearCantidad, formatearPesos, ivaDelPrecio, utilidadDesdePrecio } from '../../../../../../packages/dominio/src/index.ts';
+import { aCentavos, formatearCantidad, formatearPesos, ivaDelPrecio, utilidadDesdePrecio } from '../../../../../../packages/dominio/src/index.ts';
 import { Seccion } from '../../Orden.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +37,6 @@ export default async function FichaDeProducto({ params, searchParams }: { params
   if (!p) notFound();
   const proveedor = proveedores.find((x) => x.id === p.proveedorId);
   const rubro = rubros.find((r) => r.id === p.rubroId);
-  const est = estadoStock(p.stock, p.stockMinimo);
   const costo = aCentavos(p.costo);
   const etiquetas = [p.vendible && 'Disponible para venta', p.comprable && 'Para compra', p.integrable && 'Para integrar otros', receta && receta.ingredientes.length > 0 && 'Compuesto', p.tipo, marcado && 'Para pedir', p.publicadoWeb && 'En la web', !p.activo && 'Archivado'].filter(Boolean) as string[];
 
@@ -59,9 +59,6 @@ export default async function FichaDeProducto({ params, searchParams }: { params
   );
 
   const tarjetas: [string, string, string?, boolean?][] = [
-    ['Stock actual', `${formatearCantidad(p.stock)}`, est !== 'normal' ? (est === 'negativo' ? 'negativo' : 'bajo el mínimo') : undefined, est !== 'normal'],
-    ['Stock ideal', formatearCantidad(p.stockIdeal)],
-    ['Stock mínimo', formatearCantidad(p.stockMinimo)],
     ['Costo', formatearPesos(costo)],
     ...listas.map((l): [string, string, string?] => {
       const precio = p.precios[l.id];
@@ -72,6 +69,8 @@ export default async function FichaDeProducto({ params, searchParams }: { params
     ['Unidades vendidas', formatearCantidad(hist.totalVendido)],
   ];
   const numeros = (
+    <>
+    <StockEditable key={`${p.stock}|${p.stockIdeal}|${p.stockMinimo}`} productoId={p.id} stock={p.stock} ideal={p.stockIdeal} minimo={p.stockMinimo} unidad={p.unidad} />
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: 14 }}>
       {tarjetas.map(([t, v, sub, w]) => (
         <div key={t} style={{ ...tarjeta, marginBottom: 0, padding: 12 }}>
@@ -81,6 +80,7 @@ export default async function FichaDeProducto({ params, searchParams }: { params
         </div>
       ))}
     </div>
+    </>
   );
 
   const conExtras = datosExtra;

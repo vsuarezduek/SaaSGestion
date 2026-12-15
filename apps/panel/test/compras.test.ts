@@ -88,6 +88,15 @@ test('factura A suma IVA al neto; factura B y remito van con el costo final; el 
   assert.equal(Number(desc.total), 1089);                     // 900 × 1,21
 });
 
+test('factura A: la alícuota se elige en el renglón y queda en el producto; en un remito no lo cambia (D-083)', async () => {
+  const p = await producto('Harina IVA', '100', '200');
+  const fa = await compra({ comprobante: 'factura_a', renglones: [renglon(p, '1', '100', { iva: 10.5 })] });
+  assert.equal(Number(fa.total), 110.5);
+  assert.equal((await obtenerProducto(A, p))?.iva, 10.5);
+  await compra({ comprobante: 'remito', renglones: [renglon(p, '1', '100', { iva: 21 })] });
+  assert.equal((await obtenerProducto(A, p))?.iva, 10.5);
+});
+
 test('actualización de costos: ninguno, solo costo, o costo y precio manteniendo la utilidad', async () => {
   const p = await producto('Yerba', '100', '200');
   await compra({ modoCostos: 'ninguno', renglones: [renglon(p, '1', '120')] });
