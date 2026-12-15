@@ -30,7 +30,7 @@ export default function NuevaNotaCreditoCompra({ datos }: { datos: DatosParaNota
     return () => clearTimeout(t);
   }, [q]);
 
-  const conIva = comprobante !== 'sin_comprobante';
+  const conIva = comprobante === 'nota_credito_a';   // la B va con el importe final (D-081)
   const calculo = (() => {
     try {
       if (lineas.length === 0) return null;

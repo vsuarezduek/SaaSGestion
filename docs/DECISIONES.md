@@ -597,7 +597,7 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Tests:** `apps/panel/test/sumarCarpeta.test.ts` (código inexistente frena sin guardar, simulación, código automático, costo y precio, receta, saldo nuevo y sumado, notas, aislamiento por comercio, segunda corrida sin cambios).
 
 ## D-074 · IVA como costo, por comercio (14/12)
-- **Estado:** Aceptada (OK del dueño: «Sí, como lo propusiste»; la factura B va igual que la A). Migración aditiva 0040.
+- **Estado:** Aceptada (OK del dueño: «Sí, como lo propusiste»). Migración aditiva 0040. **La factura B se corrigió en D-081**: va con el costo final, sin dividir ni sumar IVA.
 - **Contexto:** el precio se calculaba como costo × (1 + utilidad) × (1 + IVA). Un comercio que no toma el IVA de sus compras como crédito fiscal (Mística) paga ese IVA como un costo más.
 - **Decisión:** ajuste por comercio en **Ajustes → Precios e IVA** (`empresa.iva_en_costo`), apagado por defecto (un responsable inscripto sigue como antes). Activado:
   - El precio es costo × (1 + utilidad): la utilidad se calcula y se muestra sin IVA. **Los precios guardados no cambian**; como la utilidad no se guarda, la que se ve sube sola.
@@ -645,3 +645,12 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Estado:** Aceptada. Sin migraciones.
 - Botones ← → en la barra de arriba: usan el historial del navegador (como Alt + ← / →) y se deshabilitan si no hay adónde ir (cada entrada del historial lleva su número).
 - La frase del día pasa del pie del Inicio a la barra, a la derecha y en chico, en todas las pantallas; en pantallas angostas se oculta.
+
+## D-081 · La factura B de compra va con el costo final (15/12)
+- **Estado:** Aceptada (corrección del dueño: «como soy monotributo solo debo cargar el costo final, el IVA ya incluido»). Sin migraciones. Reemplaza lo dicho en D-074 sobre la factura B.
+- **Contexto:** la factura B no discrimina IVA: el importe ya lo incluye. Con D-074 la compra B sugería el costo dividido por 1,21 y sumaba el IVA encima, como la A.
+- **Decisión:** en compras, **solo la factura A (y la nota de crédito A) discrimina IVA**. La factura B, la nota de crédito B, el remito y «sin comprobante» se cargan con el **costo final**: no se divide, no se suma IVA al total y ese costo es el que queda en el producto. Vale para todos los comercios (es cómo funciona el comprobante, no una preferencia), con o sin «IVA como costo».
+  - La factura B sigue pidiendo el N° de factura. La columna dice «Costo final» (o «Costo (sin IVA)» en la A).
+  - El ajuste único de Ajustes → Precios e IVA ya no tilda de entrada los productos con última compra B (su costo ya trae el IVA).
+  - Las compras B cargadas antes no se tocan (libro append-only): su detalle sigue mostrando el IVA que se sumó. Si alguna quedó mal, se corrige con «Modificar» (anula y reemplaza) cargando el costo final.
+- **Tests:** `apps/panel/test/compras.test.ts`, `ivaEnCosto.test.ts` y `notasCreditoCompra.test.ts`.

@@ -33,8 +33,8 @@ export default function IvaEnCosto({ activo, desde, candidatos }: { activo: bool
       <div style={tarjeta}>
         <b>El IVA de las compras está en el costo</b>{desde && <span style={gris}> · desde {desde}</span>}
         <p style={gris}>
-          El precio de venta es costo × (1 + utilidad), sin sumar IVA encima. En una compra con factura A o B, el costo que queda en el producto
-          es el costo con el IVA. La rentabilidad de Estadísticas es precio cobrado − costo. La alícuota de cada producto se sigue usando para los comprobantes.
+          El precio de venta es costo × (1 + utilidad), sin sumar IVA encima. En una compra con factura A, el costo que queda en el producto
+          es el costo con el IVA; la factura B se carga con el costo final, IVA incluido. La rentabilidad de Estadísticas es precio cobrado − costo. La alícuota de cada producto se sigue usando para los comprobantes.
         </p>
         {msg && <div style={estiloError}>{msg}</div>}
         <button type="button" style={botonSecundario} disabled={pend} onClick={() => {
@@ -54,8 +54,8 @@ export default function IvaEnCosto({ activo, desde, candidatos }: { activo: bool
         </p>
         <ul style={{ ...gris, marginTop: 0 }}>
           <li>El precio de venta pasa a ser costo × (1 + utilidad): ya no se suma el IVA. <b>Los precios no cambian</b>; la utilidad que se muestra sube.</li>
-          <li>Las compras con factura A o B dejan en el producto el costo con el IVA integrado.</li>
-          <li>Ahora, una sola vez, a los productos tildados abajo se les suma el IVA al costo (sin tocar el precio). De entrada están tildados los que tienen su última compra con factura A o B; tildá también los de los proveedores que te facturan A o B.</li>
+          <li>Las compras con factura A dejan en el producto el costo con el IVA integrado. La factura B se carga con el costo final (IVA incluido): no se divide ni se suma.</li>
+          <li>Ahora, una sola vez, a los productos tildados abajo se les suma el IVA al costo (sin tocar el precio). De entrada están tildados los que tienen su última compra con factura A; tildá también los de los proveedores que te facturan A cuyo costo esté cargado sin IVA.</li>
         </ul>
         {ok && <div style={{ color: '#1c9764', fontWeight: 600 }}>{ok}</div>}
         {msg && <div style={estiloError}>{msg}</div>}
