@@ -35,8 +35,9 @@ interface Props {
   puedeAgregarCategorias: boolean;
 }
 
-const esFacturaConIva = (c: string) => c === 'factura_a' || c === 'factura_b';
-/** Costo a sugerir en el renglón: con el IVA como costo, una factura A o B se carga sin IVA (el IVA se suma abajo). */
+/** Solo la factura A discrimina IVA: la B (y el remito) se cargan con el costo final, IVA incluido (D-081). */
+const esFacturaConIva = (c: string) => c === 'factura_a';
+/** Costo a sugerir en el renglón: con el IVA como costo, una factura A se carga sin IVA (el IVA se suma abajo). */
 function costoSugerido(costo: string, iva: number, comprobante: string, ivaEnCosto: boolean): string {
   if (!ivaEnCosto || !esFacturaConIva(comprobante)) return costo;
   const n = normalizarImporte(costo);
@@ -80,8 +81,9 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
   const refs = useRef<Record<number, HTMLInputElement | null>>({});
   const buscarRef = useRef<HTMLInputElement | null>(null);
   const enterABuscar = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); buscarRef.current?.focus(); } };
-  const esFactura = esFacturaConIva(comprobante);
-  // Con el IVA como costo, al pasar de/a factura A o B los costos de los productos se pasan a sin/con IVA.
+  const esFactura = comprobante === 'factura_a' || comprobante === 'factura_b';   // lleva N° de factura
+  const discriminaIva = esFacturaConIva(comprobante);
+  // Con el IVA como costo, al pasar de/a factura A los costos de los productos se pasan a sin/con IVA.
   const cambiarComprobante = (nuevo: string) => {
     if (ivaEnCosto && esFacturaConIva(nuevo) !== esFacturaConIva(comprobante)) {
       setRenglones((rs) => rs.map((r) => {
@@ -102,13 +104,13 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
         if (cant === null || costo === null) throw new Error('dato inválido');
         return { cantidad: cant, costo: aCentavos(costo), descuentoPct: pctNum(r.descuentoPct), iva: r.iva };
       });
-      const c = calcularCompra(entrada, pctNum(descTotal), esFactura);
+      const c = calcularCompra(entrada, pctNum(descTotal), discriminaIva);
       const impuesto = pagoTipo === 'caja' && caja ? impuestoDeTransaccion(c.total, caja.impuesto) : 0;
       return { c, impuesto, ok: true as const };
     } catch {
       return { ok: false as const };
     }
-  }, [renglones, descTotal, esFactura, pagoTipo, caja]);
+  }, [renglones, descTotal, discriminaIva, pagoTipo, caja]);
 
   const buscarProveedor = async (q: string) => {
     setBusquedaProv(q);
@@ -256,7 +258,7 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
         </div>
         <div style={{ overflowX: 'auto', marginTop: 10 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={celda}>Producto</th><th style={celda}>Cant.</th><th style={celda}>Costo (sin IVA)</th><th style={celda}>Desc. %</th>{esFactura && <th style={celda}>IVA</th>}<th style={celda}>Subtotal</th><th style={celda}></th></tr></thead>
+            <thead><tr><th style={celda}>Producto</th><th style={celda}>Cant.</th><th style={celda}>{discriminaIva ? 'Costo (sin IVA)' : 'Costo final'}</th><th style={celda}>Desc. %</th>{discriminaIva && <th style={celda}>IVA</th>}<th style={celda}>Subtotal</th><th style={celda}></th></tr></thead>
             <tbody>
               {renglones.map((r, i) => (
                 <tr key={r.clave}>
@@ -267,7 +269,7 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
                   <td style={{ ...celda, width: 80 }}><input ref={(el) => { refs.current[r.clave] = el; }} style={chico} inputMode="decimal" value={r.cantidad} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'cantidad', e.target.value)} /></td>
                   <td style={{ ...celda, width: 120 }}><input style={chico} inputMode="decimal" value={r.costo} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'costo', e.target.value)} /></td>
                   <td style={{ ...celda, width: 70 }}><input style={chico} inputMode="decimal" value={r.descuentoPct} onKeyDown={enterABuscar} onChange={(e) => cambiar(r.clave, 'descuentoPct', e.target.value)} /></td>
-                  {esFactura && (
+                  {discriminaIva && (
                     <td style={{ ...celda, width: 70 }}>{r.productoId ? `${r.iva}%` : (
                       <select style={chico} value={r.iva} onChange={(e) => setRenglones((rs) => rs.map((x) => (x.clave === r.clave ? { ...x, iva: Number(e.target.value) } : x)))}>{[0, 10.5, 21, 27].map((a) => (<option key={a} value={a}>{a}%</option>))}</select>
                     )}</td>
@@ -294,7 +296,7 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
         </div>
         <div style={{ textAlign: 'right', marginTop: 12 }}>
           {calculo.ok && calculo.c.descuentoTotal > 0 && <div>Subtotal {$(calculo.c.subtotal)} · Descuento: −{$(calculo.c.descuentoTotal)}</div>}
-          {calculo.ok && esFactura && <div style={{ color: '#5c6d66', fontSize: 13 }}>Neto gravado {$(calculo.c.neto)} · IVA {$(calculo.c.iva)}</div>}
+          {calculo.ok && discriminaIva && <div style={{ color: '#5c6d66', fontSize: 13 }}>Neto gravado {$(calculo.c.neto)} · IVA {$(calculo.c.iva)}</div>}
           <div style={{ fontSize: 24 }}><b>Total {calculo.ok ? $(calculo.c.total) : '—'}</b></div>
           {calculo.ok && calculo.impuesto > 0 && <div style={{ color: '#5c6d66', fontSize: 13 }}>Impuesto por transacción de la caja ({caja!.impuesto}%) {$(calculo.impuesto)} · Sale de la caja en total {$(calculo.c.total + calculo.impuesto)}</div>}
         </div>

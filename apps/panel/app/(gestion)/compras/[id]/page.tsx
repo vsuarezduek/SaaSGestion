@@ -23,7 +23,7 @@ export default async function Compra({ params }: { params: Promise<{ id: string 
   const $ = (n: string) => formatearPesos(aCentavos(n));
   const hora = (d: Date) => d.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
-  const esFactura = c.comprobante === 'factura_a' || c.comprobante === 'factura_b';
+  const esFactura = c.comprobante === 'factura_a' || aCentavos(c.iva) > 0;   // la B ya no discrimina IVA (D-081); las cargadas antes lo muestran
   return (
     <main style={{ maxWidth: 900, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Compra N° {c.numero}{c.estado === 'anulada' ? ' (anulada)' : ''}</h1>
