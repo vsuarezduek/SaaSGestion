@@ -19,7 +19,7 @@ const sufijo = Date.now().toString(36);
 let A: SesionActiva;
 let B: SesionActiva;
 let lista = '', caja = '', prov = '', medio = '', consumidor = '';
-let conA = '', conRemito = '', sinCompras = '', exento = '';
+let conB = '', conA = '', conRemito = '', sinCompras = '', exento = '';
 
 async function sesionDe(slug: string, email: string): Promise<SesionActiva> {
   const tenantId = await crearComercio({ slug, nombre: slug, email, nombreAdmin: 'Admin', contrasena: 'clave-larga-123' });
@@ -46,9 +46,11 @@ before(async () => {
   conA = await producto('Aceite', '100', '181.50');
   conRemito = await producto('Jabón', '200', '363');
   sinCompras = await producto('Vela', '50', '90');
+  conB = await producto('Miel', '121', '200');
   exento = await producto('Libro', '300', '450', 0);
   await comprar(conA, 'factura_a', '100');
   await comprar(conRemito, 'remito', '200');
+  await comprar(conB, 'factura_b', '121');
 });
 after(async () => {
   await cerrarPool();
@@ -58,11 +60,13 @@ test('arranca apagado: el comercio sigue sumando IVA al precio', async () => {
   assert.equal(await ivaEnCosto(A), false);
   const e = await estadoIvaEnCosto(A);
   assert.equal(e.activo, false);
-  // Propone los productos con la última compra en factura A o B; deja afuera los de IVA 0
+  // Propone los productos con la última compra en factura A (la B ya trae el IVA en el costo); deja afuera los de IVA 0
   const porId = new Map(e.candidatos.map((c) => [c.id, c]));
   assert.equal(porId.get(conA)?.propuesto, true);
   assert.equal(porId.get(conA)?.costoConIva, '121.00');
   assert.equal(porId.get(conRemito)?.propuesto, false);
+  assert.equal(porId.get(conB)?.propuesto, false);
+  assert.equal(porId.get(conB)?.costo, '121.00');
   assert.equal(porId.get(sinCompras)?.propuesto, false);
   assert.equal(porId.has(exento), false);
 });
@@ -94,10 +98,10 @@ test('al activar: suma el IVA al costo de los elegidos, una sola vez, sin tocar 
   assert.deepEqual(h.rows[0], { origen: 'masiva', antes: '100.00', despues: '121.00' });
 });
 
-test('compra con factura A o B: el costo del producto lleva el IVA; con remito no', async () => {
+test('compra con factura A: el costo del producto lleva el IVA; con factura B o remito queda el costo final cargado', async () => {
   await comprar(conA, 'factura_a', '200');
   assert.equal(await costoDe(conA), '242.00');
-  await comprar(conA, 'factura_b', '100');
+  await comprar(conA, 'factura_b', '121');                    // la B se carga con el IVA incluido: no se divide ni se suma (D-081)
   assert.equal(await costoDe(conA), '121.00');
   await comprar(conRemito, 'remito', '250');
   assert.equal(await costoDe(conRemito), '250.00');

@@ -53,7 +53,7 @@ export async function estadoIvaEnCosto(s: SesionActiva): Promise<EstadoIvaEnCost
       candidatos: r.rows.map((f) => ({
         id: f.id, codigo: f.codigo, nombre: f.nombre, proveedor: f.proveedor, iva: Number(f.iva), costo: f.costo,
         costoConIva: deCentavos(costoConIva(aCentavos(f.costo), Number(f.iva))), ultimaCompra: f.ultima,
-        propuesto: f.ultima === 'factura_a' || f.ultima === 'factura_b',
+        propuesto: f.ultima === 'factura_a',   // la factura B ya trae el IVA en el costo cargado (D-081)
       })),
     };
   });

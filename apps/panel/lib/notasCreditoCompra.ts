@@ -23,7 +23,7 @@ export async function emitirNotaCreditoCompra(s: SesionActiva, entrada: unknown)
   const v = esquemaNotaCreditoCompra.safeParse(entrada);
   if (!v.success) throw new ErrorDeUsuario(primerError(v.error));
   const d = v.data;
-  const conIva = d.comprobante === 'nota_credito_a' || d.comprobante === 'nota_credito_b';
+  const conIva = d.comprobante === 'nota_credito_a';   // como la factura B, la nota de crédito B va con el importe final (D-081)
   return conTenant(s.tenantId, async (c) => {
     const previa = await c.query<{ id: string; numero: number; total: string }>('SELECT id, numero, total::text FROM notas_credito_compra WHERE clave = $1', [d.clave]);
     if (previa.rows[0]) return { ...previa.rows[0], repetida: true };

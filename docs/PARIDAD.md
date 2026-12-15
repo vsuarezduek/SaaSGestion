@@ -165,7 +165,12 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | **Prueba gratuita**: alta de comercio desde la página, con ingreso automático y bienvenida | 🟡 | D-060. Abierta en staging/Preview; en producción falta aplicar la migración 0034 y poner `PRUEBA_GRATUITA=activa`. Sin vencimiento ni cobro todavía |
 | **Términos y condiciones**: página pública `/terminos`, aceptación obligatoria en el alta de prueba con constancia (versión, administrador, fecha, hash de IP) | 🟡 | D-069. Migración 0038. Falta: revisión de un abogado, pedir aceptación a los comercios ya creados y a cada versión nueva, y botones de baja y arrepentimiento cuando haya planes pagos |
 | **Sumar los datos de otro gestor** a un comercio que ya opera (insumos, costos, precios, recetas, clientes con saldo y notas) | ✅ | D-073. `scripts/sumar-carpeta.ts`; se usó para pasar la producción de Primal a Mística |
-| **IVA como costo** (Ajustes → Precios e IVA): el precio no suma IVA, las compras con factura A o B dejan el costo con IVA, ajuste único de costos al activarlo | ✅ | D-074. Migración 0040 |
+| **IVA como costo** (Ajustes → Precios e IVA): el precio no suma IVA, las compras con factura A dejan el costo con IVA (la B, D-081), ajuste único de costos al activarlo | ✅ | D-074. Migración 0040 |
+| Compra con **factura B**: se carga el costo final, IVA incluido (no se divide ni se suma); solo la A discrimina IVA | ✅ | D-081. Corrección del dueño |
+| Ficha del producto: stock actual, ideal y mínimo lado a lado y editables (el actual registra un ajuste) | ✅ | D-082. Pedido del dueño |
+| IVA fuera del producto (con IVA como costo); la alícuota se elige en el renglón de la factura | ✅ | D-083. Pedido del dueño |
+| ← → debajo del menú y logo más grande | ✅ | D-084 |
+| Registrar elaboración en un emergente con lo que se descuenta | ✅ | D-085. También desde Producción del Inicio |
 | Cliente con **«Permite revendedor»**; en la venta, el revendedor es un botón y solo para esos clientes | ✅ | D-075. Migración 0041 |
 | **Pedidos de clientes en el Inicio, ordenados por prioridad** (▲▼); «Guardar como pedido» lleva al Inicio | ✅ | D-076. Migración 0042 |
 | **Lista de producción** en el Inicio: elaborados bajo el mínimo o comprometidos en pedidos, agregados a mano, orden ▲▼ y «Elaborar» | ✅ | D-077. Migración 0043 |

@@ -77,12 +77,14 @@ test('compra en cuenta corriente: aumenta lo que se le debe al proveedor y no to
   assert.equal((await obtenerCompra(A, r.id))?.pago, 'Cuenta corriente');
 });
 
-test('factura A suma IVA al neto; remito no; el descuento total baja el neto', async () => {
+test('factura A suma IVA al neto; factura B y remito van con el costo final; el descuento total baja el neto', async () => {
   const fa = await compra({ comprobante: 'factura_a', nroComprobante: '0001-00000123' });
   assert.equal(Number(fa.total), 1210);
   const rem = await compra({ comprobante: 'remito' });
   assert.equal(Number(rem.total), 1000);
-  const desc = await compra({ comprobante: 'factura_b', descuentoTotalPct: 10 });
+  const fb = await compra({ comprobante: 'factura_b', nroComprobante: '0002-00000045' });
+  assert.equal(Number(fb.total), 1000);                       // la B no discrimina IVA: el costo ya lo incluye (D-081)
+  const desc = await compra({ comprobante: 'factura_a', descuentoTotalPct: 10 });
   assert.equal(Number(desc.total), 1089);                     // 900 × 1,21
 });
 

@@ -58,9 +58,11 @@ test('devolver al proveedor baja el stock y la deuda, y no toca la caja', async 
   assert.equal((await notasDeCreditoDelProveedor(A, prov)).some((x) => x.id === n.id), true);
 });
 
-test('con nota de crédito A o B el IVA se suma encima del costo', async () => {
+test('con nota de crédito A el IVA se suma encima del costo; con la B no', async () => {
   const n = await nota({ comprobante: 'nota_credito_a', nroComprobante: '0001-00000042' });
   assert.equal(n.total, '242.00');                       // 200 + 21%
+  const b = await nota({ comprobante: 'nota_credito_b', nroComprobante: '0002-00000007' });
+  assert.equal(b.total, '200.00');                       // la B va con el importe final (D-081)
   const det = await obtenerNotaCreditoCompra(A, n.id);
   assert.equal(det?.iva, '42.00');
   assert.equal(det?.neto, '200.00');

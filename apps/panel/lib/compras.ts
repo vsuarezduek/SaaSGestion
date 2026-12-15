@@ -138,7 +138,7 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
   const v = esquemaCompra.safeParse(entrada);
   if (!v.success) throw new ErrorDeUsuario(primerError(v.error));
   const d = v.data;
-  const conIva = d.comprobante === 'factura_a' || d.comprobante === 'factura_b';
+  const conIva = d.comprobante === 'factura_a';   // la factura B se carga con el costo final, IVA incluido (D-081)
   return conTenant(s.tenantId, async (c) => {
     // Doble clic o reintento: la misma clave devuelve la compra ya cerrada, sin duplicar nada.
     const previa = await c.query<{ id: string; numero: number; total: string; impuesto: string }>('SELECT id, numero, total::text, impuesto::text FROM compras WHERE clave = $1', [d.clave]);
@@ -223,7 +223,7 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
       if (d.modoCostos === 'ninguno') continue;
       // El costo nuevo es el de la compra, ya con el descuento del renglón (el descuento total no cambia el costo de lista).
       const actual = (await c.query<{ costo: string }>('SELECT costo::text FROM productos WHERE id = $1', [r.productoId])).rows[0]!.costo;
-      // Con el IVA como costo (D-074), en una factura A o B el costo del producto lleva el IVA integrado.
+      // Con el IVA como costo (D-074), en una factura A el costo del producto lleva el IVA integrado.
       const neto = costoConDescuento(aCentavos(r.costo), r.descuentoPct);
       const nuevo = conIva && ivaComoCosto ? costoConIva(neto, r.iva) : neto;
       const anterior = aCentavos(actual);
