@@ -1,8 +1,8 @@
 // Stock: libro de solo agregar. El stock actual es la suma de movimientos; puede quedar negativo (se alerta).
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
-import { conTenant } from './db.ts';
+import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
-import { esquemaMovimientoStock, primerError } from './validacion.ts';
+import { esquemaMovimientoStock, esquemaStockFicha, primerError } from './validacion.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,6 +45,45 @@ export async function registrarStock(s: SesionActiva, productoId: string, entrad
     if ((e as { code?: string }).code === '23503') throw new ErrorDeUsuario('El producto no existe');
     throw e;
   }
+}
+
+/**
+ * Stock actual, mínimo e ideal desde la ficha (D-082). El stock actual no se pisa: se registra un ajuste por la
+ * diferencia entre lo que se cargó y lo que hay (libro de solo agregar). Mínimo e ideal son datos del producto.
+ */
+export async function fijarStockDesdeFicha(s: SesionActiva, productoId: string, entrada: unknown): Promise<{ stock: string; minimo: string; ideal: string }> {
+  exigir(s, 'productos');
+  const v = esquemaStockFicha.safeParse(entrada);
+  if (!v.success) throw new ErrorDeUsuario(primerError(v.error));
+  if (!UUID.test(productoId)) throw new ErrorDeUsuario('El producto no existe');
+  const d = v.data;
+  return conTenant(s.tenantId, async (c) => {
+    const p = await c.query('SELECT 1 FROM productos WHERE id = $1 FOR UPDATE', [productoId]);   // dos ajustes a la vez no se pisan
+    if (p.rowCount === 0) throw new ErrorDeUsuario('El producto no existe');
+    if (d.stock !== undefined) {
+      const dif = await c.query<{ dif: string; actual: string }>(
+        `SELECT ($2::numeric(14,3) - COALESCE(sum(cantidad), 0))::numeric(14,3)::text AS dif, COALESCE(sum(cantidad), 0)::numeric(14,3)::text AS actual
+           FROM stock_movimientos WHERE producto_id = $1`, [productoId, d.stock]);
+      const { dif: diferencia, actual } = dif.rows[0]!;
+      if (Number(diferencia) !== 0) {
+        const r = await c.query<{ id: string }>(
+          `INSERT INTO stock_movimientos (tenant_id, producto_id, tipo, cantidad, concepto, usuario_id)
+           VALUES (app.tenant_id(), $1, 'ajuste', $2, $3, $4) RETURNING id::text`,
+          [productoId, diferencia, `Ajuste desde la ficha: de ${actual} a ${d.stock}`, s.usuarioId],
+        );
+        await auditar(c, s.usuarioId, 'movimiento', 'stock', { productoId, tipo: 'ajuste', cantidad: diferencia, desde: 'ficha' }, { entidadId: r.rows[0]!.id });
+      }
+    }
+    if (d.minimo !== undefined || d.ideal !== undefined) {
+      await marcarOrigen(c, s.usuarioId, 'manual');
+      await c.query('UPDATE productos SET stock_minimo = COALESCE($2, stock_minimo), stock_ideal = COALESCE($3, stock_ideal) WHERE id = $1',
+        [productoId, d.minimo ?? null, d.ideal ?? null]);
+    }
+    const f = await c.query<{ stock: string; minimo: string; ideal: string }>(
+      `SELECT (SELECT COALESCE(sum(cantidad), 0)::numeric(14,3) FROM stock_movimientos WHERE producto_id = p.id)::text AS stock,
+              stock_minimo::text AS minimo, stock_ideal::text AS ideal FROM productos p WHERE id = $1`, [productoId]);
+    return f.rows[0]!;
+  });
 }
 
 /** Corrige generando el movimiento inverso que referencia al original. */

@@ -5,7 +5,7 @@ import { marcarParaPedir } from '../../../lib/aPedir.ts';
 import { archivarProducto, duplicarProducto, eliminarProducto, guardarProducto, listarProductos, type FilaProducto } from '../../../lib/catalogo.ts';
 import { ErrorDeUsuario } from '../../../lib/auth.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
-import { registrarStock, revertirStock } from '../../../lib/stock.ts';
+import { fijarStockDesdeFicha, registrarStock, revertirStock } from '../../../lib/stock.ts';
 import { modificacionMasiva, type EntradaMasiva, type ResultadoMasiva } from '../../../lib/masiva.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
 
@@ -72,6 +72,20 @@ export async function movimientoStockAccion(productoId: string, datos: unknown):
   }
   revalidatePath(`/productos/${productoId}`);
   return {};
+}
+
+/** Stock actual, ideal o mínimo editado en la ficha (D-082). Devuelve los tres valores como quedaron. */
+export async function fijarStockAccion(productoId: string, datos: unknown): Promise<Resultado & { valores?: { stock: string; ideal: string; minimo: string } }> {
+  const s = await sesionObligatoria();
+  let valores: { stock: string; ideal: string; minimo: string };
+  try {
+    valores = await fijarStockDesdeFicha(s, productoId, datos);
+  } catch (e) {
+    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
+    throw e;
+  }
+  revalidatePath(`/productos/${productoId}`);   // el libro de stock de abajo muestra el ajuste
+  return { valores };
 }
 
 export async function revertirStockAccion(productoId: string, movimientoId: string): Promise<Resultado> {

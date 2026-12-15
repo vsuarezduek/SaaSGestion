@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
 import type { Receta } from '../../../../lib/recetas.ts';
+import DialogoElaboracion from './DialogoElaboracion.tsx';
 import { aviso as estiloAviso, boton, botonSecundario, campo, error as estiloError, tarjeta } from '../../../../lib/estilos.ts';
 import {
   agregarIngredienteAccion, anularElaboracionAccion, aplicarCostoAccion, buscarIngredientesAccion, cantidadIngredienteAccion, elaborarAccion,
-  instruccionesAccion, previewElaboracionAccion, quitarIngredienteAccion, rindeAccion,
+  instruccionesAccion, quitarIngredienteAccion, rindeAccion,
 } from './acciones.ts';
 
 const plata = (t: string) => formatearPesos(aCentavos(t));
@@ -16,18 +17,10 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
   const [ok, setOk] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [hallados, setHallados] = useState<{ id: string; nombre: string; costo: string; stock: string }[]>([]);
-  const [cantElab, setCantElab] = useState(formatearCantidad(r.rinde));
-  const [claveElab, setClaveElab] = useState('');
-  const [prev, setPrev] = useState<{ nombre: string; usa: string; stock: string; queda: string }[]>([]);
   const [instr, setInstr] = useState(r.instrucciones);
+  const [elaborando, setElaborando] = useState(false);
   const [pend, iniciar] = useTransition();
 
-  useEffect(() => { setClaveElab(crypto.randomUUID()); }, []);
-  useEffect(() => {
-    if (!r.ingredientes.length) { setPrev([]); return; }
-    const t = setTimeout(() => { previewElaboracionAccion(r.productoId, cantElab).then(setPrev); }, 250);
-    return () => clearTimeout(t);
-  }, [cantElab, r.productoId, r.ingredientes.length, r.rinde]);
 
   const correr = (f: () => Promise<{ error?: string; aviso?: string }>, despues?: () => void) =>
     iniciar(async () => {
@@ -85,17 +78,7 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
                 <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => aplicarCostoAccion(r.productoId, false))}>Aplicar solo el costo</button>
               </div>
               <hr style={{ border: 0, borderTop: '1px solid #d3e6de' }} />
-              <b>Registrar elaboración</b>
-              <label style={{ display: 'block', fontSize: 12, color: '#5c6d66', margin: '6px 0' }}>Cantidad que salió ({unidad})
-                <input style={{ ...campo, maxWidth: 160 }} inputMode="decimal" value={cantElab} onChange={(e) => setCantElab(e.target.value)} />
-              </label>
-              {prev.map((p) => (
-                <div key={p.nombre} style={{ fontSize: 13, display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{p.nombre} <small style={{ color: Number(p.queda) < 0 ? '#b4571a' : '#5c6d66' }}>stock {formatearCantidad(p.stock)} → {formatearCantidad(p.queda)}</small></span><b>−{formatearCantidad(p.usa)}</b>
-                </div>
-              ))}
-              <button type="button" style={{ ...boton, marginTop: 8 }} disabled={pend || !claveElab}
-                onClick={() => correr(() => elaborarAccion(r.productoId, claveElab, cantElab, ''), () => setClaveElab(crypto.randomUUID()))}>Registrar elaboración</button>
+              <button type="button" style={boton} disabled={pend} onClick={() => { setMsg(null); setOk(null); setElaborando(true); }}>Registrar elaboración</button>
             </>
           )}
           <b style={{ display: 'block', marginTop: 14 }}>Elaboraciones recientes</b>
@@ -112,6 +95,12 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
           ))}
         </>
       )}
+      {elaborando && (
+        <DialogoElaboracion productoId={r.productoId} nombre={nombre} unidad={unidad} cantidadInicial={r.rinde}
+          registrar={(clave, cant) => elaborarAccion(r.productoId, clave, cant, '')}
+          onCerrar={() => setElaborando(false)} onHecho={(m) => { setElaborando(false); setMsg(null); setOk(m); }} />
+      )}
     </div>
   );
 }
+

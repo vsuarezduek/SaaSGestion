@@ -222,7 +222,7 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       const p = r.productoId ? prods.get(r.productoId)! : null;
       const descripcion = p ? p.nombre : r.descripcion;
       if (!descripcion) throw new ErrorDeUsuario('El ítem libre necesita una descripción');
-      return { ...r, descripcion, iva: p ? p.iva : r.iva };
+      return { ...r, descripcion };   // la alícuota la elige el renglón (de entrada, la del producto): D-083
     });
     const entrada = lineas.map((r) => ({ cantidad: r.cantidad, precio: aCentavos(r.precio), descuentoPct: r.descuentoPct, iva: r.iva }));
     // Un solo descuento: por porcentaje o por total final. Si es por total, el porcentaje que se guarda es el equivalente (informativo).

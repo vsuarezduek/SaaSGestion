@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts';
 import { guardarProducto, listarProductos, obtenerProducto } from '../lib/catalogo.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
-import { alertasDeStock, movimientosDeStock, registrarStock, revertirStock } from '../lib/stock.ts';
+import { alertasDeStock, fijarStockDesdeFicha, movimientosDeStock, registrarStock, revertirStock } from '../lib/stock.ts';
 
 const sufijo = Date.now().toString(36);
 let A: SesionActiva;
@@ -94,4 +94,28 @@ test('los movimientos de stock quedan en la auditoría', async () => {
   const m = await registrarStock(A, id, { ...ajuste, cantidad: '2' });
   const a = await conTenant(A.tenantId, (x) => x.query("SELECT accion FROM auditoria WHERE entidad='stock' AND entidad_id=$1", [m]));
   assert.equal(a.rows[0].accion, 'movimiento');
+});
+
+test('stock actual, ideal y mínimo desde la ficha: el stock se corrige con un ajuste por la diferencia (D-082)', async () => {
+  const id = await producto(A, 'Desde la ficha', { stockMinimo: '2', stockIdeal: '10' });
+  await registrarStock(A, id, { tipo: 'saldo_inicial', cantidad: '4', concepto: '' });
+  const v = await fijarStockDesdeFicha(A, id, { stock: '6,5' });
+  assert.deepEqual(v, { stock: '6.500', minimo: '2.000', ideal: '10.000' });
+  const movs = await movimientosDeStock(A, id);
+  assert.equal(movs.length, 2);                                   // no se pisa: se agrega un ajuste
+  assert.equal(movs[0]!.tipo, 'ajuste');
+  assert.equal(movs[0]!.cantidad, '2.500');
+  // Mismo valor: no genera movimiento
+  await fijarStockDesdeFicha(A, id, { stock: '6.5' });
+  assert.equal((await movimientosDeStock(A, id)).length, 2);
+  // Bajar a negativo también es un ajuste
+  await fijarStockDesdeFicha(A, id, { stock: '-1' });
+  assert.equal((await obtenerProducto(A, id))?.stock, '-1.000');
+  // Mínimo e ideal se cambian sin tocar el stock
+  const w = await fijarStockDesdeFicha(A, id, { minimo: '3', ideal: '12' });
+  assert.deepEqual(w, { stock: '-1.000', minimo: '3.000', ideal: '12.000' });
+  await assert.rejects(fijarStockDesdeFicha(A, id, { minimo: '-1' }), ErrorDeUsuario);
+  // Otro comercio no lo ve
+  await assert.rejects(fijarStockDesdeFicha(B, id, { stock: '100' }), ErrorDeUsuario);
+  assert.equal((await obtenerProducto(A, id))?.stock, '-1.000');
 });

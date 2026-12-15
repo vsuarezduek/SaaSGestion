@@ -645,3 +645,25 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Estado:** Aceptada. Sin migraciones.
 - Botones ← → en la barra de arriba: usan el historial del navegador (como Alt + ← / →) y se deshabilitan si no hay adónde ir (cada entrada del historial lleva su número).
 - La frase del día pasa del pie del Inicio a la barra, a la derecha y en chico, en todas las pantallas; en pantallas angostas se oculta.
+
+## D-082 · Stock actual, ideal y mínimo editables en la ficha (15/12)
+- **Estado:** Aceptada (pedido del dueño). Sin migraciones.
+- En la ficha del producto, **Stock actual**, **Stock ideal** y **Stock mínimo** van uno al lado del otro y se editan ahí mismo: se guarda al salir del campo o con Enter (Escape vuelve al valor anterior).
+- El stock actual **no se pisa** (libro append-only): el servidor bloquea el producto, calcula la diferencia con lo que hay y registra un **ajuste** por esa diferencia («Ajuste desde la ficha: de X a Y»), que se ve en el libro de stock y se puede revertir. Si no cambia, no registra nada. Mínimo e ideal se guardan en el producto (historial con origen «manual»).
+- Permiso «productos», validado en el servidor (`fijarStockDesdeFicha`). Test en `apps/panel/test/stock.test.ts`.
+
+## D-083 · El IVA se elige en la factura, no en el producto (15/12)
+- **Estado:** Aceptada (pedido del dueño: «en el costo ya va a venir incluido y solo en lo que factura voy a poder elegir qué tipo de IVA tiene»). Sin migraciones.
+- Con **IVA como costo** activado (D-074), el formulario del producto ya no muestra el IVA. Sin ese ajuste (un responsable inscripto) se sigue viendo, porque el precio lo suma.
+- En una **venta con factura** y en una **compra con factura A**, la columna IVA es un selector en todos los renglones (antes solo en los ítems libres). De entrada trae la alícuota del producto; el servidor usa la del renglón (validada contra 0, 10,5, 21 y 27).
+- En una compra con factura A, si se cambia la alícuota, queda en el producto para las próximas ventas y compras. Una venta no cambia el producto.
+- Tests en `apps/panel/test/ventas.test.ts` y `compras.test.ts`.
+
+## D-084 · Atrás / adelante debajo del menú y logo más grande (15/12)
+- **Estado:** Aceptada (pedido del dueño: el menú quedaba cargado y el logo chico). Sin migraciones.
+- Los botones ← → pasan a una franja debajo de la barra, a la izquierda. El logo del comercio pasa de 28 a 44 px de alto (hasta 180 de ancho). Reemplaza la ubicación dada en D-080.
+
+## D-085 · Registrar elaboración en un emergente (15/12)
+- **Estado:** Aceptada (pedido del dueño). Sin migraciones.
+- «Registrar elaboración» es un botón que abre un emergente con la cantidad (de entrada, lo que rinde la tanda o lo que falta producir) y la tabla de **todo lo que se va a descontar**: ingrediente, cuánto descuenta, stock y cuánto queda (en naranja si queda negativo). Se acepta o se cancela; un doble clic no registra dos veces.
+- El mismo emergente lo usa el botón «Elaborar» de la lista de producción del Inicio.

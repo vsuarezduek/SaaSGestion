@@ -167,7 +167,7 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
       const p = r.productoId ? prods.get(r.productoId)! : null;
       const descripcion = p ? p.nombre : r.descripcion;
       if (!descripcion) throw new ErrorDeUsuario('El ítem libre necesita una descripción');
-      return { ...r, descripcion, iva: p ? p.iva : r.iva };
+      return { ...r, descripcion, ivaProducto: p ? p.iva : null };   // la alícuota la elige el renglón de la factura A (D-083)
     });
     const calc = calcularCompra(lineas.map((r) => ({ cantidad: r.cantidad, costo: aCentavos(r.costo), descuentoPct: r.descuentoPct, iva: r.iva })), d.descuentoTotalPct, conIva);
 
@@ -215,6 +215,11 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
          VALUES (app.tenant_id(), $1, 'compra', $2, $3, $4, $5)`,
         [r.productoId, r.cantidad, `Compra N° ${numero}`, s.usuarioId, compraId],
       );
+      // En una factura A, la alícuota elegida queda en el producto para las próximas ventas y compras (D-083).
+      if (conIva && r.ivaProducto !== null && r.ivaProducto !== r.iva) {
+        await marcarOrigen(c, s.usuarioId, 'compra');
+        await c.query('UPDATE productos SET iva = $2 WHERE id = $1', [r.productoId, r.iva]);
+      }
       if (d.modoCostos === 'ninguno') continue;
       // El costo nuevo es el de la compra, ya con el descuento del renglón (el descuento total no cambia el costo de lista).
       const actual = (await c.query<{ costo: string }>('SELECT costo::text FROM productos WHERE id = $1', [r.productoId])).rows[0]!.costo;

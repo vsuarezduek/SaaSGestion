@@ -118,12 +118,15 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
         </select>
       </label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <label style={{ ...etiqueta, flex: '1 1 140px' }}>{ivaEnCosto ? 'Costo (con el IVA si se compra con factura A o B)' : 'Costo (sin IVA)'}<input style={campo} inputMode="decimal" value={d.costo} onChange={(e) => set('costo', e.target.value)} /></label>
-        <label style={{ ...etiqueta, flex: '1 1 100px' }}>IVA %
-          <select style={campo} value={d.iva} onChange={(e) => set('iva', Number(e.target.value))}>
-            {ALICUOTAS_IVA.map((a) => (<option key={a} value={a}>{a}</option>))}
-          </select>
-        </label>
+        <label style={{ ...etiqueta, flex: '1 1 140px' }}>{ivaEnCosto ? 'Costo (final, con IVA incluido)' : 'Costo (sin IVA)'}<input style={campo} inputMode="decimal" value={d.costo} onChange={(e) => set('costo', e.target.value)} /></label>
+        {/* Con el IVA como costo el producto no muestra IVA: la alícuota se elige en la factura (D-083). */}
+        {!ivaEnCosto && (
+          <label style={{ ...etiqueta, flex: '1 1 100px' }}>IVA %
+            <select style={campo} value={d.iva} onChange={(e) => set('iva', Number(e.target.value))}>
+              {ALICUOTAS_IVA.map((a) => (<option key={a} value={a}>{a}</option>))}
+            </select>
+          </label>
+        )}
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <label style={{ ...etiqueta, flex: '1 1 140px' }}>Stock mínimo (avisa si baja de acá)<input style={campo} inputMode="decimal" value={d.stockMinimo} onChange={(e) => set('stockMinimo', e.target.value)} /></label>
