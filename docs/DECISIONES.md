@@ -675,3 +675,9 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Estado:** Aceptada (pedido del dueño). Sin migraciones.
 - «Registrar elaboración» es un botón que abre un emergente con la cantidad (de entrada, lo que rinde la tanda o lo que falta producir) y la tabla de **todo lo que se va a descontar**: ingrediente, cuánto descuenta, stock y cuánto queda (en naranja si queda negativo). Se acepta o se cancela; un doble clic no registra dos veces.
 - El mismo emergente lo usa el botón «Elaborar» de la lista de producción del Inicio.
+
+## D-086 · Ajustes a D-082, D-083 y D-084 (15/12)
+- **Estado:** Aceptada (corrección del dueño: «no quiero editar nada si yo no entro al botón editar»). Sin migraciones.
+- **Stock (reemplaza la edición en línea de D-082):** la ficha vuelve a mostrar Stock actual, ideal y mínimo solo para leer. Al tocar **Editar**, el formulario tiene **Stock actual** (o «Stock inicial» en un producto nuevo) al lado del mínimo y el ideal. Al guardar, si cambió, se registra un ajuste por la diferencia (mismo `fijarStockDesdeFicha`, append-only). Las cantidades se muestran para editar sin separador de miles y con coma decimal.
+- **IVA (amplía D-083):** el producto **nunca** muestra la casilla de IVA, con o sin «IVA como costo», y el costo se llama solo «Costo». La alícuota se elige en la factura; en la compra con factura A queda en el producto.
+- **Barra (amplía D-084):** se saca la frase del día de la barra (D-080). El logo pasa a 56 px de alto.

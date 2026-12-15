@@ -8,6 +8,7 @@ import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { fijarStockDesdeFicha, registrarStock, revertirStock } from '../../../lib/stock.ts';
 import { modificacionMasiva, type EntradaMasiva, type ResultadoMasiva } from '../../../lib/masiva.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
+import { esquemaStockFicha, primerError } from '../../../lib/validacion.ts';
 
 export interface Resultado {
   error?: string;
@@ -17,11 +18,17 @@ export interface Resultado {
  * Guarda y se queda en la pantalla, sin volver a cargar nada más (D-078): un producto existente devuelve su ficha actualizada
  * en la misma respuesta; uno nuevo devuelve su id, y el formulario queda listo para cargar el siguiente.
  */
-export async function guardarProductoAccion(id: string | null, datos: unknown): Promise<Resultado & { id?: string }> {
+export async function guardarProductoAccion(id: string | null, datos: unknown, stock?: string): Promise<Resultado & { id?: string }> {
   const s = await sesionObligatoria();
   let guardado: string;
   try {
+    // El stock actual se carga en «Editar» junto al mínimo y el ideal; si cambió, va como ajuste por la diferencia (D-082).
+    if (stock !== undefined) {
+      const v = esquemaStockFicha.safeParse({ stock });
+      if (!v.success) return { error: primerError(v.error) };
+    }
     guardado = await guardarProducto(s, id, datos);
+    if (stock !== undefined) await fijarStockDesdeFicha(s, guardado, { stock });
   } catch (e) {
     if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
     throw e;
@@ -72,20 +79,6 @@ export async function movimientoStockAccion(productoId: string, datos: unknown):
   }
   revalidatePath(`/productos/${productoId}`);
   return {};
-}
-
-/** Stock actual, ideal o mínimo editado en la ficha (D-082). Devuelve los tres valores como quedaron. */
-export async function fijarStockAccion(productoId: string, datos: unknown): Promise<Resultado & { valores?: { stock: string; ideal: string; minimo: string } }> {
-  const s = await sesionObligatoria();
-  let valores: { stock: string; ideal: string; minimo: string };
-  try {
-    valores = await fijarStockDesdeFicha(s, productoId, datos);
-  } catch (e) {
-    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
-    throw e;
-  }
-  revalidatePath(`/productos/${productoId}`);   // el libro de stock de abajo muestra el ajuste
-  return { valores };
 }
 
 export async function revertirStockAccion(productoId: string, movimientoId: string): Promise<Resultado> {
