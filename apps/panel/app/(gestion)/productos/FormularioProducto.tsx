@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { aCentavos, ALICUOTAS_IVA, deCentavos, ivaDelPrecio, normalizarImporte, precioDesdeUtilidad, utilidadDesdePrecio } from '../../../../../packages/dominio/src/index.ts';
+import { aCentavos, deCentavos, normalizarCantidad, ivaDelPrecio, normalizarImporte, precioDesdeUtilidad, utilidadDesdePrecio } from '../../../../../packages/dominio/src/index.ts';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../../lib/estilos.ts';
 import { archivarProductoAccion, eliminarProductoAccion, guardarProductoAccion } from './acciones.ts';
 import { BotonEditar, Campos } from '../Edicion.tsx';
@@ -11,6 +11,8 @@ export interface Inicial {
   codigo: string; nombre: string; rubroId: string; tipo: string; unidad: string; costo: string; iva: number;
   vendible: boolean; comprable: boolean; integrable: boolean; publicadoWeb: boolean; urlWeb: string;
   activo: boolean; precios: Record<string, string>; stockMinimo: string; stockIdeal: string;
+  /** Stock actual: al guardar, si cambió, se registra un ajuste por la diferencia (D-082). */
+  stock?: string;
   proveedorId: string; extras: Record<string, string>;
 }
 interface Props {
@@ -54,13 +56,14 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
   const guardar = () =>
     iniciar(async () => {
       setMsg(null);
+      const stockCambio = (d.stock ?? '').trim() !== '' && Number(normalizarCantidad(d.stock ?? '') ?? NaN) !== Number(normalizarCantidad(base.stock || '0') ?? 0);
       const r = await guardarProductoAccion(d.id, {
         codigo: d.codigo, nombre: d.nombre, rubroId: d.rubroId || null, tipo: d.tipo, unidad: d.unidad, costo: d.costo, iva: d.iva,
         stockMinimo: d.stockMinimo, stockIdeal: d.stockIdeal, vendible: d.vendible, comprable: d.comprable, integrable: d.integrable, publicadoWeb: d.publicadoWeb, urlWeb: d.urlWeb,
         precios: Object.fromEntries(Object.entries(d.precios).filter(([, v]) => v.trim() !== '')),
         proveedorId: d.proveedorId || null,
         extras: Object.fromEntries(datosExtra.map((x) => [x.id, d.extras[x.id] ?? ''])),
-      });
+      }, stockCambio ? d.stock : undefined);
       if (r?.error) { setMsg(r.error); return; }
       if (esNuevo) {
         // Se queda en «Nuevo producto», listo para el siguiente (conserva rubro, tipo, unidad, IVA y proveedor), sin ir al listado.
@@ -118,21 +121,14 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
         </select>
       </label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <label style={{ ...etiqueta, flex: '1 1 140px' }}>{ivaEnCosto ? 'Costo (final, con IVA incluido)' : 'Costo (sin IVA)'}<input style={campo} inputMode="decimal" value={d.costo} onChange={(e) => set('costo', e.target.value)} /></label>
-        {/* Con el IVA como costo el producto no muestra IVA: la alícuota se elige en la factura (D-083). */}
-        {!ivaEnCosto && (
-          <label style={{ ...etiqueta, flex: '1 1 100px' }}>IVA %
-            <select style={campo} value={d.iva} onChange={(e) => set('iva', Number(e.target.value))}>
-              {ALICUOTAS_IVA.map((a) => (<option key={a} value={a}>{a}</option>))}
-            </select>
-          </label>
-        )}
+        <label style={{ ...etiqueta, flex: '1 1 140px' }}>Costo<input style={campo} inputMode="decimal" value={d.costo} onChange={(e) => set('costo', e.target.value)} /></label>
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <label style={{ ...etiqueta, flex: '1 1 140px' }}>{esNuevo ? 'Stock inicial' : 'Stock actual'}<input style={campo} inputMode="decimal" value={d.stock ?? ''} placeholder="0" onChange={(e) => set('stock', e.target.value)} /></label>
         <label style={{ ...etiqueta, flex: '1 1 140px' }}>Stock mínimo (avisa si baja de acá)<input style={campo} inputMode="decimal" value={d.stockMinimo} onChange={(e) => set('stockMinimo', e.target.value)} /></label>
         <label style={{ ...etiqueta, flex: '1 1 140px' }}>Stock ideal (para armar compras)<input style={campo} inputMode="decimal" value={d.stockIdeal} onChange={(e) => set('stockIdeal', e.target.value)} /></label>
       </div>
-      <b style={{ fontSize: 14 }}>{ivaEnCosto ? 'Precios de venta (finales)' : 'Precios de venta (con IVA incluido)'}</b>
+      <b style={{ fontSize: 14 }}>Precios de venta (finales)</b>
       {listas.map((l) => (
         <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
           <label style={{ ...etiqueta, flex: '1 1 140px' }}>{l.nombre}

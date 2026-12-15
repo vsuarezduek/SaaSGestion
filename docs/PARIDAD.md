@@ -167,9 +167,9 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | **Sumar los datos de otro gestor** a un comercio que ya opera (insumos, costos, precios, recetas, clientes con saldo y notas) | ✅ | D-073. `scripts/sumar-carpeta.ts`; se usó para pasar la producción de Primal a Mística |
 | **IVA como costo** (Ajustes → Precios e IVA): el precio no suma IVA, las compras con factura A dejan el costo con IVA (la B, D-081), ajuste único de costos al activarlo | ✅ | D-074. Migración 0040 |
 | Compra con **factura B**: se carga el costo final, IVA incluido (no se divide ni se suma); solo la A discrimina IVA | ✅ | D-081. Corrección del dueño |
-| Ficha del producto: stock actual, ideal y mínimo lado a lado y editables (el actual registra un ajuste) | ✅ | D-082. Pedido del dueño |
-| IVA fuera del producto (con IVA como costo); la alícuota se elige en el renglón de la factura | ✅ | D-083. Pedido del dueño |
-| ← → debajo del menú y logo más grande | ✅ | D-084 |
+| Ficha del producto: stock actual, ideal y mínimo; el actual se edita en «Editar» junto al mínimo y el ideal (registra un ajuste) | ✅ | D-082, D-086 |
+| IVA fuera del producto (siempre); la alícuota se elige en el renglón de la factura | ✅ | D-083, D-086 |
+| ← → debajo del menú, logo más grande y sin la frase del día | ✅ | D-084, D-086 |
 | Registrar elaboración en un emergente con lo que se descuenta | ✅ | D-085. También desde Producción del Inicio |
 | Cliente con **«Permite revendedor»**; en la venta, el revendedor es un botón y solo para esos clientes | ✅ | D-075. Migración 0041 |
 | **Pedidos de clientes en el Inicio, ordenados por prioridad** (▲▼); «Guardar como pedido» lleva al Inicio | ✅ | D-076. Migración 0042 |
