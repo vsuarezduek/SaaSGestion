@@ -34,7 +34,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
   return (
     <main style={{ ...pagina, maxWidth: 820 }}>
       <h1 style={{ marginTop: 0 }}>Estadísticas</h1>
-      <Pestanas activa={tipo} />
+      <Pestanas activa={tipo === 'cliente' ? 'clientes' : 'compras'} periodo={new URLSearchParams(Object.entries({ p: q.p, desde: q.desde, hasta: q.hasta }).filter(([, v]) => v) as [string, string][]).toString()} />
       <h2 style={{ marginTop: 0 }}>{plural}</h2>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
         {OPCIONES.map(([clave, texto]) => <Link key={clave} href={enlace({ p: clave, desde: '', hasta: '' })} style={{ ...botonSecundario, textDecoration: 'none', padding: '6px 10px', ...((q.p ?? 'mes') === clave && !q.desde ? { background: '#1c9764', color: '#fff' } : {}) }}>{texto}</Link>)}

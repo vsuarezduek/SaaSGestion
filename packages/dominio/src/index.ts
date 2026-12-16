@@ -13,3 +13,4 @@ export * from './identificador.ts';
 export * from './arca.ts';
 export * from './puestaAlDia.ts';
 export * from './produccion.ts';
+export * from './abc.ts';

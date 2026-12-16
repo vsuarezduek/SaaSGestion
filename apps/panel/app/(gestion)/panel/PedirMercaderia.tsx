@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { boton, botonSecundario, campo, error as estiloError } from '../../../lib/estilos.ts';
-import { agregarMercaderiaAccion, quitarMercaderiaAccion } from './acciones.ts';
+import { agregarMercaderiaAccion, quitarDelPedidoAccion, quitarMercaderiaAccion } from './acciones.ts';
 
 export interface ItemPedir { id: string; nombre: string; stock: string | null; cantidad: string; unidad: string; marcado: boolean; manual?: boolean }
 export interface GrupoPedir { proveedorId: string | null; proveedor: string; items: ItemPedir[] }
@@ -23,7 +23,7 @@ export default function PedirMercaderia({ grupos, proveedores }: { grupos: Grupo
     if (r.error) { setMsg(r.error); return; }
     setForm({ abierto: true, descripcion: '', cantidad: '', proveedorId: form.proveedorId });
   });
-  const quitar = (id: string) => iniciar(async () => { setMsg(null); const r = await quitarMercaderiaAccion(id); if (r.error) setMsg(r.error); });
+  const quitar = (i: ItemPedir) => iniciar(async () => { setMsg(null); const r = await (i.manual ? quitarMercaderiaAccion(i.id) : quitarDelPedidoAccion(i.id)); if (r.error) setMsg(r.error); });
   return (
     <>
       {msg && <div style={{ ...estiloError, marginTop: 8 }}>{msg}</div>}
@@ -67,7 +67,7 @@ export default function PedirMercaderia({ grupos, proveedores }: { grupos: Grupo
                     ? <span>{i.nombre}{i.cantidad ? ` · cantidad ${i.cantidad}` : ''} <small style={gris}>· fuera del catálogo</small></span>
                     : <span><Link href={`/productos/${i.id}`} style={{ color: 'inherit' }}>{i.nombre}</Link> · hay {i.stock}, pedir {i.cantidad} {i.unidad}{i.marcado ? ' · marcado' : ''}</span>}
                 </label>
-                {i.manual && <button type="button" aria-label={`Quitar ${i.nombre}`} disabled={pend} onClick={() => quitar(i.id)} style={{ background: 'none', border: '1px solid #d3e6de', borderRadius: 6, cursor: 'pointer', color: '#b4571a', padding: '0 8px' }}>×</button>}
+                <button type="button" aria-label={`Quitar ${i.nombre}`} title={i.manual ? 'Quitar del pedido' : 'Quitar del pedido (vuelve si el stock sigue bajando)'} disabled={pend} onClick={() => quitar(i)} style={{ background: 'none', border: '1px solid #d3e6de', borderRadius: 6, cursor: 'pointer', color: '#b4571a', padding: '0 8px' }}>×</button>
               </div>
             ))}
           </details>

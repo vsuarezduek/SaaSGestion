@@ -6,7 +6,7 @@ import { aCentavos, formatearCantidad, formatearPesos } from '../../../../../pac
 import { puede, type Rol } from '../../../../../packages/seguridad/src/index.ts';
 import { faltantesParaComprar } from '../../../lib/compras.ts';
 import { mercaderiaManual, proveedoresParaPedir } from '../../../lib/aPedir.ts';
-import { actividadReciente, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
+import { actividadReciente, fraseDelDia, resumenDeHoy, totalActividad } from '../../../lib/inicio.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { listarPedidos } from '../../../lib/ventasAbiertas.ts';
 import { avisosDeConciliacion } from '../../../lib/conciliaciones.ts';
@@ -77,16 +77,24 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
   const cuando = (d: Date) => new Date(d).toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
   const totalAlertas = alertas.negativos.length + alertas.bajoMinimo.length;
+  const frase = fraseDelDia();
   const kpi: CSSProperties = { background: '#f0f8f5', borderRadius: 8, padding: '10px 12px' };
 
   return (
     <main style={{ ...pagina, maxWidth: 900 }}>
       <div style={tarjeta}>
-        <FechaYHora inicial={new Date().toISOString()} />
+        <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <FechaYHora inicial={new Date().toISOString()} />
+          {/* La frase del día va al lado de la fecha (D-087) */}
+          <span style={{ fontSize: 13, fontStyle: 'italic', color: '#5c6d66', maxWidth: 420 }}>«{frase.texto}» — {frase.autor}</span>
+        </div>
         <p style={{ margin: '0 0 12px' }}>Operando como <b>{sesion.nombre}</b> ({ROLES[sesion.rol as Rol] ?? sesion.rol})</p>
-        <form action={salirAccion}>
-          <button type="submit" style={boton}>Cerrar sesión</button>
-        </form>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/operador" style={{ ...botonSecundario, textDecoration: 'none', font: undefined, fontSize: 14, fontWeight: 600, display: 'inline-block' }}>Cambiar de usuario</Link>
+          <form action={salirAccion}>
+            <button type="submit" style={boton}>Cerrar sesión</button>
+          </form>
+        </div>
       </div>
 
       <div style={{ ...tarjeta, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>

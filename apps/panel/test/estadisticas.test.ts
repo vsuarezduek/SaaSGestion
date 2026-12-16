@@ -6,7 +6,9 @@ import { crearComercio, ErrorDeUsuario, type SesionActiva } from '../lib/auth.ts
 import { abrirCaja, guardarCaja, movimientoManual, revertirMovimientoCaja } from '../lib/cajas.ts';
 import { guardarProducto, listasDePrecios } from '../lib/catalogo.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
-import { estadisticasDe, hoyArgentina, periodoDe } from '../lib/estadisticas.ts';
+import { estadisticasDe, hoyArgentina, periodoAnterior, periodoDe, variacion } from '../lib/estadisticas.ts';
+import { abcDeProductos, clientesNuevosYRecurrentes, clientesQueDejaron, productosSinMovimiento } from '../lib/estadisticasTemas.ts';
+import { guardarCliente } from '../lib/personas.ts';
 import { ErrorDePermiso } from '../lib/permisos.ts';
 import { registrarStock } from '../lib/stock.ts';
 import { anularVenta, buscarClientesParaVenta, cerrarVenta, guardarMedioDePago } from '../lib/ventas.ts';
@@ -110,4 +112,56 @@ test('ingresos, egresos y ganancia suman los movimientos manuales no anulados, y
   assert.match(medio.enlace!, /^\/estadisticas\/comprobantes\?tipo=ventas&grupo=medio&valor=Efectivo&desde=/);
   assert.equal(e.series.find((s) => s.clave === 'cajas')!.puntos[0]!.enlace, `/cajas/${caja}`);
   assert.equal(e.series.find((s) => s.clave === 'tiempo')!.puntos[0]!.enlace, `/ventas?inf=rango&inf_desde=${hoy}&inf_hasta=${hoy}`);
+});
+
+// ───────── Estadísticas por tema (D-090) ─────────
+const masDias = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+test('período anterior de igual largo y variación contra él', () => {
+  assert.deepEqual(periodoAnterior({ desde: '2026-12-01', hasta: '2026-12-15', nombre: 'x' }), { desde: '2026-11-16', hasta: '2026-11-30', nombre: 'Período anterior' });
+  assert.deepEqual(periodoAnterior({ desde: '2026-03-01', hasta: '2026-03-01', nombre: 'x' }), { desde: '2026-02-28', hasta: '2026-02-28', nombre: 'Período anterior' });
+  assert.equal(variacion(1100, 1000), 10);
+  assert.equal(variacion(900, 1000), -10);
+  assert.equal(variacion(5, 0), null);
+});
+
+test('cada gráfico tiene su tema y los indicadores traen el período anterior', async () => {
+  const hoy = hoyArgentina();
+  const e = await estadisticasDe(A, periodoDe(undefined, hoy, hoy));
+  assert.ok(e.series.every((x) => ['resumen', 'ventas', 'productos', 'clientes', 'compras', 'caja'].includes(x.tema)));
+  assert.equal(e.series.find((x) => x.clave === 'productos')?.tema, 'productos');
+  assert.equal(e.series.find((x) => x.clave === 'comprobante')?.tema, 'ventas');
+  assert.equal(e.anterior.periodo.hasta, masDias(hoy, -1));
+  assert.equal(typeof e.anterior.ventas, 'number');
+});
+
+test('ABC, productos sin movimiento y clientes que dejaron de comprar, sin ver otro comercio', async () => {
+  const hoy = hoyArgentina();
+  const per = periodoDe(undefined, hoy, hoy);
+  const abc = await abcDeProductos(A, per);
+  assert.equal(abc.filas[0]?.nombre, 'Café');
+  assert.equal(abc.filas[0]?.clase, 'A');
+  assert.equal((await abcDeProductos(B, per)).filas.length, 0);
+  // Un producto con stock que nunca se vendió está sin movimiento; el café se vendió hoy, no.
+  const te = await guardarProducto(A, null, { codigo: '', nombre: 'Té parado', rubroId: null, tipo: '', unidad: 'unidad', costo: '50', iva: 21, vendible: true, comprable: true, integrable: false, publicadoWeb: false, urlWeb: '', precios: { [lista]: '200' }, stockMinimo: '', stockIdeal: '' });
+  await registrarStock(A, te, { tipo: 'saldo_inicial', cantidad: '4', concepto: '' });
+  const sm = await productosSinMovimiento(A, 60);
+  assert.equal(sm.find((x) => x.id === te)?.valorCosto, 20000);
+  assert.equal(sm.some((x) => x.id === cafe), false);
+  // Dentro de 90 días, el café ya lleva más de 60 sin venderse.
+  assert.equal((await productosSinMovimiento(A, 60, masDias(hoy, 90))).some((x) => x.id === cafe), true);
+  // Un cliente con 2 compras hoy: nuevo en el período; dentro de 90 días, «dejó de comprar».
+  const juana = await guardarCliente(A, null, { nombre: 'Juana', telefono: '', email: '', domicilio: '', localidad: '', cuit: '', condicionIva: 'consumidor_final', categoriaId: null });
+  for (let i = 0; i < 2; i++) {
+    await cerrarVenta(A, { clave: randomUUID(), clienteId: juana, comprobante: 'remito', nroComprobante: '', listaId: lista, fecha: '', descuentoTotalPct: 0, nota: '',
+      renglones: [{ productoId: cafe, descripcion: '', cantidad: '1', precio: '1000', descuentoPct: 0, iva: 21 }], cobro: { tipo: 'caja', medioPagoId: medio, cajaId: caja } });
+  }
+  const nr = await clientesNuevosYRecurrentes(A, per);
+  assert.equal(nr.nuevos, 1);
+  assert.equal(nr.ventasNuevos, 200000);
+  assert.equal((await clientesQueDejaron(A, 60)).some((x) => x.id === juana), false);
+  const dejo = (await clientesQueDejaron(A, 60, masDias(hoy, 90))).find((x) => x.id === juana);
+  assert.equal(dejo?.compras, 2);
+  assert.equal((await clientesQueDejaron(B, 60, masDias(hoy, 90))).length, 0);
+  await assert.rejects(abcDeProductos({ ...A, rol: 'cocina', permisos: [] }, per), ErrorDePermiso);
 });

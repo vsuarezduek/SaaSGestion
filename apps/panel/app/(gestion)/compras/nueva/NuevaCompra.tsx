@@ -22,11 +22,11 @@ interface Props {
   /** Compra cerrada que se está corrigiendo: al cerrar, esa se anula y la nueva la reemplaza. */
   edicion?: {
     compraId: string; numero: number;
-    datos: { categoria: string; comprobante: string; nroComprobante: string; fecha: string; descTotal: string; modoCostos: string; pagoTipo: 'caja' | 'cuenta_corriente'; cajaId: string; nota: string;
+    datos: { categoria: string; comprobante: string; nroComprobante: string; fecha: string; descTotal: string; modoDesc?: 'pct' | 'total'; totalFinal?: string; modoCostos: string; pagoTipo: 'caja' | 'cuenta_corriente'; cajaId: string; nota: string;
       renglones: { productoId: string | null; descripcion: string; cantidad: string; costo: string; descuentoPct: string; iva: number }[] };
   } | null;
   /** Compra abierta (borrador) que se está retomando. */
-  abierta?: { id: string; version: number; datos: { categoria: string; comprobante: string; nroComprobante: string; fecha: string; descTotal: string; modoCostos: string; pagoTipo: 'caja' | 'cuenta_corriente'; cajaId: string; nota: string;
+  abierta?: { id: string; version: number; datos: { categoria: string; comprobante: string; nroComprobante: string; fecha: string; descTotal: string; modoDesc?: 'pct' | 'total'; totalFinal?: string; modoCostos: string; pagoTipo: 'caja' | 'cuenta_corriente'; cajaId: string; nota: string;
     renglones: { productoId: string | null; descripcion: string; cantidad: string; costo: string; descuentoPct: string; iva: number }[] } } | null;
   /** Productos bajo el stock mínimo (cuando se llega desde "Comprar faltantes"). */
   faltantes?: (Producto & { cantidad: string })[];
@@ -66,6 +66,8 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
   const [nroComprobante, setNroComprobante] = useState(ini?.nroComprobante ?? '');
   const [fecha, setFecha] = useState(ini?.fecha ?? '');
   const [descTotal, setDescTotal] = useState(ini?.descTotal ?? '0');
+  const [modoDesc, setModoDesc] = useState<'pct' | 'total'>(ini?.modoDesc ?? 'pct');
+  const [totalFinal, setTotalFinal] = useState(ini?.totalFinal ?? '');
   const [modoCostos, setModoCostos] = useState(ini?.modoCostos ?? 'costo_y_precio');
   const [renglones, setRenglones] = useState<Renglon[]>(() =>
     ini ? ini.renglones.map((r) => ({ clave: ++contador, ...r, stock: null }))
@@ -104,13 +106,21 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
         if (cant === null || costo === null) throw new Error('dato inválido');
         return { cantidad: cant, costo: aCentavos(costo), descuentoPct: pctNum(r.descuentoPct), iva: r.iva };
       });
-      const c = calcularCompra(entrada, pctNum(descTotal), discriminaIva);
+      const tf = modoDesc === 'total' && totalFinal.trim() !== '' ? normalizarImporte(totalFinal) : null;
+      if (modoDesc === 'total' && totalFinal.trim() !== '' && tf === null) throw new Error('total inválido');
+      const c = calcularCompra(entrada, tf !== null ? { totalFinal: aCentavos(tf) } : modoDesc === 'pct' ? pctNum(descTotal) : 0, discriminaIva);
       const impuesto = pagoTipo === 'caja' && caja ? impuestoDeTransaccion(c.total, caja.impuesto) : 0;
       return { c, impuesto, ok: true as const };
     } catch {
       return { ok: false as const };
     }
-  }, [renglones, descTotal, discriminaIva, pagoTipo, caja]);
+  }, [renglones, modoDesc, descTotal, totalFinal, discriminaIva, pagoTipo, caja]);
+  const pctEquivalente = calculo.ok && calculo.c.subtotal > 0 ? Math.round((calculo.c.descuentoTotal / calculo.c.subtotal) * 10000) / 100 : 0;
+  // Descuento por porcentaje o por total final, como en la venta (D-089).
+  const alternarDescuento = () => {
+    if (modoDesc === 'pct') { setTotalFinal(calculo.ok ? deCentavos(calculo.c.total) : ''); setModoDesc('total'); }
+    else { setDescTotal(String(pctEquivalente || 0)); setModoDesc('pct'); }
+  };
 
   const buscarProveedor = async (q: string) => {
     setBusquedaProv(q);
@@ -179,7 +189,7 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
       setMsg(null);
       if (!proveedor) { setMsg('Elegí el proveedor'); return; }
       const r = await cerrarCompraAccion({
-        clave, abiertaId: abiertaRef.current.id, reemplazaCompraId: edicion?.compraId ?? null, proveedorId: proveedor.id, categoria, comprobante, nroComprobante, fecha, descuentoTotalPct: pctNum(descTotal), modoCostos, nota,
+        clave, abiertaId: abiertaRef.current.id, reemplazaCompraId: edicion?.compraId ?? null, proveedorId: proveedor.id, categoria, comprobante, nroComprobante, fecha, descuentoTotalPct: modoDesc === 'pct' ? pctNum(descTotal) : 0, totalFinal: modoDesc === 'total' && totalFinal.trim() !== '' ? totalFinal : null, modoCostos, nota,
         renglones: renglones.map((x) => ({ productoId: x.productoId, descripcion: x.descripcion, cantidad: x.cantidad, costo: x.costo, descuentoPct: pctNum(x.descuentoPct), iva: x.iva })),
         pago: pagoTipo === 'cuenta_corriente' ? { tipo: 'cuenta_corriente' } : { tipo: 'caja', cajaId },
       });
@@ -193,7 +203,7 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
       setMsg(null);
       if (!proveedor) { setMsg('Elegí el proveedor para dejar la compra abierta'); return; }
       const r = await guardarCompraAbiertaAccion(abiertaRef.current.id, abiertaRef.current.version, {
-        proveedorId: proveedor.id, categoria, comprobante, nroComprobante, fecha, descTotal, modoCostos, pagoTipo, cajaId, nota, total: calculo.ok ? deCentavos(calculo.c.total) : '0',
+        proveedorId: proveedor.id, categoria, comprobante, nroComprobante, fecha, descTotal, modoDesc, totalFinal, modoCostos, pagoTipo, cajaId, nota, total: calculo.ok ? deCentavos(calculo.c.total) : '0',
         renglones: renglones.map((x) => ({ productoId: x.productoId, descripcion: x.descripcion, cantidad: x.cantidad, costo: x.costo, descuentoPct: x.descuentoPct, iva: x.iva })),
       });
       if (r.error) { setMsg(r.error); return; }
@@ -284,16 +294,23 @@ export default function NuevaCompra({ ivaEnCosto = false, categorias, cajas, pro
 
       <div style={tarjeta}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
-          <label style={{ ...etiqueta, flex: '0 1 160px', marginBottom: 0 }}>Descuento total %
-            <input style={campo} inputMode="decimal" value={descTotal} onChange={(e) => setDescTotal(e.target.value)} />
-          </label>
+          <div style={{ ...etiqueta, flex: '0 1 230px', marginBottom: 0 }}>Descuento total
+            <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+              <button type="button" style={{ ...botonSecundario, whiteSpace: 'nowrap' }} title="Cambiar entre porcentaje y total final" onClick={alternarDescuento}>{modoDesc === 'pct' ? '% descuento' : '$ total final'} ⇄</button>
+              {modoDesc === 'pct'
+                ? <input style={{ ...campo, marginTop: 0 }} inputMode="decimal" aria-label="Descuento en porcentaje" value={descTotal} onChange={(e) => setDescTotal(e.target.value)} />
+                : <input style={{ ...campo, marginTop: 0 }} inputMode="decimal" aria-label="Total final" value={totalFinal} onChange={(e) => setTotalFinal(e.target.value)} />}
+            </div>
+          </div>
           <label style={{ ...etiqueta, flex: '2 1 260px', marginBottom: 0 }}>Costos y precios
             <select style={campo} value={modoCostos} onChange={(e) => setModoCostos(e.target.value)}>{MODOS.map(([v, t]) => (<option key={v} value={v}>{t}</option>))}</select>
           </label>
           <label style={{ ...etiqueta, flex: '3 1 260px', marginBottom: 0 }}>Nota<input style={campo} value={nota} onChange={(e) => setNota(e.target.value)} /></label>
         </div>
         <div style={{ textAlign: 'right', marginTop: 12 }}>
-          {calculo.ok && calculo.c.descuentoTotal > 0 && <div>Subtotal {$(calculo.c.subtotal)} · Descuento: −{$(calculo.c.descuentoTotal)}</div>}
+          {calculo.ok && calculo.c.descuentoTotal > 0 && <div>Subtotal {$(calculo.c.subtotal)} · Descuento: −{$(calculo.c.descuentoTotal)} ({String(pctEquivalente).replace('.', ',')} %)</div>}
+          {calculo.ok && calculo.c.descuentoTotal < 0 && <div>Subtotal {$(calculo.c.subtotal)} · Recargo: +{$(-calculo.c.descuentoTotal)} ({String(-pctEquivalente).replace('.', ',')} %)</div>}
+          {!calculo.ok && modoDesc === 'total' && totalFinal.trim() !== '' && renglones.length > 0 && <div style={{ color: '#b4571a', fontSize: 13 }}>Revisá el total final.</div>}
           {calculo.ok && discriminaIva && <div style={{ color: '#5c6d66', fontSize: 13 }}>Neto gravado {$(calculo.c.neto)} · IVA {$(calculo.c.iva)}</div>}
           <div style={{ fontSize: 24 }}><b>Total {calculo.ok ? $(calculo.c.total) : '—'}</b></div>
           {calculo.ok && calculo.impuesto > 0 && <div style={{ color: '#5c6d66', fontSize: 13 }}>Impuesto por transacción de la caja ({caja!.impuesto}%) {$(calculo.impuesto)} · Sale de la caja en total {$(calculo.c.total + calculo.impuesto)}</div>}

@@ -420,7 +420,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
         </div>
         <div style={{ textAlign: 'right', marginTop: 12 }}>
           {calculo.ok && calculo.v.descuentoTotal > 0 && <div>Subtotal {$(calculo.v.subtotal)} · Descuento: −{$(calculo.v.descuentoTotal)} ({String(pctEquivalente).replace('.', ',')} %)</div>}
-          {!calculo.ok && modoDesc === 'total' && totalFinal.trim() !== '' && renglones.length > 0 && <div style={{ color: '#b4571a', fontSize: 13 }}>El total final no puede superar al subtotal.</div>}
+          {calculo.ok && calculo.v.descuentoTotal < 0 && <div>Subtotal {$(calculo.v.subtotal)} · Recargo: +{$(-calculo.v.descuentoTotal)} ({String(-pctEquivalente).replace('.', ',')} %)</div>}
+          {!calculo.ok && modoDesc === 'total' && totalFinal.trim() !== '' && renglones.length > 0 && <div style={{ color: '#b4571a', fontSize: 13 }}>Revisá el total final.</div>}
           <div style={{ fontSize: 24 }}><b>Total {calculo.ok ? $(calculo.v.total) : '—'}</b></div>
           {calculo.ok && muestraIvaDetallado(comprobante) && <div style={{ color: '#5c6d66', fontSize: 13 }}>IVA incluido en el total: {$(calculo.v.ivaIncluido)}</div>}
           {calculo.ok && calculo.comision > 0 && <div style={{ color: '#5c6d66', fontSize: 13 }}>Comisión {$(calculo.comision)} · Neto a cobrar {$(calculo.v.total - calculo.comision)}</div>}

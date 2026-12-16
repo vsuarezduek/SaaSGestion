@@ -132,7 +132,7 @@ async function armarVenta(s: SesionActiva, id: string): Promise<Armado> {
       titulo, subtitulo: `${emitido ? `${esNota ? 'Nota de crédito' : 'Venta'} N° ${v.numero}` : (ETIQUETAS_COMPROBANTE[v.comprobante] ?? v.comprobante)} · ${fechaAr(v.fecha)}${v.estado === 'anulada' ? ' · ANULADA' : ''}`,
       contraparte: { etiqueta: 'Cliente', nombre: v.cliente },
       renglones: v.renglones.map((r) => ({ descripcion: r.descripcion, cantidad: formatearCantidad(r.cantidad), importe: $(r.total) })),
-      totales: [...(aCentavos(v.descuentoTotal) > 0 ? [{ etiqueta: 'Descuento:', valor: `−${$(v.descuentoTotal)}` }] : []), ...(emitido ? ivaFiscal(emitido) : ivaDetallado(v)), { etiqueta: esNota ? 'Total devuelto' : 'Total', valor: $(v.total) }],
+      totales: [...(aCentavos(v.descuentoTotal) > 0 ? [{ etiqueta: 'Descuento:', valor: `−${$(v.descuentoTotal)}` }] : aCentavos(v.descuentoTotal) < 0 ? [{ etiqueta: 'Recargo:', valor: `+${$(v.descuentoTotal.replace('-', ''))}` }] : []), ...(emitido ? ivaFiscal(emitido) : ivaDetallado(v)), { etiqueta: esNota ? 'Total devuelto' : 'Total', valor: $(v.total) }],
       fiscal: emitido ? { lineas: lineasFiscales(emitido), qr: emitido.qr! } : null,
       nota: v.nota, saludo: `Hola${v.cliente ? ' ' + v.cliente : ''}, te mandamos el detalle de tu ${titulo.toLowerCase()}:`, cierre: 'Gracias por tu compra.',
     },

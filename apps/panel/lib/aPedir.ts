@@ -23,8 +23,25 @@ export async function marcarParaPedir(s: SesionActiva, productoId: string, marca
     if (!p) throw new ErrorDeUsuario('El producto no existe o está archivado');
     if (marcado && !p.comprable) throw new ErrorDeUsuario('Este producto no se compra');
     if (p.a_pedir === marcado) return;
-    await c.query('UPDATE productos SET a_pedir = $2 WHERE id = $1', [productoId, marcado]);
+    await c.query('UPDATE productos SET a_pedir = $2, pedir_descartado_stock = CASE WHEN $2 THEN NULL ELSE pedir_descartado_stock END WHERE id = $1', [productoId, marcado]);
     await auditar(c, s.usuarioId, marcado ? 'marcar_pedir' : 'desmarcar_pedir', 'producto', undefined, { entidadId: productoId });
+  });
+}
+
+/**
+ * Quitar un producto del «Pedido de mercadería pendiente» (D-088): lo desmarca y, si está bajo el mínimo, deja de
+ * proponerlo hasta que el stock baje de lo que hay ahora, se lo vuelva a marcar o se lo compre.
+ */
+export async function quitarDelPedido(s: SesionActiva, productoId: string): Promise<void> {
+  exigir(s, 'compras');
+  if (!UUID.test(productoId)) throw new ErrorDeUsuario('El producto no existe');
+  await conTenant(s.tenantId, async (c) => {
+    const r = await c.query(
+      `UPDATE productos p SET a_pedir = false,
+              pedir_descartado_stock = (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = p.id)
+        WHERE p.id = $1`, [productoId]);
+    if (r.rowCount === 0) throw new ErrorDeUsuario('El producto no existe');
+    await auditar(c, s.usuarioId, 'desmarcar_pedir', 'producto', { quitadoDelPedido: true }, { entidadId: productoId });
   });
 }
 
