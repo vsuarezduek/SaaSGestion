@@ -230,10 +230,12 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
     try {
       calc = calcularVenta(entrada, d.totalFinal !== null ? { totalFinal: aCentavos(d.totalFinal) } : d.descuentoTotalPct);
     } catch (e) {
-      if (d.totalFinal !== null) throw new ErrorDeUsuario('El total final no puede superar al subtotal');
+      if (d.totalFinal !== null) throw new ErrorDeUsuario('El total final no es válido para estos productos');
       throw e;
     }
+    // Por total final se guarda el porcentaje equivalente: negativo si es un recargo (D-091).
     const descuentoPctGuardado = d.totalFinal !== null ? (calc.subtotal > 0 ? Math.round((calc.descuentoTotal / calc.subtotal) * 10000) / 100 : 0) : d.descuentoTotalPct;
+    if (descuentoPctGuardado < -999.99) throw new ErrorDeUsuario('El recargo no puede superar el 999 % del subtotal');
 
     // Forma de cobro: cuenta corriente, o uno o dos pagos (D-046), cada uno con su medio, su caja (abierta) y su comisión.
     type Pago = { medioId: string; caja: Awaited<ReturnType<typeof cajaEn>>; importe: number; comision: number };
@@ -789,12 +791,13 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
     const x = cl.rows[0];
     if (!x) return null;
     const pct = String(Number(f.dpct_t));
+    const conRecargo = Number(f.dpct_t) < 0;   // una venta con recargo (D-091) se edita por total final
     const pg = await c.query<{ medio_pago_id: string; caja_id: string; importe: string }>(
       'SELECT medio_pago_id, caja_id, importe::text FROM venta_pagos WHERE venta_id = $1 AND orden = 2', [ventaId]);
     const p2 = pg.rows[0];
     const datos: Borrador = {
       clienteId: f.cliente_id, comprobante: f.comprobante, nroComprobante: f.nro_comprobante ?? '', listaId: f.lista_id, fecha: ARG(f.fecha),
-      modoDesc: 'pct', descTotal: pct, totalFinal: '', cobroTipo: f.en_cuenta_corriente ? 'cuenta_corriente' : 'caja',
+      modoDesc: conRecargo ? 'total' : 'pct', descTotal: conRecargo ? '0' : pct, totalFinal: conRecargo ? f.total_t : '', cobroTipo: f.en_cuenta_corriente ? 'cuenta_corriente' : 'caja',
       medioId: f.medio_pago_id ?? '', cajaId: f.caja_id ?? '', nota: f.nota ?? '', total: f.total_t, pedido: false, entrega: '',
       pago2Medio: p2?.medio_pago_id ?? '', pago2Caja: p2?.caja_id ?? '', pago2Importe: p2?.importe ?? '',
       revendedorId: f.revendedor_id ?? '', revendedorPct: f.revendedor_pct === null ? '' : String(Number(f.revendedor_pct)),

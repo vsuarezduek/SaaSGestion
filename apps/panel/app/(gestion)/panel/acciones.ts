@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
 import { ErrorDeUsuario } from '../../../lib/auth.ts';
-import { agregarMercaderiaManual, quitarMercaderiaManual } from '../../../lib/aPedir.ts';
+import { agregarMercaderiaManual, quitarDelPedido, quitarMercaderiaManual } from '../../../lib/aPedir.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
 import { moverPedido } from '../../../lib/ventasAbiertas.ts';
 import { agregarAProduccion, moverProduccion, quitarManualDeProduccion } from '../../../lib/produccion.ts';
@@ -27,6 +27,12 @@ export async function agregarMercaderiaAccion(datos: { descripcion: string; cant
 export async function quitarMercaderiaAccion(id: string): Promise<Resultado> {
   const s = await sesionObligatoria();
   return intentar(() => quitarMercaderiaManual(s, id));
+}
+
+/** Quitar un producto del catálogo del pedido pendiente (D-088). */
+export async function quitarDelPedidoAccion(productoId: string): Promise<Resultado> {
+  const s = await sesionObligatoria();
+  return intentar(() => quitarDelPedido(s, productoId));
 }
 
 /** Orden de los pedidos y de la producción: la pantalla ya lo cambió, así que no se vuelve a armar el Inicio. */

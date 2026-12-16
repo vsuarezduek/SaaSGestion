@@ -97,6 +97,21 @@ test('factura A: la alícuota se elige en el renglón y queda en el producto; en
   assert.equal((await obtenerProducto(A, p))?.iva, 10.5);
 });
 
+test('descuento por total final: la compra cierra en ese total y mueve la caja por ese importe (D-089)', async () => {
+  const caja0 = await saldoCaja(efectivo);
+  const r = await compra({ comprobante: 'factura_a', nroComprobante: '0001-00000777', totalFinal: '1100' });   // sin descuento serían 1210
+  assert.equal(Number(r.total), 1100);
+  assert.equal(await saldoCaja(efectivo), caja0 - 1100);
+  const d = await obtenerCompra(A, r.id);
+  assert.equal(Number(d?.descuentoPct), 9.09);
+  // Recargo (D-091): remito de 1000 que se paga 1050
+  const rec = await compra({ totalFinal: '1050' });
+  assert.equal(Number(rec.total), 1050);
+  const dr = await obtenerCompra(A, rec.id);
+  assert.equal(dr?.descuentoTotal, '-50.00');
+  assert.equal(Number(dr?.descuentoPct), -5);
+});
+
 test('actualización de costos: ninguno, solo costo, o costo y precio manteniendo la utilidad', async () => {
   const p = await producto('Yerba', '100', '200');
   await compra({ modoCostos: 'ninguno', renglones: [renglon(p, '1', '120')] });

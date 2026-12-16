@@ -681,3 +681,34 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Stock (reemplaza la edición en línea de D-082):** la ficha vuelve a mostrar Stock actual, ideal y mínimo solo para leer. Al tocar **Editar**, el formulario tiene **Stock actual** (o «Stock inicial» en un producto nuevo) al lado del mínimo y el ideal. Al guardar, si cambió, se registra un ajuste por la diferencia (mismo `fijarStockDesdeFicha`, append-only). Las cantidades se muestran para editar sin separador de miles y con coma decimal.
 - **IVA (amplía D-083):** el producto **nunca** muestra la casilla de IVA, con o sin «IVA como costo», y el costo se llama solo «Costo». La alícuota se elige en la factura; en la compra con factura A queda en el producto.
 - **Barra (amplía D-084):** se saca la frase del día de la barra (D-080). El logo pasa a 56 px de alto.
+
+## D-087 · Categoría solo en «Modificar», cambio de usuario y frase en el Inicio (16/12)
+- **Estado:** Aceptada (pedidos del dueño). Sin migraciones.
+- **Clientes:** se saca el selector de categoría que estaba aparte en la ficha (la mostraba repetida). La categoría y sus condiciones se ven en «Condiciones comerciales» y se cambian solo desde «Modificar». En Proveedores ya era así.
+- **Inicio:** «Cambiar de usuario» (con PIN, `/operador`) va al lado de «Cerrar sesión» y sale de Ajustes. La frase del día va al lado de la fecha (D-086 la había sacado de la barra).
+
+## D-088 · Quitar renglones del pedido de mercadería pendiente (16/12)
+- **Estado:** Aceptada (pedido del dueño). Migración aditiva 0044 (`productos.pedir_descartado_stock`).
+- Cada renglón del «Pedido de mercadería pendiente» tiene ×. La mercadería anotada a mano se quita como antes (D-041). Un producto del catálogo se desmarca y, si está bajo el mínimo, se guarda el stock que tenía: no se vuelve a proponer hasta que el stock baje de ahí, se lo vuelva a marcar para pedir o se lo compre (la compra limpia la marca). Si se lo pide por id al armar una compra, sigue apareciendo.
+- Permiso «compras», validado en el servidor (`quitarDelPedido`). Test en `apps/panel/test/pendientesChicos.test.ts`.
+
+## D-089 · Compras: descuento por porcentaje o por total final (16/12)
+- **Estado:** Aceptada (pedido del dueño: «igual que en ventas»). Sin migraciones.
+- Botón «% descuento ⇄ $ total final» como en la venta. Por total final, la compra cierra exacto en ese importe (con IVA en la factura A): la diferencia se reparte en proporción al importe con IVA de cada renglón, así el IVA baja en la misma proporción; los centavos que quedan por redondeo van al IVA del renglón mayor. Se guarda el porcentaje equivalente. La compra abierta recuerda el modo.
+- `calcularCompra(renglones, número | { totalFinal }, conIva)`. Tests en `packages/dominio/test/compraTotalFinal.test.ts` y `apps/panel/test/compras.test.ts`.
+
+## D-090 · Estadísticas por tema (16/12)
+- **Estado:** Aceptada (pedido del dueño; propuesta en `lote-correcciones/proximo-lote.md`). Sin migraciones.
+- Pestañas **Resumen · Ventas · Productos · Clientes · Compras y proveedores · Caja**, con el mismo período para todas (se conserva al cambiar de tema). Cada gráfico tiene su tema; el Resumen muestra el resultado y la evolución de las ventas.
+- Indicadores arriba con la **variación contra el período anterior** de igual largo (▲ verde si mejora, ▼ naranja si empeora; en compras, bajar es mejor). Ganancia bruta y margen %.
+- **Productos:** análisis **ABC** (A = hasta el 80 % de lo vendido, B = hasta el 95 %, C = el resto; el que cruza el corte queda en la clase de arriba; cálculo en enteros, `clasificarAbc`) y **productos sin movimiento** (con stock y sin ventas en 60 días, ordenados por plata inmovilizada a costo).
+- **Clientes:** nuevos (primera compra en el período) y los que volvieron, y **clientes que dejaron de comprar** (2 compras o más y más de 60 días sin comprar, por total histórico). Consumidor final no cuenta.
+- **Ventas:** se suma «Ventas por comprobante». Cada tema enlaza su informe detallado (por producto, cliente o proveedor).
+- Permiso «informes» y aislamiento por comercio. Tests en `packages/dominio/test/abc.test.ts` y `apps/panel/test/estadisticas.test.ts`.
+
+## D-091 · Recargo: total final por encima del subtotal (16/12)
+- **Estado:** Aceptada (OK del dueño en la tarjeta: «Como descuento negativo»). Migración 0045: deja `descuento_total` negativo y `descuento_pct` entre −999,99 y 100 en ventas y compras. No cambia importes guardados.
+- En la venta y en la compra, un total final mayor que el subtotal es un **recargo**: se reparte entre los renglones igual que el descuento (sumando) y la venta o compra cierra exacto en ese total. Se guarda como descuento negativo y su porcentaje equivalente; máximo 999 %.
+- Los comprobantes, la ficha y el mail muestran «Recargo: +$ X». Una venta o compra con recargo se edita por total final. La nota de crédito parcial aplica el mismo porcentaje (negativo).
+- Tests en `packages/dominio/test/dominio.test.ts`, `compraTotalFinal.test.ts`, `apps/panel/test/ventas.test.ts` y `compras.test.ts`.
+- **Producción:** 0044 y 0045 se aplican a mano antes del deploy (SQL en `lote-correcciones/aplicar-0044-0045/`).

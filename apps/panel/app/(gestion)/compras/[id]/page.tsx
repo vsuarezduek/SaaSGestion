@@ -54,6 +54,7 @@ export default async function Compra({ params }: { params: Promise<{ id: string 
         </table>
         <div style={{ textAlign: 'right', marginTop: 10 }}>
           {aCentavos(c.descuentoTotal) > 0 && <div>Subtotal {$(c.subtotal)} · Descuento {c.descuentoPct}%: −{$(c.descuentoTotal)}</div>}
+          {aCentavos(c.descuentoTotal) < 0 && <div>Subtotal {$(c.subtotal)} · Recargo {String(-Number(c.descuentoPct))}%: +{$(c.descuentoTotal.replace('-', ''))}</div>}
           {esFactura && <div style={{ color: '#5c6d66', fontSize: 13 }}>Neto gravado {$(c.neto)} · IVA {$(c.iva)}</div>}
           <div style={{ fontSize: 20 }}><b>Total {$(c.total)}</b></div>
         </div>

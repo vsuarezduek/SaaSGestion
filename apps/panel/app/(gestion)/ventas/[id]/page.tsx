@@ -70,6 +70,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
         </table>
         <div style={{ textAlign: 'right', marginTop: 10 }}>
           {aCentavos(v.descuentoTotal) > 0 && <div>Subtotal {$(v.subtotal)} · Descuento {v.descuentoPct}%: −{$(v.descuentoTotal)}</div>}
+          {aCentavos(v.descuentoTotal) < 0 && <div>Subtotal {$(v.subtotal)} · Recargo {String(-Number(v.descuentoPct))}%: +{$(v.descuentoTotal.replace('-', ''))}</div>}
           <div style={{ fontSize: 20 }}><b>Total {$(v.total)}</b></div>
           {esFactura && <div style={{ color: '#5c6d66', fontSize: 13 }}>IVA incluido en el total: {$(v.ivaIncluido)}</div>}
         </div>

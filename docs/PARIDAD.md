@@ -171,6 +171,11 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | IVA fuera del producto (siempre); la alícuota se elige en el renglón de la factura | ✅ | D-083, D-086 |
 | ← → debajo del menú, logo más grande y sin la frase del día | ✅ | D-084, D-086 |
 | Registrar elaboración en un emergente con lo que se descuenta | ✅ | D-085. También desde Producción del Inicio |
+| Categoría de clientes solo en «Modificar»; «Cambiar de usuario» y frase del día en el Inicio | ✅ | D-087 |
+| Quitar renglones del pedido de mercadería pendiente | ✅ | D-088. Migración 0044 |
+| Compras: descuento por % o por total final | ✅ | D-089 |
+| Estadísticas por tema con comparación contra el período anterior, ABC, sin movimiento y clientes que dejaron de comprar | ✅ | D-090 |
+| Recargo (total final mayor que el subtotal) en ventas y compras | ✅ | D-091. Migración 0045 |
 | Cliente con **«Permite revendedor»**; en la venta, el revendedor es un botón y solo para esos clientes | ✅ | D-075. Migración 0041 |
 | **Pedidos de clientes en el Inicio, ordenados por prioridad** (▲▼); «Guardar como pedido» lleva al Inicio | ✅ | D-076. Migración 0042 |
 | **Lista de producción** en el Inicio: elaborados bajo el mínimo o comprometidos en pedidos, agregados a mano, orden ▲▼ y «Elaborar» | ✅ | D-077. Migración 0043 |

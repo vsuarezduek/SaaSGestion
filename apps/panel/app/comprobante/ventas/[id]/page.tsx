@@ -93,6 +93,7 @@ export default async function Comprobante({ params }: { params: Promise<{ id: st
       </table>
       <div style={{ textAlign: 'right', marginTop: 12, fontSize: 14 }}>
         {aCentavos(v.descuentoTotal) > 0 && <div>Subtotal {$(v.subtotal)} · Descuento: −{$(v.descuentoTotal)}</div>}
+        {aCentavos(v.descuentoTotal) < 0 && <div>Subtotal {$(v.subtotal)} · Recargo: +{$(v.descuentoTotal.replace('-', ''))}</div>}
         {fiscal && fiscal.alicuotas.map((a) => (
           <div key={a.alicuota}>Neto gravado {a.alicuota.replace('.', ',')}%: {$(a.base)} · IVA {a.alicuota.replace('.', ',')}%: {$(a.iva)}</div>
         ))}

@@ -32,12 +32,13 @@ const validarPct = (pct: number): void => {
   if (!(pct >= 0 && pct <= 100)) throw new Error(`Porcentaje inválido: ${pct}`);
 };
 
-/** Descuento total: un porcentaje (0–100) o el total final al que tiene que llegar la venta (en centavos, entre 0 y el subtotal). */
+/** Descuento total: un porcentaje (0–100) o el total final al que tiene que llegar la venta, en centavos (≥ 0; por encima del subtotal es un recargo, D-091). */
 export type DescuentoTotal = number | { totalFinal: Centavos };
 
 export function calcularVenta(renglones: RenglonEntrada[], descuentoTotal: DescuentoTotal): VentaCalculada {
   const porMonto = typeof descuentoTotal === 'object';
-  if (!porMonto) validarPct(descuentoTotal);
+  // Un porcentaje negativo es un recargo (D-091), por ejemplo el equivalente guardado de una venta con recargo.
+  if (!porMonto && !(descuentoTotal >= -999.99 && descuentoTotal <= 100)) throw new Error(`Porcentaje inválido: ${descuentoTotal}`);
   const base = renglones.map((r) => {
     validarPct(r.descuentoPct);
     if (!Number.isInteger(r.precio) || r.precio < 0) throw new Error('Precio inválido');
@@ -47,20 +48,25 @@ export function calcularVenta(renglones: RenglonEntrada[], descuentoTotal: Descu
   const subtotal = base.reduce((a, r) => a + r.subtotal, 0n);
   let totales: bigint[];
   if (!porMonto) {
-    totales = base.map((r) => r.subtotal - dividir(r.subtotal * bp(descuentoTotal), 10000n));
+    totales = base.map((r) => (descuentoTotal >= 0
+      ? r.subtotal - dividir(r.subtotal * bp(descuentoTotal), 10000n)
+      : r.subtotal + dividir(r.subtotal * bp(-descuentoTotal), 10000n)));
   } else {
     const T = descuentoTotal.totalFinal;
     if (!Number.isInteger(T) || T < 0) throw new Error('Total final inválido');
-    if (BigInt(T) > subtotal) throw new Error('El total final no puede superar al subtotal');
+    // Un total final mayor que el subtotal es un recargo (D-091): se reparte igual, sumando en vez de restar.
+    if (subtotal === 0n && BigInt(T) > 0n) throw new Error('No se puede poner un recargo sobre un subtotal de $ 0');
     const D = subtotal - BigInt(T);
+    const signoD = D < 0n ? -1n : 1n;
+    const absD = D * signoD;
     if (subtotal === 0n) {
       totales = base.map((r) => r.subtotal);
     } else {
-      const partes = base.map((r) => ({ q: (D * r.subtotal) / subtotal, resto: (D * r.subtotal) % subtotal }));
-      let faltan = D - partes.reduce((a, p) => a + p.q, 0n);
+      const partes = base.map((r) => ({ q: (absD * r.subtotal) / subtotal, resto: (absD * r.subtotal) % subtotal }));
+      let faltan = absD - partes.reduce((a, p) => a + p.q, 0n);
       const orden = partes.map((p, i) => ({ i, resto: p.resto })).sort((a, b) => (a.resto === b.resto ? a.i - b.i : a.resto > b.resto ? -1 : 1));
       for (const o of orden) { if (faltan <= 0n) break; partes[o.i]!.q += 1n; faltan -= 1n; }
-      totales = base.map((r, i) => r.subtotal - partes[i]!.q);
+      totales = base.map((r, i) => r.subtotal - signoD * partes[i]!.q);
     }
   }
   const calculados = base.map((r, i) => ({ bruto: Number(r.bruto), subtotal: Number(r.subtotal), total: Number(totales[i]!), iva: ivaIncluido(Number(totales[i]!), renglones[i]!.iva) }));

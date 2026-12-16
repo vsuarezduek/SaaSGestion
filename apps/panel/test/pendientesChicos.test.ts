@@ -7,7 +7,8 @@ import { abrirCaja, guardarCaja, movimientosDeCaja } from '../lib/cajas.ts';
 import { guardarProducto, listasDePrecios } from '../lib/catalogo.ts';
 import { cerrarCompra, faltantesParaComprar } from '../lib/compras.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
-import { estaMarcadoParaPedir, marcarParaPedir } from '../lib/aPedir.ts';
+import { registrarStock } from '../lib/stock.ts';
+import { estaMarcadoParaPedir, marcarParaPedir, quitarDelPedido } from '../lib/aPedir.ts';
 import { filtroDeInforme, informeDeProductos, SIN_VALOR } from '../lib/informeProductos.ts';
 import { ErrorDePermiso } from '../lib/permisos.ts';
 import { guardarProveedor } from '../lib/personas.ts';
@@ -77,4 +78,28 @@ test('movimientos de caja: la compra enlaza a su detalle', async () => {
   const deCompra = movs.find((m) => m.origen);
   assert.ok(deCompra);
   assert.match(deCompra.origen!, /^\/compras\/[0-9a-f-]{36}$/);
+});
+
+test('quitar del pedido pendiente: no vuelve hasta que el stock baje más, se lo marque o se lo compre (D-088)', async () => {
+  const yerba = await producto(A, 'Yerba', { stockMinimo: '10', stockIdeal: '20', proveedorId: prov });
+  await registrarStock(A, yerba, { tipo: 'saldo_inicial', cantidad: '5', concepto: '' });
+  const esta = async () => (await faltantesParaComprar(A)).some((f) => f.id === yerba);
+  assert.equal(await esta(), true);
+  await quitarDelPedido(A, yerba);
+  assert.equal(await esta(), false);
+  // Pedido explícito por id (armar compra) lo sigue trayendo
+  assert.equal((await faltantesParaComprar(A, { ids: [yerba] })).length, 1);
+  // Si el stock baja más, vuelve
+  await registrarStock(A, yerba, { tipo: 'ajuste', cantidad: '-1', concepto: '' });
+  assert.equal(await esta(), true);
+  // Marcarlo a mano limpia el descarte; desmarcarlo con quitar lo saca
+  await quitarDelPedido(A, yerba);
+  assert.equal(await esta(), false);
+  await marcarParaPedir(A, yerba, true);
+  assert.equal(await esta(), true);
+  await quitarDelPedido(A, yerba);
+  assert.equal(await estaMarcadoParaPedir(A, yerba), false);
+  assert.equal(await esta(), false);
+  // Otro comercio no lo puede tocar
+  await assert.rejects(() => quitarDelPedido(B, yerba));
 });

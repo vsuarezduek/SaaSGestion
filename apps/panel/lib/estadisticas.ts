@@ -15,15 +15,19 @@ export type OrdenProductos = 'unidades' | 'monto' | 'rentabilidad';
 /** enlace: a dónde lleva tocar la barra (los comprobantes de esa barra, la caja o el cliente). */
 export interface Punto { etiqueta: string; valor: number; enlace?: string }
 export interface Linea { nombre: string; color: string; puntos: Punto[] }
+/** Tema de Estadísticas en el que va cada gráfico (D-090). */
+export type Tema = 'resumen' | 'ventas' | 'productos' | 'clientes' | 'compras' | 'caja';
 export interface Serie {
-  clave: string; titulo: string; formato: 'pesos' | 'unidades';
+  clave: string; titulo: string; tema: Tema; formato: 'pesos' | 'unidades';
   forma: 'columnas' | 'barras' | 'lineas'; puntos: Punto[]; nota?: string;
   /** Solo en forma «lineas»: cada línea con sus puntos (mismas etiquetas que `puntos`). */
   lineas?: Linea[];
 }
-export interface Estadisticas {
+export interface Indicadores { ventas: number; operaciones: number; ticketPromedio: number; rentabilidad: number; compras: number }   // centavos
+export interface Estadisticas extends Indicadores {
   periodo: Periodo;
-  ventas: number; operaciones: number; ticketPromedio: number; rentabilidad: number; compras: number;   // centavos
+  /** Los mismos indicadores en el período anterior de igual largo, para comparar (D-090). */
+  anterior: Indicadores & { periodo: Periodo };
   /** Comisiones de revendedores de las ventas del período (D-047), ya descontadas de la rentabilidad. */
   comisionesRevendedores: number;
   series: Serie[];
@@ -62,6 +66,18 @@ export function periodoDe(opcion: string | undefined, desde: string | undefined,
 
 const centavos = (n: string | number | null): number => Math.round(Number(n ?? 0));
 
+/** El período anterior de igual largo, pegado al elegido (por ejemplo, del 1 al 15 → los 15 días previos). */
+export function periodoAnterior(p: Periodo): Periodo {
+  const dias = Math.round((Date.parse(p.hasta) - Date.parse(p.desde)) / 86400000) + 1;
+  return { desde: sumarDias(p.desde, -dias), hasta: sumarDias(p.desde, -1), nombre: 'Período anterior' };
+}
+
+/** Variación porcentual contra el período anterior, con un decimal; null si antes era 0 (no hay contra qué comparar). */
+export function variacion(actual: number, antes: number): number | null {
+  if (antes === 0) return null;
+  return Math.round(((actual - antes) / Math.abs(antes)) * 1000) / 10;
+}
+
 // Qué grupo del informe de comprobantes (D-051) corresponde a cada gráfico de barras: tocar la barra abre esos comprobantes.
 const GRUPO_DE_SERIE: Record<string, { tipo: 'ventas' | 'compras'; grupo: string }> = {
   medio: { tipo: 'ventas', grupo: 'medio' }, caja: { tipo: 'ventas', grupo: 'caja' }, usuario: { tipo: 'ventas', grupo: 'usuario' },
@@ -99,14 +115,27 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
     // Rentabilidad = precio cobrado sin IVA − costo actual. Con el IVA como costo (D-074) el costo ya lo trae: precio − costo.
     const conIvaEnCosto = await ivaEnCostoEn(c);
     const netoRenglon = conIvaEnCosto ? 'r.total' : '(r.total / (1 + r.iva / 100))';
-    const k = (await q<{ ventas: string; ops: string }>(`SELECT COALESCE(sum(v.total * ${signo}), 0) * 100 AS ventas, count(*) FILTER (WHERE v.comprobante <> 'nota_credito') AS ops ${base}`))[0]!;
-    const rent = (await q<{ r: string }>(
-      `SELECT COALESCE(sum(${signo} * (${netoRenglon} - r.cantidad * pr.costo)), 0) * 100 AS r
-         FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos pr ON pr.id = r.producto_id
-        WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`))[0]!;
-    const comp = (await q<{ t: string }>(
-      `SELECT COALESCE(sum(k.total), 0) * 100 AS t FROM compras k WHERE k.estado = 'cerrada'
-          AND k.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND k.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`))[0]!;
+    // Indicadores del período y del anterior (D-090), con las mismas reglas.
+    const indicadores = async (desde: string, hasta: string): Promise<Indicadores & { comisiones: number }> => {
+      const pp = [desde, hasta];
+      const k = (await c.query<{ ventas: string; ops: string }>(`SELECT COALESCE(sum(v.total * ${signo}), 0) * 100 AS ventas, count(*) FILTER (WHERE v.comprobante <> 'nota_credito') AS ops ${base}`, pp)).rows[0]!;
+      const rent = (await c.query<{ r: string }>(
+        `SELECT COALESCE(sum(${signo} * (${netoRenglon} - r.cantidad * pr.costo)), 0) * 100 AS r
+           FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos pr ON pr.id = r.producto_id
+          WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`, pp)).rows[0]!;
+      const comp = (await c.query<{ t: string }>(
+        `SELECT COALESCE(sum(k.total), 0) * 100 AS t FROM compras k WHERE k.estado = 'cerrada'
+            AND k.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND k.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`, pp)).rows[0]!;
+      // Comisiones de revendedores (D-047): lo acreditado por las ventas del período, con sus ajustes y reversiones.
+      const com = (await c.query<{ t: string }>(
+        `SELECT COALESCE(sum(m.importe), 0) * 100 AS t FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
+          WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`, pp)).rows[0]!;
+      const ventas = centavos(k.ventas), ops = Number(k.ops), comisiones = centavos(com.t);
+      return { ventas, operaciones: ops, ticketPromedio: ops ? Math.round(ventas / ops) : 0, rentabilidad: centavos(rent.r) - comisiones, compras: centavos(comp.t), comisiones };
+    };
+    const actuales = await indicadores(periodo.desde, periodo.hasta);
+    const pa = periodoAnterior(periodo);
+    const { comisiones: _c, ...previos } = await indicadores(pa.desde, pa.hasta);
 
     const grupo = async (expr: string, join = '', top = 10): Promise<Punto[]> =>
       (await q<{ g: string; t: string }>(`SELECT COALESCE(${expr}, '–') AS g, sum(v.total * ${signo}) * 100 AS t FROM ventas v ${join} WHERE v.estado = 'cerrada'
@@ -196,32 +225,31 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
          JOIN proveedores rv ON rv.id = v.revendedor_id
         WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY rv.id, rv.nombre HAVING sum(m.importe) <> 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t), enlace: `/proveedores/${f.id}` }));
-    const totalComisiones = (await q<{ t: string }>(
-      `SELECT COALESCE(sum(m.importe), 0) * 100 AS t FROM ventas v JOIN cuenta_corriente_movimientos m ON m.tenant_id = v.tenant_id AND m.venta_id = v.id AND m.proveedor_id = v.revendedor_id
-        WHERE v.revendedor_id IS NOT NULL AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`))[0]!;
 
-    const ventas = centavos(k.ventas), ops = Number(k.ops);
+
     const nombreOrden = { unidades: 'unidades', monto: 'monto cobrado', rentabilidad: 'rentabilidad' }[orden];
     return {
-      periodo, ventas, operaciones: ops, ticketPromedio: ops ? Math.round(ventas / ops) : 0, rentabilidad: centavos(rent.r) - centavos(totalComisiones.t), compras: centavos(comp.t),
-      comisionesRevendedores: centavos(totalComisiones.t),
+      periodo, ventas: actuales.ventas, operaciones: actuales.operaciones, ticketPromedio: actuales.ticketPromedio, rentabilidad: actuales.rentabilidad, compras: actuales.compras,
+      comisionesRevendedores: actuales.comisiones,
+      anterior: { ...previos, periodo: pa },
       series: conEnlaces(periodo, [
-        { clave: 'resultado', titulo: 'Ingresos, egresos y ganancia', formato: 'pesos', forma: 'lineas', puntos: ganancia,
+        { clave: 'resultado', tema: 'resumen', titulo: 'Ingresos, egresos y ganancia', formato: 'pesos', forma: 'lineas', puntos: ganancia,
           lineas: [{ nombre: 'Ingresos', color: '#1c9764', puntos: ingresos }, { nombre: 'Egresos', color: '#b4571a', puntos: egresos }, { nombre: 'Ganancia', color: '#2f6fb0', puntos: ganancia }],
           nota: 'Ingresos: ventas (las notas de crédito restan) e ingresos manuales de caja. Egresos: compras y egresos manuales (gastos). Ganancia: la diferencia.' },
-        { clave: 'tiempo', titulo: porDia ? 'Ventas por día' : 'Ventas por mes', formato: 'pesos', forma: 'columnas', puntos: tiempo },
-        { clave: 'medio', titulo: 'Ventas por medio de pago', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE mp.nombre END`, 'LEFT JOIN medios_pago mp ON mp.id = COALESCE(p.medio_pago_id, v.medio_pago_id)') },
-        { clave: 'caja', titulo: 'Ventas por caja', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE kc.nombre END`, 'LEFT JOIN cajas kc ON kc.id = COALESCE(p.caja_id, v.caja_id)') },
-        { clave: 'usuario', titulo: 'Ventas por usuario', formato: 'pesos', forma: 'barras', puntos: await grupo('u.nombre', 'LEFT JOIN usuarios u ON u.id = v.usuario_id') },
-        { clave: 'semana', titulo: 'Ventas por día de la semana', formato: 'pesos', forma: 'columnas', puntos: porSemana },
-        { clave: 'hora', titulo: 'Ventas por hora', formato: 'pesos', forma: 'columnas', puntos: porHora },
-        { clave: 'productos', titulo: `Top 10 productos · ${nombreOrden}`, formato: orden === 'unidades' ? 'unidades' : 'pesos', forma: 'barras', puntos: topProd, nota: orden === 'rentabilidad' ? (conIvaEnCosto ? 'Precio cobrado menos el costo actual del producto (con el IVA en el costo).' : 'Precio sin IVA menos el costo actual del producto.') : undefined },
-        { clave: 'clientes', titulo: 'Top 10 clientes', formato: 'pesos', forma: 'barras', puntos: await grupo('cl.nombre', 'LEFT JOIN clientes cl ON cl.id = v.cliente_id') },
-        { clave: 'tipos', titulo: 'Ventas por tipo de producto', formato: 'pesos', forma: 'barras', puntos: porTipo },
-        { clave: 'revendedores', titulo: 'Comisiones por revendedor', formato: 'pesos', forma: 'barras', puntos: comisiones, nota: 'Comisión acreditada por las ventas del período.' },
-        { clave: 'proveedores', titulo: 'Compras por proveedor', formato: 'pesos', forma: 'barras', puntos: comprasProv },
-        { clave: 'cajas', titulo: 'Saldo actual por caja', formato: 'pesos', forma: 'barras', puntos: cajas, nota: 'Al día de hoy, sin importar el período.' },
-        { clave: 'deudores', titulo: 'Clientes con mayor deuda', formato: 'pesos', forma: 'barras', puntos: deudores, nota: 'Saldo de cuenta corriente al día de hoy.' },
+        { clave: 'tiempo', tema: 'ventas', titulo: porDia ? 'Ventas por día' : 'Ventas por mes', formato: 'pesos', forma: 'columnas', puntos: tiempo },
+        { clave: 'medio', tema: 'ventas', titulo: 'Ventas por medio de pago', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE mp.nombre END`, 'LEFT JOIN medios_pago mp ON mp.id = COALESCE(p.medio_pago_id, v.medio_pago_id)') },
+        { clave: 'caja', tema: 'caja', titulo: 'Ventas por caja', formato: 'pesos', forma: 'barras', puntos: await porPago(`CASE WHEN v.en_cuenta_corriente THEN 'Cuenta corriente' ELSE kc.nombre END`, 'LEFT JOIN cajas kc ON kc.id = COALESCE(p.caja_id, v.caja_id)') },
+        { clave: 'usuario', tema: 'ventas', titulo: 'Ventas por usuario', formato: 'pesos', forma: 'barras', puntos: await grupo('u.nombre', 'LEFT JOIN usuarios u ON u.id = v.usuario_id') },
+        { clave: 'comprobante', tema: 'ventas', titulo: 'Ventas por comprobante', formato: 'pesos', forma: 'barras', puntos: await grupo(`CASE v.comprobante WHEN 'remito' THEN 'Remito' WHEN 'factura_a' THEN 'Factura A' WHEN 'factura_b' THEN 'Factura B' WHEN 'factura_c' THEN 'Factura C' WHEN 'nota_credito' THEN 'Nota de crédito' ELSE 'Sin comprobante' END`) },
+        { clave: 'semana', tema: 'ventas', titulo: 'Ventas por día de la semana', formato: 'pesos', forma: 'columnas', puntos: porSemana },
+        { clave: 'hora', tema: 'ventas', titulo: 'Ventas por hora', formato: 'pesos', forma: 'columnas', puntos: porHora },
+        { clave: 'productos', tema: 'productos', titulo: `Top 10 productos · ${nombreOrden}`, formato: orden === 'unidades' ? 'unidades' : 'pesos', forma: 'barras', puntos: topProd, nota: orden === 'rentabilidad' ? (conIvaEnCosto ? 'Precio cobrado menos el costo actual del producto (con el IVA en el costo).' : 'Precio sin IVA menos el costo actual del producto.') : undefined },
+        { clave: 'clientes', tema: 'clientes', titulo: 'Top 10 clientes', formato: 'pesos', forma: 'barras', puntos: await grupo('cl.nombre', 'LEFT JOIN clientes cl ON cl.id = v.cliente_id') },
+        { clave: 'tipos', tema: 'productos', titulo: 'Ventas por tipo de producto', formato: 'pesos', forma: 'barras', puntos: porTipo },
+        { clave: 'revendedores', tema: 'ventas', titulo: 'Comisiones por revendedor', formato: 'pesos', forma: 'barras', puntos: comisiones, nota: 'Comisión acreditada por las ventas del período.' },
+        { clave: 'proveedores', tema: 'compras', titulo: 'Compras por proveedor', formato: 'pesos', forma: 'barras', puntos: comprasProv },
+        { clave: 'cajas', tema: 'caja', titulo: 'Saldo actual por caja', formato: 'pesos', forma: 'barras', puntos: cajas, nota: 'Al día de hoy, sin importar el período.' },
+        { clave: 'deudores', tema: 'clientes', titulo: 'Clientes con mayor deuda', formato: 'pesos', forma: 'barras', puntos: deudores, nota: 'Saldo de cuenta corriente al día de hoy.' },
       ]),
     };
   });

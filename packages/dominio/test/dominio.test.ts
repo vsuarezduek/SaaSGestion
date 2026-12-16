@@ -140,7 +140,9 @@ test('venta: descuentos por renglón y total, IVA incluido y redondeo al centavo
   assert.equal(calcularVenta([{ cantidad: '0.333', precio: 1000, descuentoPct: 0, iva: 0 }], 0).total, 333);
   assert.equal(calcularVenta([], 0).total, 0);
   assert.throws(() => calcularVenta([{ cantidad: '1', precio: 100, descuentoPct: 101, iva: 21 }], 0));
-  assert.throws(() => calcularVenta([{ cantidad: '1', precio: 100, descuentoPct: 0, iva: 21 }], -1));
+  // Un porcentaje negativo es el equivalente guardado de un recargo (D-091), hasta −999,99 %.
+  assert.equal(calcularVenta([{ cantidad: '1', precio: 1000, descuentoPct: 0, iva: 21 }], -10).total, 1100);
+  assert.throws(() => calcularVenta([{ cantidad: '1', precio: 100, descuentoPct: 0, iva: 21 }], -1000));
   assert.throws(() => calcularVenta([{ cantidad: '1,5', precio: 100, descuentoPct: 0, iva: 21 }], 0));
   // comisión: 3 % + 21 % de IVA sobre $1.710 = 62,07
   assert.equal(comisionDeCobro(171000, 3, 21), 6207);
@@ -169,7 +171,12 @@ test('venta: descuento total por monto reparte el descuento y cierra exacto en e
   // Límites: total 0 (todo descontado), igual al subtotal (sin descuento), y errores.
   assert.equal(calcularVenta(r, { totalFinal: 0 }).total, 0);
   assert.equal(calcularVenta(r, { totalFinal: 100000 }).descuentoTotal, 0);
-  assert.throws(() => calcularVenta(r, { totalFinal: 100001 }));
+  // Recargo (D-091): por encima del subtotal suma, exacto, y el descuento queda negativo.
+  const rec = calcularVenta(r, { totalFinal: 110001 });
+  assert.equal(rec.total, 110001);
+  assert.equal(rec.descuentoTotal, -10001);
+  assert.ok(rec.renglones.every((x) => x.total >= x.subtotal));
+  assert.throws(() => calcularVenta([], { totalFinal: 5 }));
   assert.throws(() => calcularVenta(r, { totalFinal: -1 }));
   assert.throws(() => calcularVenta(r, { totalFinal: 10.5 }));
   assert.equal(calcularVenta([], { totalFinal: 0 }).total, 0);

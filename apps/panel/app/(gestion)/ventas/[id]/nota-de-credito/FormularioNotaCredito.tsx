@@ -84,6 +84,7 @@ export default function FormularioNotaCredito({ datos, medios, cajas }: Props) {
         </table>
         <div style={{ textAlign: 'right', marginTop: 10 }}>
           {calculo && calculo.descuentoTotal > 0 && <div>Subtotal {$(calculo.subtotal)} · Descuento: −{$(calculo.descuentoTotal)}</div>}
+          {calculo && calculo.descuentoTotal < 0 && <div>Subtotal {$(calculo.subtotal)} · Recargo: +{$(-calculo.descuentoTotal)}</div>}
           <div style={{ fontSize: 22 }}><b>Total a devolver {calculo ? $(calculo.total) : '—'}</b></div>
         </div>
       </div>

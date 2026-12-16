@@ -103,12 +103,14 @@ export async function faltantesParaComprar(s: SesionActiva, filtro: { proveedorI
   return conTenant(s.tenantId, async (c) => {
     const r = await c.query(
       `SELECT * FROM (
-         SELECT p.id, p.nombre, p.codigo, p.unidad, p.iva::text, p.costo::text, p.stock_minimo, p.stock_ideal, p.proveedor_id, p.a_pedir, pv.nombre AS proveedor_nombre,
+         SELECT p.id, p.nombre, p.codigo, p.unidad, p.iva::text, p.costo::text, p.stock_minimo, p.stock_ideal, p.proveedor_id, p.a_pedir, p.pedir_descartado_stock, pv.nombre AS proveedor_nombre,
                 (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = p.id) AS stock
            FROM productos p LEFT JOIN proveedores pv ON pv.tenant_id = p.tenant_id AND pv.id = p.proveedor_id
           WHERE p.activo AND p.comprable
             AND ($1::uuid IS NULL OR p.proveedor_id = $1::uuid) AND (cardinality($2::uuid[]) = 0 OR p.id = ANY($2::uuid[]))) t
-        WHERE a_pedir OR (stock_minimo > 0 AND stock < stock_minimo) ORDER BY lower(proveedor_nombre) NULLS LAST, lower(nombre) LIMIT 200`, [filtro.proveedorId && /^[0-9a-f-]{36}$/i.test(filtro.proveedorId) ? filtro.proveedorId : null, ids]);
+        WHERE a_pedir OR (stock_minimo > 0 AND stock < stock_minimo
+                          -- quitado del pedido (D-088): no vuelve hasta que el stock baje de lo que había, salvo que se lo pida por id
+                          AND (cardinality($2::uuid[]) > 0 OR pedir_descartado_stock IS NULL OR stock < pedir_descartado_stock)) ORDER BY lower(proveedor_nombre) NULLS LAST, lower(nombre) LIMIT 200`, [filtro.proveedorId && /^[0-9a-f-]{36}$/i.test(filtro.proveedorId) ? filtro.proveedorId : null, ids]);
     return r.rows.map((f) => {
       const meta = Number(f.stock_ideal) > Number(f.stock) ? Number(f.stock_ideal) : Number(f.stock_minimo);
       const hueco = Math.round((meta - Number(f.stock)) * 1000) / 1000;
@@ -169,7 +171,15 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
       if (!descripcion) throw new ErrorDeUsuario('El ítem libre necesita una descripción');
       return { ...r, descripcion, ivaProducto: p ? p.iva : null };   // la alícuota la elige el renglón de la factura A (D-083)
     });
-    const calc = calcularCompra(lineas.map((r) => ({ cantidad: r.cantidad, costo: aCentavos(r.costo), descuentoPct: r.descuentoPct, iva: r.iva })), d.descuentoTotalPct, conIva);
+    // Un solo descuento: por porcentaje o por total final (D-089). Por total, el porcentaje que se guarda es el equivalente.
+    let calc;
+    try {
+      calc = calcularCompra(lineas.map((r) => ({ cantidad: r.cantidad, costo: aCentavos(r.costo), descuentoPct: r.descuentoPct, iva: r.iva })),
+        d.totalFinal !== null ? { totalFinal: aCentavos(d.totalFinal) } : d.descuentoTotalPct, conIva);
+    } catch (e) {
+      if (d.totalFinal !== null) throw new ErrorDeUsuario('El total final no es válido para estos productos');
+      throw e;
+    }
 
     // Forma de pago
     let caja: Awaited<ReturnType<typeof cajaEn>> | null = null;
@@ -188,7 +198,9 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
       reemplazada = ant.rows[0].numero;
       await anularEnTransaccion(c, s, d.reemplazaCompraId, `Modificada: reemplazada por la compra N° ${numero}`);
     }
-    const pctGuardado = d.descuentoTotalPct;
+    // Por total final se guarda el porcentaje equivalente: negativo si es un recargo (D-091).
+    const pctGuardado = d.totalFinal !== null ? (calc.subtotal > 0 ? Math.min(100, Math.round((calc.descuentoTotal / calc.subtotal) * 10000) / 100) : 0) : d.descuentoTotalPct;
+    if (pctGuardado < -999.99) throw new ErrorDeUsuario('El recargo no puede superar el 999 % del subtotal');
     const cr = await c.query<{ id: string }>(
       `INSERT INTO compras (tenant_id, numero, estado, clave, proveedor_id, categoria, comprobante, nro_comprobante, fecha, descuento_pct, subtotal, descuento_total,
                             neto, iva, total, en_cuenta_corriente, caja_id, impuesto, modo_costos, nota, compra_origen_id, usuario_id)
@@ -209,7 +221,7 @@ export async function cerrarCompra(s: SesionActiva, entrada: unknown): Promise<R
         [compraId, i + 1, r.productoId, r.descripcion, r.cantidad, r.costo, r.descuentoPct, r.iva, deCentavos(k.subtotal), deCentavos(k.neto), deCentavos(k.iva)],
       );
       if (!r.productoId) continue;
-      await c.query('UPDATE productos SET a_pedir = false WHERE id = $1 AND a_pedir', [r.productoId]);   // ya se pidió
+      await c.query('UPDATE productos SET a_pedir = false, pedir_descartado_stock = NULL WHERE id = $1 AND (a_pedir OR pedir_descartado_stock IS NOT NULL)', [r.productoId]);   // ya se pidió
       await c.query(
         `INSERT INTO stock_movimientos (tenant_id, producto_id, tipo, cantidad, concepto, usuario_id, compra_id)
          VALUES (app.tenant_id(), $1, 'compra', $2, $3, $4, $5)`,
@@ -372,7 +384,7 @@ export interface DatosParaEditarCompra {
   numero: number;
   proveedor: ProveedorParaCompra;
   datos: {
-    categoria: string; comprobante: string; nroComprobante: string; fecha: string; descTotal: string; modoCostos: string; pagoTipo: 'caja' | 'cuenta_corriente'; cajaId: string; nota: string;
+    categoria: string; comprobante: string; nroComprobante: string; fecha: string; descTotal: string; modoDesc: 'pct' | 'total'; totalFinal: string; modoCostos: string; pagoTipo: 'caja' | 'cuenta_corriente'; cajaId: string; nota: string;
     renglones: { productoId: string | null; descripcion: string; cantidad: string; costo: string; descuentoPct: string; iva: number }[];
   };
 }
@@ -388,7 +400,7 @@ export async function datosParaEditarCompra(s: SesionActiva, compraId: string): 
   exigir(s, 'compras');
   if (!UUID.test(compraId)) return null;
   return conTenant(s.tenantId, async (c) => {
-    const v = await c.query(`SELECT c.*, c.descuento_pct::text AS dpct_t FROM compras c WHERE c.id = $1 AND c.estado = 'cerrada'`, [compraId]);
+    const v = await c.query(`SELECT c.*, c.descuento_pct::text AS dpct_t, c.total::text AS total_t FROM compras c WHERE c.id = $1 AND c.estado = 'cerrada'`, [compraId]);
     const f = v.rows[0];
     if (!f) return null;
     const rg = await c.query(`SELECT producto_id, descripcion, cantidad::text, costo::text, descuento_pct::text, iva::text FROM compra_renglones WHERE compra_id = $1 ORDER BY orden`, [compraId]);
@@ -400,7 +412,10 @@ export async function datosParaEditarCompra(s: SesionActiva, compraId: string): 
       numero: f.numero,
       proveedor: { id: x.id, nombre: x.nombre, saldo: x.saldo },
       datos: {
-        categoria: f.categoria, comprobante: f.comprobante, nroComprobante: f.nro_comprobante ?? '', fecha: ARG(f.fecha), descTotal: String(Number(f.dpct_t)), modoCostos: f.modo_costos,
+        categoria: f.categoria, comprobante: f.comprobante, nroComprobante: f.nro_comprobante ?? '', fecha: ARG(f.fecha),
+        // Con recargo (D-091) se edita por total final; si no, por el porcentaje guardado.
+        ...(Number(f.dpct_t) < 0 ? { modoDesc: 'total' as const, descTotal: '0', totalFinal: f.total_t } : { modoDesc: 'pct' as const, descTotal: String(Number(f.dpct_t)), totalFinal: '' }),
+        modoCostos: f.modo_costos,
         pagoTipo: f.en_cuenta_corriente ? 'cuenta_corriente' : 'caja', cajaId: f.caja_id ?? '', nota: f.nota ?? '',
         renglones: rg.rows.map((r) => ({ productoId: r.producto_id, descripcion: r.descripcion, cantidad: r.cantidad, costo: r.costo, descuentoPct: String(Number(r.descuento_pct)), iva: Number(r.iva) })),
       },

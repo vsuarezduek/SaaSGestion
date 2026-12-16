@@ -371,6 +371,7 @@ export const esquemaCompra = z.object({
   nroComprobante: textoOpcional(30),
   fecha: fechaArgentina,
   descuentoTotalPct: pct('El descuento'),
+  totalFinal: importeNoNegativo('El total final').nullable().default(null), // si viene, manda sobre el porcentaje (D-089)
   modoCostos: z.enum(MODOS_COSTOS),
   nota: textoOpcional(500),
   renglones: z
@@ -401,6 +402,8 @@ export const esquemaBorradorCompra = z.object({
   nroComprobante: corto(30),
   fecha: corto(30),
   descTotal: corto(20),
+  modoDesc: z.enum(['pct', 'total']).optional(),
+  totalFinal: corto(20).optional(),
   modoCostos: corto(30),
   pagoTipo: z.enum(['caja', 'cuenta_corriente']),
   cajaId: corto(40),

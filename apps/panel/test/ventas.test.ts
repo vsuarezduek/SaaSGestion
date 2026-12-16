@@ -329,12 +329,20 @@ test('descuento por total final: la venta cierra en ese total y guarda el descue
   // Con total final el porcentaje que se mande se ignora.
   const r2 = await venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '1')], descuentoTotalPct: 50, totalFinal: '900' });
   assert.equal(r2.total, '900.00');
-  // Total 0 = todo descontado; superar el subtotal se rechaza.
+  // Total 0 = todo descontado.
   const cajaAntes = await saldoCaja(A, efectivo);
   assert.equal((await venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '1')], totalFinal: '0' })).total, '0.00');
   assert.equal(await saldoCaja(A, efectivo), cajaAntes); // sin cobro, la caja no se mueve
-  await assert.rejects(venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '1')], totalFinal: '1000.01' }), ErrorDeUsuario);
   await assert.rejects(venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '1')], totalFinal: '-5' }), ErrorDeUsuario);
+  // Recargo (D-091): un total final mayor se guarda como descuento negativo y la caja cobra ese total.
+  const antesRec = await saldoCaja(A, efectivo);
+  const rec = await venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '1')], totalFinal: '1100' });
+  assert.equal(rec.total, '1100.00');
+  const vr = await obtenerVenta(A, rec.id);
+  assert.equal(vr?.descuentoTotal, '-100.00');
+  assert.equal(vr?.descuentoPct, '-10.00');
+  assert.equal(Number(await saldoCaja(A, efectivo)), Number(antesRec) + 1100);
+  await assert.rejects(venta(A, { clienteId: consumidor, renglones: [renglon(cafe, '1')], totalFinal: '20000' }), ErrorDeUsuario);   // más de 999 %
 });
 
 test('descuento por total final reparte el IVA de una factura sobre el total que se cobra', async () => {
