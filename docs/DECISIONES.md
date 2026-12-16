@@ -711,4 +711,4 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - En la venta y en la compra, un total final mayor que el subtotal es un **recargo**: se reparte entre los renglones igual que el descuento (sumando) y la venta o compra cierra exacto en ese total. Se guarda como descuento negativo y su porcentaje equivalente; máximo 999 %.
 - Los comprobantes, la ficha y el mail muestran «Recargo: +$ X». Una venta o compra con recargo se edita por total final. La nota de crédito parcial aplica el mismo porcentaje (negativo).
 - Tests en `packages/dominio/test/dominio.test.ts`, `compraTotalFinal.test.ts`, `apps/panel/test/ventas.test.ts` y `compras.test.ts`.
-- **Producción:** 0044 y 0045 se aplican a mano antes del deploy (SQL en `lote-correcciones/aplicar-0044-0045/`).
+- **Producción:** 0044 y 0045 se aplican a mano antes del deploy (SQL en `lote-correcciones/aplicar-0044-0045/`). Aplicadas en Neon main el 16/12.
