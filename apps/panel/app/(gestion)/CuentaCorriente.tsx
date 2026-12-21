@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { boton, botonSecundario, campo, error as estiloError, etiqueta, tarjeta } from '../../lib/estilos.ts';
 import { movimientoAccion, revertirAccion } from './personas.ts';
@@ -7,6 +8,7 @@ import { registrarDevolucionAccion } from './devoluciones/acciones.ts';
 import { registrarReciboAccion } from './recibos/acciones.ts';
 import { registrarOrdenPagoAccion } from './ordenes-pago/acciones.ts';
 import AnularVenta from './ventas/[id]/AnularVenta.tsx';
+import Emergente from './Emergente.tsx';
 
 export interface Fila {
   id: string; fecha: string; tipo: string; importe: string; importeCrudo: string; concepto: string; revertido: boolean; usuario: string;
@@ -43,6 +45,11 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
   const [clave, setClave] = useState(() => crypto.randomUUID());
   const [msg, setMsg] = useState<string | null>(null);
   const [pend, iniciar] = useTransition();
+  const router = useRouter();
+  const ruta = usePathname();
+  const query = useSearchParams();
+  // Los botones de la ficha abren el emergente con ?abrir=…; al cerrarlo se saca de la dirección para poder volver a abrirlo.
+  const limpiarUrl = () => { if (query.get('abrir')) router.replace(ruta, { scroll: false }); };
   const celda = { padding: '6px 8px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
   const enviar = () =>
     iniciar(async () => {
@@ -68,6 +75,7 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
       if (r.error) { setMsg(r.error); return; }
       setClave(crypto.randomUUID());
       setRec({ ...rec, abierto: false, importe: '', nota: '', ventaId: null });
+      limpiarUrl();
     });
   const medioDev = medios?.find((m) => m.id === dev.medioId);
   const devolver = () =>
@@ -77,6 +85,7 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
       if (r.error) { setMsg(r.error); return; }
       setClaveDev(crypto.randomUUID());
       setDev({ ...dev, abierto: false, importe: '', nota: '' });
+      limpiarUrl();
     });
   const abrirOrden = (fila?: Fila) => {
     setAbierta(true);
@@ -89,6 +98,7 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
       if (r.error) { setMsg(r.error); return; }
       setClaveOrd(crypto.randomUUID());
       setOrd({ ...ord, abierto: false, importe: '', nota: '', compraId: null });
+      limpiarUrl();
     });
   const conOrdenes = tipo === 'proveedor' && puedeOperar && !!cajasPago && cajasPago.length > 0;
   const conRecibos = tipo === 'cliente' && puedeOperar && !!medios && medios.length > 0;
@@ -99,14 +109,8 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
       </button>
       {tipo === 'cliente' && puedeOperar && medios && medios.length === 0 && <p style={{ fontSize: 12, color: '#5c6d66' }}>Para registrar un recibo hace falta una caja abierta con un medio de pago habilitado.</p>}
       {tipo === 'proveedor' && puedeOperar && cajasPago && cajasPago.length === 0 && <p style={{ fontSize: 12, color: '#5c6d66' }}>Para registrar una orden de pago hace falta una caja abierta.</p>}
-      {conOrdenes && !ord.abierto && (
-        <div style={{ marginTop: 8 }}>
-          <button type="button" style={boton} onClick={() => abrirOrden()}>+ Agregar orden de pago</button>
-        </div>
-      )}
       {conOrdenes && ord.abierto && (
-        <div style={{ marginTop: 10, padding: 12, background: '#f0f8f5', borderRadius: 8 }}>
-          <b>Orden de pago</b>
+        <Emergente titulo="Orden de pago" onCerrar={() => { setOrd({ ...ord, abierto: false }); limpiarUrl(); }}>
           {msg && <div style={estiloError}>{msg}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
             <label style={{ ...etiqueta, flex: '1 1 120px', marginBottom: 0 }}>Importe
@@ -123,18 +127,11 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
           </div>
           <p style={{ fontSize: 12, color: '#5c6d66' }}>Sale de la caja elegida (más el impuesto por transacción de esa caja, si tiene) y baja lo que se le debe al proveedor. Puede ser un pago parcial.</p>
           <button type="button" style={boton} disabled={pend} onClick={pagar}>{pend ? 'Registrando…' : 'Registrar orden de pago'}</button>{' '}
-          <button type="button" style={botonSecundario} disabled={pend} onClick={() => setOrd({ ...ord, abierto: false })}>Cancelar</button>
-        </div>
-      )}
-      {conRecibos && !rec.abierto && !dev.abierto && (
-        <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" style={boton} onClick={() => abrirRecibo()}>+ Agregar recibo de pago</button>
-          {saldoAFavor && <button type="button" style={botonSecundario} onClick={() => { setAbierta(true); setDev({ ...dev, abierto: true, importe: saldoAFavor }); }}>Devolver pago (saldo a favor)</button>}
-        </div>
+          <button type="button" style={botonSecundario} disabled={pend} onClick={() => { setOrd({ ...ord, abierto: false }); limpiarUrl(); }}>Cancelar</button>
+        </Emergente>
       )}
       {conRecibos && dev.abierto && saldoAFavor && (
-        <div style={{ marginTop: 10, padding: 12, background: '#fff8ec', borderRadius: 8 }}>
-          <b>Devolución de pago</b>
+        <Emergente titulo="Devolución de pago" onCerrar={() => { setDev({ ...dev, abierto: false }); limpiarUrl(); }}>
           {msg && <div style={estiloError}>{msg}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
             <label style={{ ...etiqueta, flex: '1 1 120px', marginBottom: 0 }}>Importe a devolver
@@ -156,12 +153,11 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
           </div>
           <p style={{ fontSize: 12, color: '#5c6d66' }}>Sale de la caja elegida y baja el saldo a favor del cliente. Como máximo se puede devolver ${saldoAFavor}.</p>
           <button type="button" style={boton} disabled={pend} onClick={devolver}>{pend ? 'Registrando…' : 'Registrar devolución'}</button>{' '}
-          <button type="button" style={botonSecundario} disabled={pend} onClick={() => setDev({ ...dev, abierto: false })}>Cancelar</button>
-        </div>
+          <button type="button" style={botonSecundario} disabled={pend} onClick={() => { setDev({ ...dev, abierto: false }); limpiarUrl(); }}>Cancelar</button>
+        </Emergente>
       )}
       {conRecibos && rec.abierto && (
-        <div style={{ marginTop: 10, padding: 12, background: '#f0f8f5', borderRadius: 8 }}>
-          <b>Recibo de pago</b>
+        <Emergente titulo={rec.ventaId ? `Recibo de pago · ${rec.nota.replace(/^Recibo s\/ /, '')}` : 'Recibo de pago'} onCerrar={() => { setRec({ ...rec, abierto: false, ventaId: null }); limpiarUrl(); }}>
           {msg && <div style={estiloError}>{msg}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
             <label style={{ ...etiqueta, flex: '1 1 120px', marginBottom: 0 }}>Importe
@@ -183,8 +179,8 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
           </div>
           <p style={{ fontSize: 12, color: '#5c6d66' }}>Se suma a la caja elegida y baja el saldo del cliente. Puede ser un pago parcial.</p>
           <button type="button" style={boton} disabled={pend} onClick={cobrar}>{pend ? 'Registrando…' : 'Registrar recibo'}</button>{' '}
-          <button type="button" style={botonSecundario} disabled={pend} onClick={() => setRec({ ...rec, abierto: false })}>Cancelar</button>
-        </div>
+          <button type="button" style={botonSecundario} disabled={pend} onClick={() => { setRec({ ...rec, abierto: false, ventaId: null }); limpiarUrl(); }}>Cancelar</button>
+        </Emergente>
       )}
       {abierta && (
         <div style={{ marginTop: 10 }}>

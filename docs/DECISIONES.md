@@ -730,3 +730,17 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Ficha del cliente:** cartel «Mercadería pendiente de retirar: $ X» (lo acreditado menos lo devuelto, tope el saldo a favor) con el botón «Retira mercadería», que abre la venta ya en cuenta corriente. La venta muestra el saldo a favor y cuánto queda después. En el historial, el movimiento se ve como «Crédito a retirar» con su comprobante.
 - Tests en `apps/panel/test/creditoARetirar.test.ts`.
 - **Producción:** 0046 se aplica a mano antes del deploy (SQL en `lote-correcciones/aplicar-0046/`).
+
+## D-094 · Recibo, devolución y orden de pago en emergente (21/12)
+- **Estado:** Aceptada (pedido del dueño del 19/12). v1.5. Sin migraciones.
+- El recibo de pago del cliente, la devolución de pago y la orden de pago al proveedor se cargan en una ventana emergente (`Emergente`), no dentro del historial de la ficha. Se abren con los botones de arriba de la ficha («+ Recibo de pago», «+ Devolución de pago», «+ Orden de pago») o desde un renglón del historial («Agregar recibo de pago» de una venta, «Agregar orden de pago» de una compra), que deja el importe y la imputación cargados.
+- Se sacan los botones repetidos que había dentro del historial. Al cerrar el emergente se limpia `?abrir=` de la dirección para poder volver a abrirlo.
+
+## D-095 · Caja por defecto de cada medio de pago (21/12)
+- **Estado:** Aceptada (pedido del dueño del 19/12). v1.5. Sin migraciones: `medio_pago_cajas.orden` ya guardaba el orden y la primera caja era la que se proponía.
+- En Ajustes → Medios de pago, cada medio tiene «Caja por defecto» entre las cajas habilitadas. Se guarda poniéndola primera; la venta, la nota de crédito, el recibo y la devolución la proponen al elegir ese medio (si está cerrada, la siguiente abierta).
+- Test en `apps/panel/test/medioCajaDefecto.test.ts`.
+
+## D-096 · Número de versión (21/12)
+- **Estado:** Aceptada (pedido del dueño del 19/12). Esquema y lista en `docs/VERSIONES.md`.
+- **SaaS Gestión vMAYOR.MENOR.ARREGLO**: cada lote publicado sube el del medio y un arreglo urgente el último; v1.0 fue el corte de Mística (11/12). La versión vive en `MARCA.version` y se ve al pie de cada pantalla. Esta publicación es la **v1.5**.

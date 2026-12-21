@@ -56,7 +56,7 @@ export default async function FichaProveedor({ params, searchParams }: { params:
       >
         {p.activo && <Link href={`/compras/nueva?proveedor=${p.id}`} style={{ ...boton, ...igual }}>+ Compra</Link>}
         {p.activo && <Link href={`/compras/nota-de-credito/nueva?proveedor=${p.id}`} style={enlace}>+ Nota de crédito</Link>}
-        {cajasPago.length > 0 && <Link href={`/proveedores/${p.id}?abrir=orden#cc`} style={enlace}>+ Orden de pago</Link>}
+        {cajasPago.length > 0 && <Link href={`/proveedores/${p.id}?abrir=orden`} style={enlace}>+ Orden de pago</Link>}
         {p.activo && <Link href={`/compras/nueva?proveedor=${p.id}&faltantes=proveedor`} style={enlace}>Cargar compra de faltantes</Link>}
       </FichaPersona>
       {comprasAbiertas.length > 0 && (

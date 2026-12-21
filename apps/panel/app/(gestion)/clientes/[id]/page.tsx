@@ -69,8 +69,8 @@ export default async function FichaCliente({ params, searchParams }: { params: P
       >
         {c.activo && <Link href={`/ventas/nueva?cliente=${c.id}`} style={{ ...boton, ...igual }}>+ Venta</Link>}
         {c.activo && <Link href={`/ventas/nota-de-credito/nueva?cliente=${c.id}`} style={enlace}>+ Nota de crédito</Link>}
-        {puedeOperar && medios.length > 0 && <Link href={`/clientes/${c.id}?abrir=recibo#cc`} style={enlace}>+ Recibo de pago</Link>}
-        {puedeOperar && medios.length > 0 && saldoAFavor && <Link href={`/clientes/${c.id}?abrir=devolucion#cc`} style={enlace}>+ Devolución de pago</Link>}
+        {puedeOperar && medios.length > 0 && <Link href={`/clientes/${c.id}?abrir=recibo`} style={enlace}>+ Recibo de pago</Link>}
+        {puedeOperar && medios.length > 0 && saldoAFavor && <Link href={`/clientes/${c.id}?abrir=devolucion`} style={enlace}>+ Devolución de pago</Link>}
       </FichaPersona>
       <ListaPedidos pedidos={pedidos} sinCliente />
       {ventasAbiertas.length > 0 && (

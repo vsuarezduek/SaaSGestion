@@ -177,6 +177,9 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | Estadísticas por tema con comparación contra el período anterior, ABC, sin movimiento y clientes que dejaron de comprar | ✅ | D-090 |
 | Recargo (total final mayor que el subtotal) en ventas y compras | ✅ | D-091. Migración 0045 |
 | **Historial completo del cliente**: ventas cobradas en caja junto con la cuenta corriente, saldo de cada momento, y desde cada venta ver, editar, anular, comprobante y recibo | ✅ | D-092 |
+| Recibo, devolución y orden de pago en **emergente** | ✅ | D-094 |
+| **Caja por defecto** de cada medio de pago | ✅ | D-095 |
+| Número de **versión** al pie | ✅ | D-096 |
 | **Crédito por mercadería a retirar**: se factura y cobra por adelantado, queda saldo a favor; el retiro se deja en cuenta corriente y lo descuenta. Cartel en la ficha del cliente | ✅ | D-093. Migración 0046 |
 | Cliente con **«Permite revendedor»**; en la venta, el revendedor es un botón y solo para esos clientes | ✅ | D-075. Migración 0041 |
 | **Pedidos de clientes en el Inicio, ordenados por prioridad** (▲▼); «Guardar como pedido» lleva al Inicio | ✅ | D-076. Migración 0042 |

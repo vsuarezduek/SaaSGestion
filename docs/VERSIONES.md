@@ -1,0 +1,18 @@
+# Versiones de SaaS Gestión
+
+Formato **SaaS Gestión vMAYOR.MENOR.ARREGLO** (D-096). La versión publicada está en `apps/panel/lib/marca.ts` (`MARCA.version`) y se ve al pie de cada pantalla.
+
+- **v1.0**: puesta en marcha de Mística en producción (corte del 11/12/2026).
+- Cada **lote** de correcciones publicado sube el número del medio: v1.1, v1.2…
+- Un **arreglo urgente** entre lotes sube el último número: v1.5.1, v1.5.2…
+- El número de adelante (v2.0) se reserva para un salto grande, por ejemplo abrir el sistema a otros comercios.
+- Al publicar un lote: subir `MARCA.version`, agregar la fila de abajo y anotar las migraciones que hay que aplicar en producción.
+
+| Versión | Fecha | Qué trajo | PR | Migraciones |
+|---|---|---|---|---|
+| v1.0 | 11/12/2026 | Mística en producción con los datos del prototipo | #74 | — |
+| v1.1 | 11/12/2026 | Cajas, ajustes de cajas y categoría de clientes | #75 | — |
+| v1.2 | 14/12/2026 | Producción de Primal, IVA como costo, pedidos, producción y venta | #76, #77 | 0040–0043 |
+| v1.3 | 15/12/2026 | Factura B con costo final, stock en «Editar», IVA solo en la factura, elaboración en emergente | #79–#81 | — |
+| v1.4 | 16/12/2026 | Estadísticas por tema, recargo, descuento por total en compras, ajustes del Inicio | #82 | 0044, 0045 |
+| v1.5 | 21/12/2026 | Historial completo del cliente, crédito por mercadería a retirar, recibos y órdenes de pago en emergente, caja por defecto por medio de pago, número de versión al pie | #84, #85, este | 0046 |
