@@ -362,6 +362,61 @@ export async function movimientosDe(s: SesionActiva, t: Titular, limite = 50): P
   });
 }
 
+/** Un renglón del historial del cliente: un movimiento de su cuenta corriente o una venta (o nota de crédito) cobrada en caja. */
+export interface OperacionCliente extends Movimiento {
+  /** Número de la venta o nota de crédito de la operación, si la hay. */
+  ventaNumero: number | null;
+  /** La operación es una nota de crédito (por la cuenta corriente o devuelta en caja). */
+  esNota: boolean;
+  /** Ventas cobradas en caja: con qué medio (o medios) se cobró. */
+  cobro: string | null;
+}
+
+/**
+ * Historial completo del cliente (D-092): los movimientos de la cuenta corriente y, además, las ventas y notas de crédito
+ * que se cobraron o devolvieron en caja (no tocan la cuenta corriente, por eso antes no aparecían). Cada renglón lleva el
+ * saldo de la cuenta corriente en ese momento: para un movimiento, el que quedó después de él; para una venta en caja,
+ * el que tenía el cliente cuando se cargó. Lo más nuevo primero.
+ */
+export async function historialCliente(s: SesionActiva, clienteId: string, limite = 200): Promise<OperacionCliente[]> {
+  exigir(s, 'clientes');
+  if (!UUID.test(clienteId)) return [];
+  return conTenant(s.tenantId, async (c) => {
+    const r = await c.query(
+      `WITH cc AS (
+         SELECT m.id, m.tipo, m.importe, m.concepto, m.revierte_id, m.creado_en, m.usuario_id, m.venta_id, m.recibo_id, m.devolucion_id,
+                sum(m.importe) OVER (ORDER BY m.id) AS saldo
+           FROM cuenta_corriente_movimientos m WHERE m.cliente_id = $1
+       )
+       SELECT * FROM (
+         SELECT cc.id::text AS id_t, cc.id AS orden, cc.tipo, cc.importe::text, cc.concepto, cc.revierte_id::text, cc.creado_en, u.nombre AS usuario,
+                cc.saldo::numeric(14,2)::text AS saldo, cc.venta_id, cc.recibo_id, cc.devolucion_id,
+                EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cc.id) AS revertido,
+                v.numero, v.comprobante = 'nota_credito' AS es_nota, NULL::text AS cobro
+           FROM cc LEFT JOIN usuarios u ON u.id = cc.usuario_id LEFT JOIN ventas v ON v.id = cc.venta_id
+         UNION ALL
+         SELECT 'v' || v.id::text, 0, CASE WHEN v.comprobante = 'nota_credito' THEN 'nota_credito_caja' ELSE 'venta_caja' END,
+                (CASE WHEN v.comprobante = 'nota_credito' THEN -v.total ELSE v.total END)::text,
+                CASE WHEN v.comprobante = 'nota_credito' THEN 'Nota de crédito N° ' ELSE 'Venta N° ' END || v.numero, NULL, v.creado_en, u.nombre,
+                (SELECT COALESCE(sum(cc.importe), 0) FROM cc WHERE cc.creado_en <= v.creado_en)::numeric(14,2)::text,
+                v.id, NULL, NULL, v.estado = 'anulada', v.numero, v.comprobante = 'nota_credito',
+                COALESCE((SELECT string_agg(mp.nombre, ' + ' ORDER BY p.orden) FROM venta_pagos p JOIN medios_pago mp ON mp.id = p.medio_pago_id WHERE p.venta_id = v.id),
+                         (SELECT mp.nombre FROM medios_pago mp WHERE mp.id = v.medio_pago_id))
+           FROM ventas v LEFT JOIN usuarios u ON u.id = v.usuario_id
+          WHERE v.cliente_id = $1 AND v.estado IN ('cerrada', 'anulada')
+            AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.venta_id = v.id AND x.cliente_id = v.cliente_id)
+       ) t
+       ORDER BY creado_en DESC, orden DESC LIMIT ${Math.min(Math.max(limite, 1), 1000)}`,
+      [clienteId],
+    );
+    return r.rows.map((f) => ({
+      id: f.id_t, tipo: f.tipo, importe: f.importe, concepto: f.concepto, revierteId: f.revierte_id, revertido: f.revertido, creadoEn: f.creado_en, usuario: f.usuario, saldo: f.saldo,
+      ventaId: f.venta_id, reciboId: f.recibo_id, devolucionId: f.devolucion_id, compraId: null, ordenPagoId: null, notaCreditoCompraId: null,
+      ventaNumero: f.numero ?? null, esNota: f.es_nota === true, cobro: f.cobro ?? null,
+    }));
+  });
+}
+
 async function insertarMovimiento(c: PoolClient, s: SesionActiva, t: Titular, tipo: string, importe: string, concepto: string | null, revierteId: string | null): Promise<string> {
   const cliente = 'cliente' in t ? t.cliente : null;
   const proveedor = 'proveedor' in t ? t.proveedor : null;

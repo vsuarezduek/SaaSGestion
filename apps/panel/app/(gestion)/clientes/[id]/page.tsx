@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { listarCajas } from '../../../../lib/cajas.ts';
 import { listasDePrecios } from '../../../../lib/catalogo.ts';
 import { perfilDe } from '../../../../lib/informes.ts';
-import { listarCategorias, movimientosDe, obtenerCliente } from '../../../../lib/personas.ts';
+import { historialCliente, listarCategorias, obtenerCliente } from '../../../../lib/personas.ts';
 import { listarMediosDePago } from '../../../../lib/ventas.ts';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import { aCentavos, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
@@ -27,13 +27,13 @@ const enlace = { ...botonSecundario, ...igual };
 
 /**
  * Ficha del cliente en el orden del perfil del prototipo: datos (lectura, «Editar» en el lugar) con los botones,
- * pedidos, ventas abiertas, tarjetas de totales, historial de la cuenta corriente y top 5 productos.
+ * pedidos, ventas abiertas, tarjetas de totales, historial completo (cuenta corriente y ventas cobradas en caja, D-092) y top 5 productos.
  */
 export default async function FichaCliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ abrir?: string }> }) {
   const { id } = await params;
   const { abrir } = await searchParams;
   const s = await sesionObligatoria();
-  const [c, cats, movs, mediosTodos, cajas, pedidos, ventasAbiertas, perfil, listas] = await Promise.all([obtenerCliente(s, id), listarCategorias(s), movimientosDe(s, { cliente: id }), listarMediosDePago(s), listarCajas(s), listarPedidos(s, id), listarAbiertasDeCliente(s, id), perfilDe(s, 'cliente', id), listasDePrecios(s)]);
+  const [c, cats, movs, mediosTodos, cajas, pedidos, ventasAbiertas, perfil, listas] = await Promise.all([obtenerCliente(s, id), listarCategorias(s), historialCliente(s, id), listarMediosDePago(s), listarCajas(s), listarPedidos(s, id), listarAbiertasDeCliente(s, id), perfilDe(s, 'cliente', id), listasDePrecios(s)]);
   const comentarios = await listarComentarios(s, 'cliente', id);
   if (!c || !perfil) notFound();
   // Solo medios activos con al menos una caja abierta que esta persona pueda ver.
@@ -91,7 +91,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         key={abrir ?? ''}
         tipo="cliente" id={c.id} saldo={formatearPesos(saldo)} saldoAFavor={saldoAFavor} puedeOperar={puedeOperar} medios={medios}
         abrir={abrir === 'recibo' || abrir === 'devolucion' ? abrir : null}
-        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, importe: formatearPesos(aCentavos(m.importe)), importeCrudo: m.importe.replace('-', ''), concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '', saldo: formatearPesos(aCentavos(m.saldo)), ventaId: m.ventaId, reciboId: m.reciboId, devolucionId: m.devolucionId, compraId: null, ordenPagoId: null }))}
+        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, importe: formatearPesos(aCentavos(m.importe)), importeCrudo: m.importe.replace('-', ''), concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '', saldo: formatearPesos(aCentavos(m.saldo)), ventaId: m.ventaId, reciboId: m.reciboId, devolucionId: m.devolucionId, compraId: null, ordenPagoId: null, ventaNumero: m.ventaNumero, esNota: m.esNota, cobro: m.cobro }))}
       />
       <Comentarios tipo="cliente" personaId={id} filas={comentarios.map((k) => ({ id: k.id, texto: k.texto, usuario: k.usuario ?? '', fecha: fechaHora(k.creadoEn), editado: k.editadoEn ? `${fechaHora(k.editadoEn)}${k.editadoPor ? ` por ${k.editadoPor}` : ''}` : null }))} />
       <TopProductos tipo="cliente" p={perfil} />
