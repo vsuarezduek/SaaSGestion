@@ -52,15 +52,15 @@ export async function informeVentas(s: SesionActiva, periodo: Periodo): Promise<
       `SELECT v.id, v.numero, v.fecha, cl.nombre AS cliente, v.comprobante = 'nota_credito' AS nota, v.total::text, v.descuento_total::text AS descuento, v.comision::text,
               v.en_cuenta_corriente AS cc, u.nombre AS usuario
          FROM ventas v JOIN clientes cl ON cl.id = v.cliente_id LEFT JOIN usuarios u ON u.id = v.usuario_id
-        WHERE v.estado = 'cerrada' AND ${enPeriodo('v.fecha')} ORDER BY v.numero`, p);
+        WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND ${enPeriodo('v.fecha')} ORDER BY v.numero`, p);
     const base = new Map<string, Base>(v.rows.map((x) => [x.id, { id: x.id, numero: x.numero, fecha: x.fecha, quien: x.cliente, esNota: x.nota, total: (x.nota ? -1 : 1) * aCentavos(x.total) }]));
     const sg = (id: string) => (base.get(id)!.esNota ? -1 : 1);
     const pg = await c.query<{ venta_id: string; medio: string; caja: string; importe: string }>(
       `SELECT p.venta_id, mp.nombre AS medio, k.nombre AS caja, p.importe::text FROM venta_pagos p JOIN ventas v ON v.id = p.venta_id
-         JOIN medios_pago mp ON mp.id = p.medio_pago_id JOIN cajas k ON k.id = p.caja_id WHERE v.estado = 'cerrada' AND ${enPeriodo('v.fecha')}`, p);
+         JOIN medios_pago mp ON mp.id = p.medio_pago_id JOIN cajas k ON k.id = p.caja_id WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND ${enPeriodo('v.fecha')}`, p);
     const rg = await c.query<{ venta_id: string; producto: string; tipo: string | null; total: string }>(
       `SELECT r.venta_id, COALESCE(pr.nombre, r.descripcion) AS producto, pr.tipo, r.total::text FROM venta_renglones r JOIN ventas v ON v.id = r.venta_id
-         LEFT JOIN productos pr ON pr.id = r.producto_id WHERE v.estado = 'cerrada' AND ${enPeriodo('v.fecha')}`, p);
+         LEFT JOIN productos pr ON pr.id = r.producto_id WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND ${enPeriodo('v.fecha')}`, p);
 
     const ventas = v.rows.filter((x) => !x.nota);
     const total = [...base.values()].reduce((a, b) => a + b.total, 0);

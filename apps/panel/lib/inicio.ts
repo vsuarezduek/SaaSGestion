@@ -19,7 +19,7 @@ export async function resumenDeHoy(s: SesionActiva): Promise<ResumenDeHoy> {
       const r = await c.query<{ t: string; n: string }>(
         `SELECT COALESCE(sum(v.total * (CASE WHEN v.comprobante = 'nota_credito' THEN -1 ELSE 1 END)), 0) * 100 AS t,
                 count(*) FILTER (WHERE v.comprobante <> 'nota_credito') AS n
-           FROM ventas v WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($1::date + 1)::timestamp AT TIME ZONE '${TZ}')`, [hoy]);
+           FROM ventas v WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($1::date + 1)::timestamp AT TIME ZONE '${TZ}')`, [hoy]);
       ventas = Math.round(Number(r.rows[0]!.t)); operaciones = Number(r.rows[0]!.n);
     }
     // El último ingreso es el actual; el anterior es el que sigue.
