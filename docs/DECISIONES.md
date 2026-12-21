@@ -712,3 +712,10 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - Los comprobantes, la ficha y el mail muestran «Recargo: +$ X». Una venta o compra con recargo se edita por total final. La nota de crédito parcial aplica el mismo porcentaje (negativo).
 - Tests en `packages/dominio/test/dominio.test.ts`, `compraTotalFinal.test.ts`, `apps/panel/test/ventas.test.ts` y `compras.test.ts`.
 - **Producción:** 0044 y 0045 se aplican a mano antes del deploy (SQL en `lote-correcciones/aplicar-0044-0045/`). Aplicadas en Neon main el 16/12.
+
+## D-092 · Historial completo del cliente (21/12)
+- **Estado:** Aceptada (pedido del dueño: «quiero que me muestres todo en el historial… y cómo estaba el saldo en ese momento»). Adelanto de la v1.5. Sin migraciones.
+- El historial de la ficha del cliente solo listaba la cuenta corriente, así que una venta cobrada en el momento no aparecía. Ahora `historialCliente` suma a los movimientos de la cuenta corriente las ventas y notas de crédito cobradas o devueltas en caja (las que no tienen movimiento de cuenta corriente), anuladas incluidas y marcadas.
+- **Saldo de cada renglón:** para un movimiento, el que quedó después de él (como antes); para una venta en caja, el que tenía el cliente cuando se cargó. La venta en caja no cambia el saldo: su importe se ve en gris. Se ordena por el momento en que se registró; lo más nuevo primero, hasta 200 renglones.
+- **Acciones desde cada venta:** ver, editar, comprobante / PDF, anular (pide motivo y genera los movimientos inversos, como siempre) y, si es en cuenta corriente, agregar un recibo imputado a esa venta. El servidor sigue validando cada acción.
+- Test en `apps/panel/test/historialCliente.test.ts`.
