@@ -9,6 +9,7 @@ export default function PieMarca() {
       <a href={MARCA.web} style={{ ...enlace, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         <Logo tamano={16} simple id="logo-pie-marca" /> {MARCA.nombre}
       </a>
+      <span>v{MARCA.version}</span>
       <span aria-hidden="true">·</span>
       <span>
         ¿Consultas? <a href={`mailto:${MARCA.contacto}`} style={{ ...enlace, textDecoration: 'underline' }}>{MARCA.contacto}</a>

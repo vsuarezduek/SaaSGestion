@@ -39,6 +39,14 @@ function Editor({ inicial, cajas }: { inicial: Medio; cajas: { id: string; nombr
         ))}
         {cajas.length === 0 && <i>Primero creá las cajas.</i>}
       </div>
+      {d.cajaIds.length > 0 && (
+        <label style={{ ...etiqueta, flex: '1 1 180px', marginBottom: 0 }}>Caja por defecto
+          {/* La primera caja del medio es la que se propone al cobrar o pagar con él (D-095). */}
+          <select style={campo} value={d.cajaIds[0]} onChange={(e) => setD({ ...d, cajaIds: [e.target.value, ...d.cajaIds.filter((x) => x !== e.target.value)] })}>
+            {d.cajaIds.map((id) => <option key={id} value={id}>{cajas.find((c) => c.id === id)?.nombre ?? '—'}</option>)}
+          </select>
+        </label>
+      )}
       </Campos>
       {editando ? <>
         <button type="button" style={boton} disabled={pend} onClick={guardar}>{d.id ? 'Guardar' : 'Agregar'}</button>

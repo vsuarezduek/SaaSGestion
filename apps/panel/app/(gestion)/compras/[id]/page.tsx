@@ -75,7 +75,7 @@ export default async function Compra({ params }: { params: Promise<{ id: string 
           ))}
           {c.ordenesPago.length === 0 && <div style={{ fontSize: 13, color: '#5c6d66' }}>Todavía no hay órdenes de pago imputadas a esta compra. Se cargan desde la cuenta corriente del proveedor («Agregar orden de pago»).</div>}
           {c.pendienteDePago !== null && aCentavos(c.pendienteDePago) > 0 && c.estado === 'cerrada' && (
-            <Link href={`/proveedores/${c.proveedorId}?abrir=orden#cc`} style={{ color: '#1c9764', fontSize: 13 }}>Pagar desde la cuenta corriente</Link>
+            <Link href={`/proveedores/${c.proveedorId}?abrir=orden`} style={{ color: '#1c9764', fontSize: 13 }}>Pagar desde la cuenta corriente</Link>
           )}
         </div>
       )}
