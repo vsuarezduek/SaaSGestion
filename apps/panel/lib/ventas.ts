@@ -201,9 +201,11 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
       if (ab.rows[0].estado !== 'abierta') throw new ErrorDeUsuario('Esa venta abierta ya fue cerrada o descartada por otra persona');
     }
 
-    const cli = await c.query<{ activo: boolean; es_cf: boolean; cc: boolean | null; permite_revendedor: boolean }>(
-      `SELECT c.activo, c.es_consumidor_final AS es_cf, k.cuenta_corriente AS cc, c.permite_revendedor FROM clientes c
-         LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id WHERE c.id = $1`, [d.clienteId]);
+    // El saldo se calcula sin los movimientos de la venta que se está editando (esa se anula en esta misma transacción).
+    const cli = await c.query<{ activo: boolean; es_cf: boolean; cc: boolean | null; permite_revendedor: boolean; saldo: string }>(
+      `SELECT c.activo, c.es_consumidor_final AS es_cf, k.cuenta_corriente AS cc, c.permite_revendedor,
+              COALESCE((SELECT sum(m.importe) FROM cuenta_corriente_movimientos m WHERE m.cliente_id = c.id AND m.venta_id IS DISTINCT FROM $2::uuid), 0)::numeric(14,2)::text AS saldo
+         FROM clientes c LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id WHERE c.id = $1`, [d.clienteId, d.reemplazaVentaId]);
     if (!cli.rows[0] || !cli.rows[0].activo) throw new ErrorDeUsuario('El cliente no existe o está archivado');
     if (d.listaId) {
       const l = await c.query('SELECT 1 FROM listas_precios WHERE id = $1', [d.listaId]);
@@ -240,8 +242,22 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
     // Forma de cobro: cuenta corriente, o uno o dos pagos (D-046), cada uno con su medio, su caja (abierta) y su comisión.
     type Pago = { medioId: string; caja: Awaited<ReturnType<typeof cajaEn>>; importe: number; comision: number };
     const pagos: Pago[] = [];
+    const aRetirar = d.cobro.tipo === 'caja' && d.cobro.aRetirar;
+    if (aRetirar) {
+      // Crédito por mercadería a retirar (D-093): se cobra ahora y el total queda a favor del cliente; la mercadería sale después.
+      if (cli.rows[0].es_cf) throw new ErrorDeUsuario('El crédito por mercadería a retirar queda en la cuenta del cliente: elegí o creá el cliente (no Consumidor Final)');
+      if (lineas.some((r) => r.productoId)) throw new ErrorDeUsuario('El crédito por mercadería a retirar lleva ítems libres (por ejemplo «Almuerzo»): los productos se cargan en la venta del retiro, que descuenta el stock');
+      if (d.revendedor) throw new ErrorDeUsuario('El crédito por mercadería a retirar no lleva revendedor: cargalo en la venta del retiro');
+      if (calc.total <= 0) throw new ErrorDeUsuario('El crédito por mercadería a retirar tiene que ser mayor a $ 0');
+    }
     if (d.cobro.tipo === 'cuenta_corriente') {
-      if (!cli.rows[0].cc) throw new ErrorDeUsuario('La categoría de este cliente no tiene cuenta corriente habilitada');
+      // Sin cuenta corriente habilitada, igual se puede dejar en cuenta corriente lo que cubre su saldo a favor (el retiro de un crédito, D-093).
+      const aFavor = -aCentavos(cli.rows[0].saldo);
+      if (!cli.rows[0].cc && (cli.rows[0].es_cf || aFavor < calc.total)) {
+        throw new ErrorDeUsuario(aFavor > 0 && !cli.rows[0].es_cf
+          ? `La categoría de este cliente no tiene cuenta corriente habilitada y su saldo a favor (${formatearPesos(aFavor)}) no alcanza para esta venta`
+          : 'La categoría de este cliente no tiene cuenta corriente habilitada');
+      }
     } else {
       const pedidos: { medioPagoId: string; cajaId: string; importe: number }[] = [];
       if (d.cobro.segundo) {
@@ -290,11 +306,11 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
     const vr = await c.query<{ id: string }>(
       `INSERT INTO ventas (tenant_id, numero, estado, clave, cliente_id, comprobante, nro_comprobante, lista_id, fecha, descuento_pct, subtotal, descuento_total,
                            total, iva_incluido, en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id,
-                           revendedor_id, revendedor_pct, revendedor_base, revendedor_acredita)
-       VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, $4, $5, $6, COALESCE($7::timestamptz, now()), $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id`,
+                           revendedor_id, revendedor_pct, revendedor_base, revendedor_acredita, a_retirar)
+       VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, $4, $5, $6, COALESCE($7::timestamptz, now()), $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) RETURNING id`,
       [numero, d.clave, d.clienteId, d.comprobante, d.nroComprobante, d.listaId, d.fecha, descuentoPctGuardado, deCentavos(calc.subtotal), deCentavos(calc.descuentoTotal),
        deCentavos(calc.total), deCentavos(calc.ivaIncluido), d.cobro.tipo === 'cuenta_corriente', pagos[0]?.medioId ?? null, pagos[0]?.caja.id ?? null, deCentavos(comision), d.nota, s.usuarioId,
-       reventa?.id ?? null, reventa?.pct ?? null, reventa?.base ?? null, reventa?.acredita ?? null],
+       reventa?.id ?? null, reventa?.pct ?? null, reventa?.base ?? null, reventa?.acredita ?? null, aRetirar],
     );
     const ventaId = vr.rows[0]!.id;
     if (d.abiertaId) {
@@ -347,6 +363,14 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
         [d.clienteId, deCentavos(calc.total), `Venta N° ${numero}`, s.usuarioId, ventaId],
       );
     }
+    // Lo cobrado queda a favor del cliente hasta que retire la mercadería (D-093): la caja ya lo recibió una sola vez, arriba.
+    if (aRetirar) {
+      await c.query(
+        `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, tipo, importe, concepto, usuario_id, venta_id)
+         VALUES (app.tenant_id(), $1, 'credito_a_retirar', $2, $3, $4, $5)`,
+        [d.clienteId, deCentavos(-calc.total), `Crédito por mercadería a retirar · Venta N° ${numero}`, s.usuarioId, ventaId],
+      );
+    }
 
     // Comisión del revendedor (D-047): si se acredita al vender, o si la venta se cobró en caja, queda acreditada ahora.
     if (reventa) await sincronizarComision(c, s, ventaId, '');
@@ -357,7 +381,7 @@ export async function cerrarVenta(s: SesionActiva, entrada: unknown): Promise<Re
              AND (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = p.id) < 0 ORDER BY lower(p.nombre)`, [ids])
       : { rows: [] as { nombre: string }[] };
 
-    await auditar(c, s.usuarioId, 'cerrar', 'venta', { numero, cliente: d.clienteId, total: deCentavos(calc.total), comprobante: d.comprobante, cobro: d.cobro.tipo, pagos: pagos.length, reemplaza: reemplazada, revendedor: reventa?.id ?? null }, { entidadId: ventaId });
+    await auditar(c, s.usuarioId, 'cerrar', 'venta', { numero, cliente: d.clienteId, total: deCentavos(calc.total), comprobante: d.comprobante, cobro: d.cobro.tipo, pagos: pagos.length, reemplaza: reemplazada, revendedor: reventa?.id ?? null, aRetirar }, { entidadId: ventaId });
     return { id: ventaId, numero, total: deCentavos(calc.total), comision: deCentavos(comision), avisosStock: neg.rows.map((f) => f.nombre), repetida: false };
   });
 }
@@ -406,6 +430,8 @@ export interface DetalleVenta extends FilaVenta {
   /** Recibos imputados a esta venta (también los anulados, marcados) y lo que falta cobrar si quedó en cuenta corriente. */
   recibos: { id: string; numero: number; fecha: Date; importe: string; estado: string; cobro: string }[];
   enCuentaCorriente: boolean; pendienteDeCobro: string | null;
+  /** Crédito por mercadería a retirar (D-093): se cobró y el total quedó a favor del cliente. */
+  aRetirar: boolean;
   renglones: { descripcion: string; cantidad: string; precio: string; descuentoPct: string; iva: string; total: string; ivaIncluido: string }[];
 }
 
@@ -434,7 +460,7 @@ export async function obtenerVenta(s: SesionActiva, id: string): Promise<Detalle
     const cobrado = rc.rows.filter((x) => x.estado === 'cerrado').reduce((a, x) => a + aCentavos(x.importe), 0);
     const devuelto = ncs.rows.reduce((a, x) => a + aCentavos(x.total), 0);
     return {
-      origen, notasCredito: ncs.rows, recibos: rc.rows, enCuentaCorriente: f.en_cuenta_corriente,
+      origen, notasCredito: ncs.rows, recibos: rc.rows, enCuentaCorriente: f.en_cuenta_corriente, aRetirar: f.a_retirar === true,
       pendienteDeCobro: f.en_cuenta_corriente && f.estado === 'cerrada' && f.comprobante !== 'nota_credito' ? deCentavos(Math.max(0, aCentavos(f.total_t) - devuelto - cobrado)) : null,
       revendedor: f.revendedor_id ? { id: f.revendedor_id, nombre: f.revendedor, pct: f.rpct_t, base: f.revendedor_base, acredita: f.revendedor_acredita, acreditada: f.racreditada } : null,
       id: f.id, numero: f.numero, fecha: f.fecha, cliente: f.cliente, clienteId: f.cliente_id, comprobante: f.comprobante, total: f.total_t, estado: f.estado, cobro: textoCobro(f.cobro, f.pagos), pagos: pagosDe(f.pagos),
@@ -483,7 +509,7 @@ async function anularEnTransaccion(c: PoolClient, s: SesionActiva, id: string, m
   await c.query(
     `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, proveedor_id, tipo, importe, concepto, revierte_id, usuario_id, venta_id)
      SELECT app.tenant_id(), cliente_id, proveedor_id, 'reversion', -importe, $2, id, $3, venta_id FROM cuenta_corriente_movimientos
-      WHERE venta_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo IN ('venta', 'nota_credito', 'comision_revendedor') ORDER BY id`, [id, concepto, s.usuarioId]);
+      WHERE venta_id = $1 AND NOT EXISTS (SELECT 1 FROM cuenta_corriente_movimientos x WHERE x.revierte_id = cuenta_corriente_movimientos.id) AND tipo IN ('venta', 'nota_credito', 'comision_revendedor', 'credito_a_retirar') ORDER BY id`, [id, concepto, s.usuarioId]);
   await c.query(`UPDATE ventas SET estado = 'anulada', anulada_en = now(), anulada_por = $2, motivo_anulacion = $3 WHERE id = $1`, [id, s.usuarioId, m]);
   // Si se anula una nota de crédito, al revendedor de la venta de origen le vuelve a corresponder esa parte (D-047).
   if (esNota && venta.origen) await sincronizarComision(c, s, venta.origen, concepto);
@@ -505,7 +531,7 @@ export async function datosParaNotaCredito(s: SesionActiva, ventaId: string): Pr
   if (!UUID.test(ventaId)) return null;
   return conTenant(s.tenantId, async (c) => {
     const v = await c.query(
-      `SELECT v.id, v.numero, v.cliente_id, c.nombre AS cliente, v.descuento_pct::text, v.total::text, COALESCE(k.cuenta_corriente, false) AS cc, c.es_consumidor_final AS cf
+      `SELECT v.id, v.numero, v.cliente_id, c.nombre AS cliente, v.descuento_pct::text, v.total::text, COALESCE(k.cuenta_corriente, false) AS cc, c.es_consumidor_final AS cf, v.a_retirar
          FROM ventas v JOIN clientes c ON c.id = v.cliente_id LEFT JOIN categorias_cliente k ON k.tenant_id = c.tenant_id AND k.id = c.categoria_id
         WHERE v.id = $1 AND v.estado = 'cerrada' AND v.comprobante <> 'nota_credito'`, [ventaId]);
     const f = v.rows[0];
@@ -517,7 +543,7 @@ export async function datosParaNotaCredito(s: SesionActiva, ventaId: string): Pr
     const renglones = r.rows.map((x) => ({ id: x.id, descripcion: x.descripcion, cantidad: x.cantidad, disponible: x.disponible, precio: x.precio, descuentoPct: x.descuento_pct, iva: x.iva }));
     return {
       venta: { id: f.id, numero: f.numero, clienteId: f.cliente_id, cliente: f.cliente, descuentoPct: f.descuento_pct, total: f.total },
-      renglones, conDevoluciones: renglones.some((x) => Number(x.disponible) !== Number(x.cantidad)), cuentaCorriente: f.cc && !f.cf,
+      renglones, conDevoluciones: renglones.some((x) => Number(x.disponible) !== Number(x.cantidad)), cuentaCorriente: f.cc && !f.cf && !f.a_retirar, // la de un crédito a retirar devuelve desde una caja (D-093)
     };
   });
 }
@@ -538,12 +564,14 @@ export async function emitirNotaCredito(s: SesionActiva, entrada: unknown): Prom
     if (previa.rows[0]) return { ...previa.rows[0], repetida: true };
 
     // Se bloquea la venta de origen: dos devoluciones a la vez no pueden pasarse del total vendido.
-    const o = await c.query<{ id: string; numero: number; estado: string; comprobante: string; cliente_id: string; descuento_pct: string; total: string }>(
-      'SELECT id, numero, estado, comprobante, cliente_id, descuento_pct::text, total::text FROM ventas WHERE id = $1 FOR UPDATE', [d.ventaOrigenId]);
+    const o = await c.query<{ id: string; numero: number; estado: string; comprobante: string; cliente_id: string; descuento_pct: string; total: string; a_retirar: boolean }>(
+      'SELECT id, numero, estado, comprobante, cliente_id, descuento_pct::text, total::text, a_retirar FROM ventas WHERE id = $1 FOR UPDATE', [d.ventaOrigenId]);
     const origen = o.rows[0];
     if (!origen) throw new ErrorDeUsuario('La venta de origen no existe');
     if (origen.estado !== 'cerrada') throw new ErrorDeUsuario('Solo se hace nota de crédito de ventas cerradas (no anuladas)');
     if (origen.comprobante === 'nota_credito') throw new ErrorDeUsuario('No se hace una nota de crédito de otra nota de crédito');
+    // La nota de crédito de un crédito a retirar (D-093) devuelve la plata y cancela esa parte del saldo a favor.
+    if (origen.a_retirar && d.cobro.tipo !== 'caja') throw new ErrorDeUsuario('Es un crédito por mercadería a retirar: la nota de crédito devuelve el dinero desde una caja y descuenta ese crédito');
 
     const rg = await c.query<{ id: string; orden: number; producto_id: string | null; descripcion: string; cantidad: string; precio: string; descuento_pct: string; iva: string; disponible: string }>(
       `SELECT r.id::text, r.orden, r.producto_id, r.descripcion, r.cantidad::text, r.precio::text, r.descuento_pct::text, r.iva::text,
@@ -570,7 +598,7 @@ export async function emitirNotaCredito(s: SesionActiva, entrada: unknown): Prom
     );
 
     return registrarNotaCredito(c, s, {
-      clienteId: origen.cliente_id, cli: cli.rows[0], origen: { id: origen.id, numero: origen.numero }, d, calc,
+      clienteId: origen.cliente_id, cli: cli.rows[0], origen: { id: origen.id, numero: origen.numero }, d, calc, aRetirar: origen.a_retirar,
       lineas: lineas.map((l) => ({ productoId: l.producto_id, descripcion: l.descripcion, cantidad: l.devuelve, precio: l.precio, descuentoPct: l.descuento_pct, iva: l.iva, renglonOrigenId: l.id })),
     });
   });
@@ -582,6 +610,8 @@ interface DatosRegistro {
   origen: { id: string; numero: number } | null;
   d: { clave: string; fecha: string | null; nota: string | null; cobro: { tipo: 'caja'; medioPagoId: string; cajaId: string } | { tipo: 'cuenta_corriente' } };
   calc: ReturnType<typeof calcularVenta>;
+  /** La venta de origen es un crédito por mercadería a retirar (D-093). */
+  aRetirar?: boolean;
   lineas: { productoId: string | null; descripcion: string; cantidad: string; precio: string; descuentoPct: string; iva: string; renglonOrigenId: string | null }[];
 }
 
@@ -607,10 +637,10 @@ async function registrarNotaCredito(c: PoolClient, s: SesionActiva, p: DatosRegi
   const pct = calc.subtotal > 0 ? Math.round((calc.descuentoTotal / calc.subtotal) * 10000) / 100 : 0;
   const vr = await c.query<{ id: string }>(
     `INSERT INTO ventas (tenant_id, numero, estado, clave, cliente_id, comprobante, fecha, descuento_pct, subtotal, descuento_total, total, iva_incluido,
-                         en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id, venta_origen_id)
-     VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, 'nota_credito', COALESCE($4::timestamptz, now()), $5, $6, $7, $8, $9, $10, $11, $12, 0, $13, $14, $15) RETURNING id`,
+                         en_cuenta_corriente, medio_pago_id, caja_id, comision, nota, usuario_id, venta_origen_id, a_retirar)
+     VALUES (app.tenant_id(), $1, 'cerrada', $2, $3, 'nota_credito', COALESCE($4::timestamptz, now()), $5, $6, $7, $8, $9, $10, $11, $12, 0, $13, $14, $15, $16) RETURNING id`,
     [numero, d.clave, p.clienteId, d.fecha, pct, deCentavos(calc.subtotal), deCentavos(calc.descuentoTotal), deCentavos(calc.total), deCentavos(calc.ivaIncluido),
-     d.cobro.tipo === 'cuenta_corriente', medioId, cajaDestino?.id ?? null, d.nota, s.usuarioId, origen?.id ?? null],
+     d.cobro.tipo === 'cuenta_corriente', medioId, cajaDestino?.id ?? null, d.nota, s.usuarioId, origen?.id ?? null, p.aRetirar === true],
   );
   const ncId = vr.rows[0]!.id;
   if (cajaDestino && medioId) {
@@ -644,6 +674,14 @@ async function registrarNotaCredito(c: PoolClient, s: SesionActiva, p: DatosRegi
         `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, tipo, importe, concepto, usuario_id, venta_id)
          VALUES (app.tenant_id(), $1, 'nota_credito', $2, $3, $4, $5)`,
         [p.clienteId, deCentavos(-calc.total), `Nota de crédito N° ${numero}${ref}`, s.usuarioId, ncId],
+      );
+    }
+    // Lo devuelto de un crédito a retirar deja de estar a favor del cliente (D-093).
+    if (p.aRetirar) {
+      await c.query(
+        `INSERT INTO cuenta_corriente_movimientos (tenant_id, cliente_id, tipo, importe, concepto, usuario_id, venta_id)
+         VALUES (app.tenant_id(), $1, 'credito_a_retirar', $2, $3, $4, $5)`,
+        [p.clienteId, deCentavos(calc.total), `Devolución del crédito a retirar · Nota de crédito N° ${numero}${ref}`, s.usuarioId, ncId],
       );
     }
   }
@@ -700,14 +738,15 @@ export async function separarComoRecibo(s: SesionActiva, ventaId: string): Promi
   exigir(s, 'clientes');
   if (!UUID.test(ventaId)) throw new ErrorDeUsuario('La venta no existe');
   return conTenant(s.tenantId, async (c) => {
-    const v = await c.query<{ numero: number; estado: string; comprobante: string; cc: boolean; total: string; fecha: Date; cliente_id: string; es_cf: boolean; activo: boolean }>(
-      `SELECT v.numero, v.estado, v.comprobante, v.en_cuenta_corriente AS cc, v.total::text, v.fecha, v.cliente_id, cl.es_consumidor_final AS es_cf, cl.activo
+    const v = await c.query<{ numero: number; estado: string; comprobante: string; cc: boolean; total: string; fecha: Date; cliente_id: string; es_cf: boolean; activo: boolean; a_retirar: boolean }>(
+      `SELECT v.numero, v.estado, v.comprobante, v.en_cuenta_corriente AS cc, v.total::text, v.fecha, v.cliente_id, cl.es_consumidor_final AS es_cf, cl.activo, v.a_retirar
          FROM ventas v JOIN clientes cl ON cl.id = v.cliente_id WHERE v.id = $1 FOR UPDATE OF v`, [ventaId]);
     const o = v.rows[0];
     if (!o) throw new ErrorDeUsuario('La venta no existe');
     if (o.estado !== 'cerrada') throw new ErrorDeUsuario('Solo se separan ventas cerradas');
     if (o.comprobante === 'nota_credito') throw new ErrorDeUsuario('Una nota de crédito no se separa como recibo');
     if (o.cc) throw new ErrorDeUsuario('La venta ya está en cuenta corriente: el cobro se registra con un recibo');
+    if (o.a_retirar) throw new ErrorDeUsuario('Es un crédito por mercadería a retirar: el cobro ya quedó a favor del cliente');
     if (aCentavos(o.total) <= 0) throw new ErrorDeUsuario('Una venta de $0 no tiene cobro para separar');
     if (o.es_cf) throw new ErrorDeUsuario('El Consumidor Final no tiene cuenta corriente: elegí el cliente en la venta antes de separar el recibo');
     if (!o.activo) throw new ErrorDeUsuario('El cliente está archivado');
@@ -800,7 +839,7 @@ export async function datosParaEditar(s: SesionActiva, ventaId: string): Promise
       modoDesc: conRecargo ? 'total' : 'pct', descTotal: conRecargo ? '0' : pct, totalFinal: conRecargo ? f.total_t : '', cobroTipo: f.en_cuenta_corriente ? 'cuenta_corriente' : 'caja',
       medioId: f.medio_pago_id ?? '', cajaId: f.caja_id ?? '', nota: f.nota ?? '', total: f.total_t, pedido: false, entrega: '',
       pago2Medio: p2?.medio_pago_id ?? '', pago2Caja: p2?.caja_id ?? '', pago2Importe: p2?.importe ?? '',
-      revendedorId: f.revendedor_id ?? '', revendedorPct: f.revendedor_pct === null ? '' : String(Number(f.revendedor_pct)),
+      revendedorId: f.revendedor_id ?? '', revendedorPct: f.revendedor_pct === null ? '' : String(Number(f.revendedor_pct)), aRetirar: f.a_retirar === true,
       // Al anular la original, lo vendido vuelve al stock: el aviso de stock negativo se calcula con eso ya devuelto.
       renglones: rg.rows.map((r) => ({
         productoId: r.producto_id, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, descuentoPct: String(Number(r.descuento_pct)), iva: Number(r.iva),

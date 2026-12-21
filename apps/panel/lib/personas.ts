@@ -7,7 +7,7 @@ import {
   esquemaCategoriaCliente, esquemaCliente, esquemaMovimiento, esquemaProveedor, primerError,
   type DatosCliente, type DatosProveedor,
 } from './validacion.ts';
-import { escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
+import { aCentavos, escaparLike, terminosDeBusqueda } from '../../../packages/dominio/src/index.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type Estado = 'activos' | 'archivados' | 'todos';
@@ -417,6 +417,25 @@ export async function historialCliente(s: SesionActiva, clienteId: string, limit
   });
 }
 
+/**
+ * Crédito por mercadería a retirar (D-093) que el cliente todavía no retiró: lo acreditado por ventas «a retirar» (menos lo devuelto
+ * o anulado), tope el saldo a favor actual. Cuando retira, la venta en cuenta corriente baja el saldo a favor y, con él, este pendiente.
+ * En centavos; 0 si no tiene.
+ */
+export async function creditoARetirar(s: SesionActiva, clienteId: string): Promise<number> {
+  exigir(s, 'clientes');
+  if (!UUID.test(clienteId)) return 0;
+  return conTenant(s.tenantId, async (c) => {
+    const r = await c.query<{ credito: string; saldo: string }>(
+      `SELECT COALESCE(-sum(m.importe) FILTER (WHERE m.tipo = 'credito_a_retirar'
+                 OR (m.tipo = 'reversion' AND EXISTS (SELECT 1 FROM cuenta_corriente_movimientos o WHERE o.id = m.revierte_id AND o.tipo = 'credito_a_retirar'))), 0)::text AS credito,
+              COALESCE(sum(m.importe), 0)::text AS saldo
+         FROM cuenta_corriente_movimientos m WHERE m.cliente_id = $1`, [clienteId]);
+    const f = r.rows[0]!;
+    return Math.max(0, Math.min(aCentavos(f.credito), -aCentavos(f.saldo)));
+  });
+}
+
 async function insertarMovimiento(c: PoolClient, s: SesionActiva, t: Titular, tipo: string, importe: string, concepto: string | null, revierteId: string | null): Promise<string> {
   const cliente = 'cliente' in t ? t.cliente : null;
   const proveedor = 'proveedor' in t ? t.proveedor : null;
@@ -456,7 +475,7 @@ export async function revertirMovimiento(s: SesionActiva, t: Titular, movimiento
     const orig = o.rows[0];
     if (!orig) throw new ErrorDeUsuario('El movimiento no existe');
     if (orig.tipo === 'reversion') throw new ErrorDeUsuario('Una reversión no se puede revertir');
-    if (['venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra', 'comision_revendedor'].includes(orig.tipo)) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra, recibo, orden de pago, nota de crédito, devolución o comisión de revendedor): se anula desde ahí');
+    if (['venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra', 'comision_revendedor', 'credito_a_retirar'].includes(orig.tipo)) throw new ErrorDeUsuario('Este movimiento viene de un comprobante (venta, compra, recibo, orden de pago, nota de crédito, devolución o comisión de revendedor): se anula desde ahí');
     try {
       const inverso = orig.importe.startsWith('-') ? orig.importe.slice(1) : '-' + orig.importe;
       const id = await insertarMovimiento(c, s, t, 'reversion', inverso, concepto?.trim().slice(0, 200) || 'Reversión', movimientoId);

@@ -260,6 +260,8 @@ export const esquemaVenta = z.object({
       // 2.º medio de pago (D-046): su importe; el 1.º pago es lo que falta para el total.
       segundo: z.object({ medioPagoId: z.string().uuid('Elegí el medio del 2.º pago'), cajaId: z.string().uuid('Elegí la caja del 2.º pago'), importe: importePositivo('El 2.º pago') })
         .nullable().default(null),
+      // Crédito por mercadería a retirar (D-093): se cobra ahora y el total queda como saldo a favor del cliente.
+      aRetirar: z.boolean().default(false),
     }),
     z.object({ tipo: z.literal('cuenta_corriente') }),
   ]),
@@ -448,6 +450,7 @@ export const esquemaBorrador = z.object({
   // Revendedor (D-047): vacío = sin revendedor.
   revendedorId: corto(40).default(''),
   revendedorPct: corto(20).default(''),
+  aRetirar: z.boolean().default(false),                // crédito por mercadería a retirar (D-093)
   nota: corto(500),
   total: corto(20),                                    // estimado, para mostrar en la lista
   pedido: z.boolean().default(false),                  // true = pedido de cliente (se entrega más adelante)

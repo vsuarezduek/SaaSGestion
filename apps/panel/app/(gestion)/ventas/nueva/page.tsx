@@ -34,7 +34,7 @@ export default async function Nueva({ searchParams }: { searchParams: Promise<{ 
         edicion={edicion ? { ventaId: editar!, numero: edicion.numero, datos: edicion.datos } : null}
         comprobanteInicial={comprobantes.includes(comprobante ?? '') ? comprobante : undefined}
         comprobantes={comprobantes}
-        enCuentaCorrienteInicial={cc === '1' && Boolean(elegido?.cuentaCorriente)}
+        enCuentaCorrienteInicial={cc === '1' && Boolean(elegido && (elegido.cuentaCorriente || (!elegido.esConsumidorFinal && elegido.saldo.startsWith('-'))))}
         listas={listas}
         medios={medios.filter((m) => m.activo).map((m) => ({ id: m.id, nombre: m.nombre, comisionPct: m.comisionPct, ivaComision: m.ivaComision, cajaIds: m.cajaIds }))}
         cajas={cajas.filter((c) => c.abierta).map((c) => ({ id: c.id, nombre: c.nombre }))}

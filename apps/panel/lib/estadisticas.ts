@@ -105,7 +105,7 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
   if (dias > 3660) throw new ErrorDeUsuario('El período es demasiado largo (máximo 10 años)');
   const porDia = dias <= 62;
   // Ventas cerradas del período con su signo (la nota de crédito resta). Fechas en hora de Argentina, «hasta» incluido.
-  const base = `FROM ventas v WHERE v.estado = 'cerrada'
+  const base = `FROM ventas v WHERE v.estado = 'cerrada' AND NOT v.a_retirar
       AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`;
   const signo = `(CASE WHEN v.comprobante = 'nota_credito' THEN -1 ELSE 1 END)`;
   const p = [periodo.desde, periodo.hasta];
@@ -122,7 +122,7 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
       const rent = (await c.query<{ r: string }>(
         `SELECT COALESCE(sum(${signo} * (${netoRenglon} - r.cantidad * pr.costo)), 0) * 100 AS r
            FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos pr ON pr.id = r.producto_id
-          WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`, pp)).rows[0]!;
+          WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`, pp)).rows[0]!;
       const comp = (await c.query<{ t: string }>(
         `SELECT COALESCE(sum(k.total), 0) * 100 AS t FROM compras k WHERE k.estado = 'cerrada'
             AND k.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND k.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')`, pp)).rows[0]!;
@@ -138,14 +138,14 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
     const { comisiones: _c, ...previos } = await indicadores(pa.desde, pa.hasta);
 
     const grupo = async (expr: string, join = '', top = 10): Promise<Punto[]> =>
-      (await q<{ g: string; t: string }>(`SELECT COALESCE(${expr}, '–') AS g, sum(v.total * ${signo}) * 100 AS t FROM ventas v ${join} WHERE v.estado = 'cerrada'
+      (await q<{ g: string; t: string }>(`SELECT COALESCE(${expr}, '–') AS g, sum(v.total * ${signo}) * 100 AS t FROM ventas v ${join} WHERE v.estado = 'cerrada' AND NOT v.a_retirar
           AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY 1 HAVING sum(v.total * ${signo}) <> 0 ORDER BY 2 DESC LIMIT ${top}`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
 
     // Por medio y por caja se reparte por pago (D-046): una venta con 2 medios suma cada parte donde corresponde.
     const porPago = async (expr: string, join: string): Promise<Punto[]> =>
       (await q<{ g: string; t: string }>(`SELECT COALESCE(${expr}, '–') AS g, sum(COALESCE(p.importe, v.total) * ${signo}) * 100 AS t
-         FROM ventas v LEFT JOIN venta_pagos p ON p.tenant_id = v.tenant_id AND p.venta_id = v.id ${join} WHERE v.estado = 'cerrada'
+         FROM ventas v LEFT JOIN venta_pagos p ON p.tenant_id = v.tenant_id AND p.venta_id = v.id ${join} WHERE v.estado = 'cerrada' AND NOT v.a_retirar
           AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY 1 HAVING sum(COALESCE(p.importe, v.total) * ${signo}) <> 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
 
@@ -201,11 +201,11 @@ export async function estadisticasDe(s: SesionActiva, periodo: Periodo, orden: O
     const exprOrden = { unidades: 'sum(r.cantidad * ' + signo + ') * 1000', monto: 'sum(r.total * ' + signo + ') * 100', rentabilidad: 'sum(' + signo + ' * (' + netoRenglon + ' - r.cantidad * pr.costo)) * 100' }[orden];
     const topProd = (await q<{ g: string; t: string }>(
       `SELECT pr.nombre AS g, ${exprOrden} AS t FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id JOIN productos pr ON pr.id = r.producto_id
-        WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
+        WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY pr.id, pr.nombre HAVING ${exprOrden} > 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
     const porTipo = (await q<{ g: string; t: string }>(
       `SELECT COALESCE(pr.tipo, 'Sin tipo') AS g, sum(r.total * ${signo}) * 100 AS t FROM ventas v JOIN venta_renglones r ON r.tenant_id = v.tenant_id AND r.venta_id = v.id LEFT JOIN productos pr ON pr.id = r.producto_id
-        WHERE v.estado = 'cerrada' AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
+        WHERE v.estado = 'cerrada' AND NOT v.a_retirar AND v.fecha >= ($1::date::timestamp AT TIME ZONE '${TZ}') AND v.fecha < (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')
         GROUP BY 1 HAVING sum(r.total * ${signo}) > 0 ORDER BY 2 DESC LIMIT 10`)).map((f) => ({ etiqueta: f.g, valor: centavos(f.t) }));
     const comprasProv = (await q<{ g: string; t: string }>(
       `SELECT pv.nombre AS g, sum(k.total) * 100 AS t FROM compras k JOIN proveedores pv ON pv.tenant_id = k.tenant_id AND pv.id = k.proveedor_id

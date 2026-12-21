@@ -36,6 +36,13 @@ export default async function Venta({ params, searchParams }: { params: Promise<
       {esNota && v.origen && (
         <div style={aviso}>Devolución de la <Link href={`/ventas/${v.origen.id}`} style={{ color: '#1b5f63', fontWeight: 600 }}>venta N° {v.origen.numero}</Link>. {v.cobro === 'Cuenta corriente' ? 'Se descontó de la cuenta corriente del cliente.' : 'La plata salió de la caja.'}</div>
       )}
+      {v.aRetirar && (
+        <div style={{ ...aviso, background: '#eef8f3', color: '#1c7a52' }}>
+          {esNota
+            ? 'Devolución de un crédito por mercadería a retirar: la plata salió de la caja y ese importe dejó de estar a favor del cliente.'
+            : 'Crédito por mercadería a retirar: se cobró y el total quedó a favor del cliente. Cuando retire, la venta con los productos se deja en cuenta corriente y se descuenta de este crédito. No suma en las estadísticas de ventas (se cuenta la venta del retiro).'}
+        </div>
+      )}
       {v.notasCredito.length > 0 && (
         <div style={aviso}>Notas de crédito de esta venta: {v.notasCredito.map((n, i) => (<span key={n.id}>{i > 0 ? ', ' : ''}<Link href={`/ventas/${n.id}`} style={{ color: '#1b5f63', fontWeight: 600 }}>N° {n.numero} ({$(n.total)})</Link></span>))}</div>
       )}

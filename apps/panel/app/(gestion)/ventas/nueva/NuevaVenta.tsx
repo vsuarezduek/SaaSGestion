@@ -69,6 +69,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [medio2Id, setMedio2Id] = useState(ini?.pago2Medio ?? '');
   const [caja2Id, setCaja2Id] = useState(ini?.pago2Caja ?? '');
   const [importe2, setImporte2] = useState(ini?.pago2Importe ?? '');
+  // Crédito por mercadería a retirar (D-093): se cobra ahora y el total queda a favor del cliente hasta que retire.
+  const [aRetirar, setARetirar] = useState(Boolean(ini?.aRetirar));
   const [revId, setRevId] = useState(ini?.revendedorId ?? '');
   const [revPct, setRevPct] = useState(ini?.revendedorPct ?? '');
   const [verRevendedor, setVerRevendedor] = useState(Boolean(ini?.revendedorId));
@@ -140,7 +142,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const [guardado, setGuardado] = useState<string>(abierta ? 'Venta abierta recuperada' : '');
   const borrador: Borrador = {
     clienteId: cliente.id, comprobante, nroComprobante, listaId: listaId || null, fecha, modoDesc, descTotal, totalFinal, cobroTipo, medioId, cajaId,
-    pago2Medio: usaDos ? medio2Id : '', pago2Caja: usaDos ? caja2Id : '', pago2Importe: usaDos ? importe2 : '', revendedorId: revId, revendedorPct: revId ? revPct : '', nota, pedido: esPedido, entrega: esPedido ? entrega : '',
+    pago2Medio: usaDos ? medio2Id : '', pago2Caja: usaDos ? caja2Id : '', pago2Importe: usaDos ? importe2 : '', revendedorId: revId, revendedorPct: revId ? revPct : '', aRetirar: cobroTipo === 'caja' && aRetirar, nota, pedido: esPedido, entrega: esPedido ? entrega : '',
     total: calculo.ok ? deCentavos(calculo.v.total) : '0',
     renglones: renglones.map((r) => ({ productoId: r.productoId, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, descuentoPct: r.descuentoPct, iva: r.iva, stock: r.stock })),
   };
@@ -217,7 +219,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
     if (c.listaId) setListaId(c.listaId);
     setDescTotal(String(c.descuento || 0));
     setModoDesc('pct');
-    if (!c.cuentaCorriente && cobroTipo === 'cuenta_corriente') setCobroTipo('caja');
+    if (!c.cuentaCorriente && aCentavos(c.saldo) >= 0 && cobroTipo === 'cuenta_corriente') setCobroTipo('caja');
+    if (c.esConsumidorFinal) setARetirar(false);
     if (!c.permiteRevendedor) { setRevId(''); setRevPct(''); setVerRevendedor(false); }
   };
   const buscarProducto = async (q: string) => {
@@ -262,6 +265,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
       setMsg(null);
       if (cobroTipo === 'caja' && !medioId) { setMsg('Elegí el medio de pago'); return; }
       if (cobroTipo === 'caja' && !cajaId) { setMsg(medio && cajasDelMedio.length === 0 ? 'No hay cajas abiertas para ese medio de pago. Abrí una caja o elegí otro medio.' : 'Elegí la caja donde entra el cobro'); return; }
+      if (cobroTipo === 'caja' && aRetirar && renglones.some((x) => x.productoId)) { setMsg('El crédito por mercadería a retirar lleva ítems libres (por ejemplo «Almuerzo»): los productos se cargan cuando los retira'); return; }
       if (usaDos) {
         if (!medio2Id) { setMsg('Elegí el medio del 2.º pago'); return; }
         if (!caja2Id) { setMsg('Elegí la caja del 2.º pago'); return; }
@@ -274,7 +278,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
         clave, abiertaId: abiertaRef.current, reemplazaVentaId: edicion?.ventaId ?? null, clienteId: cliente.id, comprobante, nroComprobante, listaId: listaId || null, fecha, descuentoTotalPct: modoDesc === 'pct' ? pctNum(descTotal) : 0, totalFinal: modoDesc === 'total' && totalFinal.trim() !== '' ? totalFinal : null, nota,
         renglones: renglones.map((x) => ({ productoId: x.productoId, descripcion: x.descripcion, cantidad: x.cantidad, precio: x.precio, descuentoPct: pctNum(x.descuentoPct), iva: x.iva })),
         cobro: cobroTipo === 'cuenta_corriente' ? { tipo: 'cuenta_corriente' }
-          : { tipo: 'caja', medioPagoId: medioId, cajaId, segundo: usaDos ? { medioPagoId: medio2Id, cajaId: caja2Id, importe: importe2 } : null },
+          : { tipo: 'caja', medioPagoId: medioId, cajaId, segundo: usaDos ? { medioPagoId: medio2Id, cajaId: caja2Id, importe: importe2 } : null, aRetirar },
         revendedor: revId ? { id: revId, pct: pctNum(revPct) } : null,
       });
       if (r.error) { detenido.current = !!edicion; setMsg(r.error); return; }
@@ -285,6 +289,10 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   const celda = { padding: '4px 6px', borderBottom: '1px solid #d3e6de', fontSize: 14, textAlign: 'left' as const };
   const chico = { ...campo, marginTop: 0, padding: 6 };
   const saldoDeuda = aCentavos(cliente.saldo) > 0;
+  // Saldo a favor (por ejemplo, un crédito por mercadería a retirar, D-093): dejar la venta en cuenta corriente lo descuenta,
+  // aunque la categoría del cliente no tenga cuenta corriente, mientras lo cubra.
+  const aFavor = cliente.esConsumidorFinal ? 0 : Math.max(0, -aCentavos(cliente.saldo));
+  const puedeCC = cliente.cuentaCorriente || aFavor > 0;
 
   return (
     <>
@@ -305,6 +313,7 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
               {cliente.descuento ? <> · {cliente.descuento}% de descuento</> : null}
             </div>
             {saldoDeuda && <div style={{ color: '#b4571a', fontSize: 13 }}>⚠ Este cliente tiene un saldo pendiente de {$(aCentavos(cliente.saldo))}</div>}
+            {aFavor > 0 && <div style={{ color: '#1c7a52', fontSize: 13 }}>✓ Tiene {$(aFavor)} a favor (mercadería a retirar): para descontarlo, dejá esta venta en cuenta corriente.</div>}
           </div>
           <button type="button" style={botonSecundario} onClick={() => setEditarEncabezado(true)} aria-label="Editar cliente, comprobante, lista y fecha" title="Editar cliente, comprobante, lista y fecha">✎ Editar</button>
         </div>
@@ -433,11 +442,20 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', marginTop: 8 }}>
           {/* Como el prototipo: la opción está siempre a la vista dentro de la venta; si el cliente no tiene cuenta corriente, se explica por qué. */}
           <div style={{ flex: '1 1 100%' }}>
-            <label style={{ fontSize: 14, color: cliente.cuentaCorriente ? undefined : '#8a9b94' }}>
-              <input type="checkbox" disabled={!cliente.cuentaCorriente} checked={cobroTipo === 'cuenta_corriente'} onChange={(e) => setCobroTipo(e.target.checked ? 'cuenta_corriente' : 'caja')} /> Dejar en cuenta corriente (se paga $0)
+            <label style={{ fontSize: 14, color: puedeCC ? undefined : '#8a9b94' }}>
+              <input type="checkbox" disabled={!puedeCC} checked={cobroTipo === 'cuenta_corriente'} onChange={(e) => setCobroTipo(e.target.checked ? 'cuenta_corriente' : 'caja')} /> Dejar en cuenta corriente (se paga $0)
             </label>
-            {!cliente.cuentaCorriente && <div style={{ fontSize: 12, color: '#5c6d66' }}>{cliente.esConsumidorFinal ? 'El consumidor final no tiene cuenta corriente: elegí o creá el cliente.' : 'Este cliente no tiene cuenta corriente habilitada (se activa en Clientes → Categorías).'}</div>}
-            {cobroTipo === 'cuenta_corriente' && <div style={{ fontSize: 12, color: '#5c6d66' }}>Se registra un pago de $ 0: el total queda en la cuenta del cliente.</div>}
+            {!puedeCC && <div style={{ fontSize: 12, color: '#5c6d66' }}>{cliente.esConsumidorFinal ? 'El consumidor final no tiene cuenta corriente: elegí o creá el cliente.' : 'Este cliente no tiene cuenta corriente habilitada (se activa en Clientes → Categorías).'}</div>}
+            {cobroTipo === 'cuenta_corriente' && aFavor === 0 && <div style={{ fontSize: 12, color: '#5c6d66' }}>Se registra un pago de $ 0: el total queda en la cuenta del cliente.</div>}
+            {cobroTipo === 'cuenta_corriente' && aFavor > 0 && calculo.ok && (
+              <div style={{ fontSize: 12, color: !cliente.cuentaCorriente && calculo.v.total > aFavor ? '#b4571a' : '#5c6d66' }}>
+                Se descuenta de su saldo a favor ({$(aFavor)}).{' '}
+                {calculo.v.total === aFavor ? 'Queda en $ 0.'
+                  : calculo.v.total < aFavor ? `Le quedan ${$(aFavor - calculo.v.total)} a favor.`
+                  : cliente.cuentaCorriente ? `Quedan ${$(calculo.v.total - aFavor)} a cobrar en su cuenta.`
+                  : `Faltan ${$(calculo.v.total - aFavor)}: el cliente no tiene cuenta corriente habilitada, así que la venta no puede superar su saldo a favor.`}
+              </div>
+            )}
           </div>
           {cobroTipo === 'caja' && (
             <>
@@ -452,6 +470,18 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
                 </select>
               </label>
               {medio && cajasDelMedio.length === 0 && <span style={{ color: '#b4571a', fontSize: 13 }}>No hay cajas abiertas habilitadas para este medio.</span>}
+              <div style={{ flex: '1 1 100%' }}>
+                <label style={{ fontSize: 14, color: cliente.esConsumidorFinal ? '#8a9b94' : undefined }}>
+                  <input type="checkbox" disabled={cliente.esConsumidorFinal} checked={aRetirar && !cliente.esConsumidorFinal} onChange={(e) => setARetirar(e.target.checked)} /> Crédito por mercadería a retirar
+                </label>
+                {cliente.esConsumidorFinal && <div style={{ fontSize: 12, color: '#5c6d66' }}>El crédito queda en la cuenta del cliente: elegí o creá el cliente.</div>}
+                {aRetirar && !cliente.esConsumidorFinal && (
+                  <div style={{ fontSize: 12, color: '#5c6d66' }}>
+                    Se cobra ahora y el total queda a favor del cliente. Cargá un ítem libre con el concepto de la factura (por ejemplo «Almuerzo»).
+                    Cuando retire, hacé la venta con los productos y dejala en cuenta corriente: descuenta el stock y el saldo a favor, sin pasar otra vez por la caja.
+                  </div>
+                )}
+              </div>
               {!dosMedios && (
                 <div style={{ flex: '1 1 100%' }}>
                   <button type="button" style={{ ...botonSecundario, padding: '4px 10px' }}
