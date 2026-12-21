@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { listarCajas } from '../../../../lib/cajas.ts';
 import { listasDePrecios } from '../../../../lib/catalogo.ts';
 import { perfilDe } from '../../../../lib/informes.ts';
-import { historialCliente, listarCategorias, obtenerCliente } from '../../../../lib/personas.ts';
+import { creditoARetirar, historialCliente, listarCategorias, obtenerCliente } from '../../../../lib/personas.ts';
 import { listarMediosDePago } from '../../../../lib/ventas.ts';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
 import { aCentavos, formatearPesos } from '../../../../../../packages/dominio/src/index.ts';
@@ -34,7 +34,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
   const { abrir } = await searchParams;
   const s = await sesionObligatoria();
   const [c, cats, movs, mediosTodos, cajas, pedidos, ventasAbiertas, perfil, listas] = await Promise.all([obtenerCliente(s, id), listarCategorias(s), historialCliente(s, id), listarMediosDePago(s), listarCajas(s), listarPedidos(s, id), listarAbiertasDeCliente(s, id), perfilDe(s, 'cliente', id), listasDePrecios(s)]);
-  const comentarios = await listarComentarios(s, 'cliente', id);
+  const [comentarios, aRetirar] = await Promise.all([listarComentarios(s, 'cliente', id), creditoARetirar(s, id)]);
   if (!c || !perfil) notFound();
   // Solo medios activos con al menos una caja abierta que esta persona pueda ver.
   const abiertas = new Map(cajas.filter((k) => k.abierta).map((k) => [k.id, k.nombre]));
@@ -84,6 +84,15 @@ export default async function FichaCliente({ params, searchParams }: { params: P
               <DescartarAbierta id={a.id} />
             </div>
           ))}
+        </div>
+      )}
+      {aRetirar > 0 && (
+        <div style={{ ...tarjeta, borderColor: '#9fd3bb', background: '#eef8f3', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 260px' }}>
+            <b>Mercadería pendiente de retirar: {formatearPesos(aRetirar)}</b>
+            <div style={{ fontSize: 12, color: '#5c6d66' }}>Ya lo pagó y está a su favor. Cuando retire, cargá la venta con los productos y dejala en cuenta corriente: se descuenta de este crédito.</div>
+          </span>
+          {c.activo && <Link href={`/ventas/nueva?cliente=${c.id}&cc=1`} style={{ ...boton, ...igual }}>Retira mercadería</Link>}
         </div>
       )}
       <TarjetasPerfil tipo="cliente" p={perfil} saldo={formatearPesos(saldo)} debe={saldo > 0} />

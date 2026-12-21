@@ -15,7 +15,7 @@ export interface Fila {
   ventaNumero?: number | null; esNota?: boolean; cobro?: string | null;
 }
 export interface MedioCobro { id: string; nombre: string; cajas: { id: string; nombre: string }[] }
-const TIPOS: Record<string, string> = { saldo_inicial: 'Saldo inicial', ajuste: 'Ajuste', reversion: 'Reversión', venta: 'Venta', recibo: 'Recibo', nota_credito: 'Nota de crédito', devolucion_pago: 'Devolución de pago', compra: 'Compra', orden_pago: 'Orden de pago', nota_credito_compra: 'Nota de crédito de proveedor', comision_revendedor: 'Comisión revendedor', venta_caja: 'Venta cobrada', nota_credito_caja: 'Nota de crédito devuelta' };
+const TIPOS: Record<string, string> = { saldo_inicial: 'Saldo inicial', ajuste: 'Ajuste', reversion: 'Reversión', venta: 'Venta', recibo: 'Recibo', nota_credito: 'Nota de crédito', devolucion_pago: 'Devolución de pago', compra: 'Compra', orden_pago: 'Orden de pago', nota_credito_compra: 'Nota de crédito de proveedor', comision_revendedor: 'Comisión revendedor', credito_a_retirar: 'Crédito a retirar', venta_caja: 'Venta cobrada', nota_credito_caja: 'Nota de crédito devuelta' };
 /** Operaciones que se cobraron o devolvieron en caja: se muestran en el historial pero no mueven la cuenta corriente. */
 const EN_CAJA = ['venta_caja', 'nota_credito_caja'];
 
@@ -219,7 +219,7 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
                     <td style={celda}>
                       {m.ventaId && <Link href={`/ventas/${m.ventaId}`} style={{ color: '#1c9764', marginRight: 8 }}>Ver venta</Link>}
                       {m.ventaId && ['venta', 'venta_caja'].includes(m.tipo) && !m.revertido && puedeOperar && <Link href={`/ventas/nueva?editar=${m.ventaId}`} style={{ color: '#1c9764', marginRight: 8 }}>Editar</Link>}
-                      {m.ventaId && !m.revertido && ['venta', 'nota_credito', ...EN_CAJA].includes(m.tipo) && <Link href={`/comprobante/ventas/${m.ventaId}`} target="_blank" style={{ color: '#1c9764', marginRight: 8 }}>Comprobante / PDF</Link>}
+                      {m.ventaId && !m.revertido && ['venta', 'nota_credito', 'credito_a_retirar', ...EN_CAJA].includes(m.tipo) && <Link href={`/comprobante/ventas/${m.ventaId}`} target="_blank" style={{ color: '#1c9764', marginRight: 8 }}>Comprobante / PDF</Link>}
                       {m.notaCreditoCompraId && <Link href={`/compras/nota-de-credito/${m.notaCreditoCompraId}`} style={{ color: '#1c9764', marginRight: 8 }}>Ver nota de crédito</Link>}
                       {m.compraId && <Link href={`/compras/${m.compraId}`} style={{ color: '#1c9764', marginRight: 8 }}>Ver compra</Link>}
                       {m.compraId && m.tipo === 'compra' && !m.revertido && puedeOperar && <Link href={`/compras/nueva?editar=${m.compraId}`} style={{ color: '#1c9764', marginRight: 8 }}>Editar</Link>}
@@ -227,9 +227,9 @@ export default function CuentaCorriente({ tipo, id, saldo, filas, puedeOperar, m
                       {m.reciboId && <Link href={`/recibos/${m.reciboId}`} style={{ color: '#1c9764', marginRight: 8 }}>Ver recibo</Link>}
                       {m.devolucionId && <Link href={`/devoluciones/${m.devolucionId}`} style={{ color: '#1c9764', marginRight: 8 }}>Ver devolución</Link>}
                       {conRecibos && m.tipo === 'venta' && !m.revertido && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => abrirRecibo(m)}>Agregar recibo de pago</button>)}
-                      {tipo === 'cliente' && puedeOperar && m.ventaId && m.ventaNumero && !m.revertido && ['venta', 'nota_credito', ...EN_CAJA].includes(m.tipo) && (<AnularVenta id={m.ventaId} numero={m.ventaNumero} esNota={!!m.esNota} />)}
+                      {tipo === 'cliente' && puedeOperar && m.ventaId && m.ventaNumero && !m.revertido && ['venta', 'nota_credito', 'credito_a_retirar', ...EN_CAJA].includes(m.tipo) && (<AnularVenta id={m.ventaId} numero={m.ventaNumero} esNota={!!m.esNota} />)}
                       {conOrdenes && m.tipo === 'compra' && !m.revertido && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => abrirOrden(m)}>Agregar orden de pago</button>)}
-                      {puedeOperar && !m.revertido && !['reversion', 'venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra', 'comision_revendedor', ...EN_CAJA].includes(m.tipo) && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => revertir(m.id)}>Revertir</button>)}
+                      {puedeOperar && !m.revertido && !['reversion', 'venta', 'recibo', 'nota_credito', 'devolucion_pago', 'compra', 'orden_pago', 'nota_credito_compra', 'comision_revendedor', 'credito_a_retirar', ...EN_CAJA].includes(m.tipo) && (<button type="button" style={botonSecundario} disabled={pend} onClick={() => revertir(m.id)}>Revertir</button>)}
                     </td>
                   </tr>
                 ))}
