@@ -18,7 +18,7 @@ export default async function NuevoProducto() {
         proveedores={proveedores}
         datosExtra={datosExtra}
         rubros={rubros.filter((r) => r.activo)}
-        inicial={{ id: null, codigo: '', nombre: '', rubroId: '', tipo: '', unidad: 'unidad', costo: '', iva: 21, vendible: true, comprable: true, integrable: false, publicadoWeb: false, urlWeb: '', activo: true, precios: {}, stockMinimo: '', stockIdeal: '', proveedorId: '', extras: {} }}
+        inicial={{ id: null, codigo: '', nombre: '', rubroId: '', tipo: '', unidad: 'unidad', costo: '', iva: 21, vendible: true, comprable: true, integrable: false, publicadoWeb: false, urlWeb: '', activo: true, precios: {}, stockMinimo: '', stockIdeal: '', proveedorId: '', extras: {}, descripcion: '', compuesto: false }}
       />
     </main>
   );

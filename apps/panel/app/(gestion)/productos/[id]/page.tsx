@@ -16,6 +16,12 @@ import { ivaEnCosto } from '../../../../lib/ivaEnCosto.ts';
 import { aCentavos, estadoStock, formatearCantidad, formatearPesos, ivaDelPrecio, utilidadDesdePrecio } from '../../../../../../packages/dominio/src/index.ts';
 import { Seccion } from '../../Orden.tsx';
 
+/** Muestra el texto tal cual y convierte los enlaces http(s) en enlaces que se abren aparte (D-098). */
+function TextoConEnlaces({ texto }: { texto: string }) {
+  const partes = texto.split(/(https?:\/\/[^\s<>"]+)/g);
+  return <>{partes.map((t, i) => (i % 2 === 1 ? <a key={i} href={t} target="_blank" rel="noopener noreferrer" style={{ color: '#1c9764', wordBreak: 'break-all' }}>{t}</a> : t))}</>;
+}
+
 export const dynamic = 'force-dynamic';
 
 /** Cantidad para un campo editable: sin separador de miles (que se confundiría con decimales) y con coma decimal. */
@@ -40,7 +46,7 @@ export default async function FichaDeProducto({ params, searchParams }: { params
   const proveedor = proveedores.find((x) => x.id === p.proveedorId);
   const rubro = rubros.find((r) => r.id === p.rubroId);
   const costo = aCentavos(p.costo);
-  const etiquetas = [p.vendible && 'Disponible para venta', p.comprable && 'Para compra', p.integrable && 'Para integrar otros', receta && receta.ingredientes.length > 0 && 'Compuesto', p.tipo, marcado && 'Para pedir', p.publicadoWeb && 'En la web', !p.activo && 'Archivado'].filter(Boolean) as string[];
+  const etiquetas = [p.vendible && 'Disponible para venta', p.comprable && 'Para compra', p.integrable && 'Para integrar otros', p.compuesto && 'Compuesto', p.tipo, marcado && 'Para pedir', p.publicadoWeb && 'En la web', !p.activo && 'Archivado'].filter(Boolean) as string[];
 
   const cabecera = (
     <>
@@ -85,6 +91,18 @@ export default async function FichaDeProducto({ params, searchParams }: { params
         </div>
       ))}
     </div>
+    {p.descripcion && (
+      <div style={{ ...tarjeta, whiteSpace: 'pre-wrap', fontSize: 14 }}>
+        <div style={gris}>Descripción</div>
+        <TextoConEnlaces texto={p.descripcion} />
+      </div>
+    )}
+    {/* D-097: si el precio suma IVA, se dice; nunca queda un porcentaje escondido. */}
+    {!conIvaEnCosto && p.iva > 0 && listas.length > 0 && (
+      <p style={{ ...gris, marginTop: -6, marginBottom: 14 }}>
+        La utilidad se calcula sin el IVA: el precio es costo × (1 + utilidad) + {String(p.iva).replace('.', ',')} % de IVA. Si el comercio no toma el IVA de sus compras (monotributo), cargalo en Ajustes → Empresa o activá «IVA como costo» en <Link href="/ajustes/iva" style={{ color: '#1c9764' }}>Ajustes → Precios e IVA</Link>.
+      </p>
+    )}
     </>
   );
 
@@ -99,14 +117,15 @@ export default async function FichaDeProducto({ params, searchParams }: { params
         formulario={{
           ivaEnCosto: conIvaEnCosto,
           listas, proveedores, datosExtra, rubros: rubros.filter((r) => r.activo || r.id === p.rubroId),
-          inicial: { ...p, stock: paraEditar(p.stock), stockMinimo: paraEditar(p.stockMinimo), stockIdeal: paraEditar(p.stockIdeal), id: p.id, codigo: p.codigo ?? '', rubroId: p.rubroId ?? '', tipo: p.tipo ?? '', urlWeb: p.urlWeb ?? '', proveedorId: p.proveedorId ?? '' },
+          inicial: { ...p, stock: paraEditar(p.stock), stockMinimo: paraEditar(p.stockMinimo), stockIdeal: paraEditar(p.stockIdeal), id: p.id, codigo: p.codigo ?? '', rubroId: p.rubroId ?? '', tipo: p.tipo ?? '', urlWeb: p.urlWeb ?? '', proveedorId: p.proveedorId ?? '', descripcion: p.descripcion ?? '' },
         }}
       />
       <StockProducto
         productoId={p.id} stock={p.stock} minimo={p.stockMinimo} unidad={p.unidad}
         filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, cantidad: m.cantidad, concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '' }))}
       />
-      {receta && <RecetaProducto r={receta} nombre={p.nombre} unidad={p.unidad} />}
+      {/* D-099: la receta y la elaboración, solo en los productos tildados como compuestos. */}
+      {receta && p.compuesto && <RecetaProducto r={receta} nombre={p.nombre} unidad={p.unidad} />}
       <HistorialCompleto filas={completo.map((h) => ({ ...h, fecha: h.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) }))} />
       <Historial titulo="Ventas de este producto" total={hist.totalVendido} filas={hist.ventas} base="/ventas" unidad={p.unidad} />
       <Historial titulo="Compras de este producto" total={hist.totalComprado} filas={hist.compras} base="/compras" unidad={p.unidad} />

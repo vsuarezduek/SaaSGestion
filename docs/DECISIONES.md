@@ -744,3 +744,21 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 ## D-096 · Número de versión (21/12)
 - **Estado:** Aceptada (pedido del dueño del 19/12). Esquema y lista en `docs/VERSIONES.md`.
 - **SaaS Gestión vMAYOR.MENOR.ARREGLO**: cada lote publicado sube el del medio y un arreglo urgente el último; v1.0 fue el corte de Mística (11/12). La versión vive en `MARCA.version` y se ve al pie de cada pantalla. Esta publicación es la **v1.5**.
+
+## D-097 · Rentabilidad sin un 21 % escondido: monotributo con el IVA en el costo (22/12)
+- **Estado:** Aceptada (pedido del dueño: «la rentabilidad se calcula sobre el costo tal cual está… no hay un porcentaje agregado en ningún lugar visible»). v1.6. Sin migraciones.
+- **Causa:** «IVA como costo» (D-074) viene apagado por defecto. Apagado, el precio es costo × (1 + utilidad) × (1 + IVA) y la utilidad que se ve descuenta ese IVA. Desde D-086 el producto ya no muestra el IVA, así que el 21 % quedaba invisible.
+- **Decisión:** un comercio **monotributista o exento** (condición fiscal en Ajustes → Empresa; no discrimina IVA) tiene **siempre** el IVA en el costo, aunque no haya tocado el interruptor; no se puede apagar. Rentabilidad = precio ÷ costo − 1, con el costo tal cual. Solo una compra con factura A suma el IVA al costo, nunca al precio (D-074 + D-081).
+- El ajuste único de los costos (sumar el IVA a los productos con costo sin IVA) sigue en Ajustes → Precios e IVA; para un monotributista dice «Ajuste único de los costos». Los precios no cambian.
+- Un responsable inscripto sigue como antes, pero la ficha y el formulario del producto **avisan** que el precio suma el IVA: ningún porcentaje queda escondido.
+- Tests en `apps/panel/test/v16.test.ts`.
+
+## D-098 · Descripción libre del producto (22/12)
+- **Estado:** Aceptada (pedido del dueño, para las etiquetas). v1.6. Migración 0047: `productos.descripcion` (hasta 2000 letras).
+- Campo «Descripción» en el alta y en «Modificar»; la ficha la muestra con los saltos de línea y los enlaces http(s) se pueden tocar (se abren aparte). Queda en el historial del producto (trigger nuevo `productos_historial_extra`). Duplicar la copia.
+- Importador: columna «Descripción del producto» (también «Descripción larga»), con varias líneas entre comillas. «Descripción» sola sigue siendo el nombre, como en las planillas de siempre.
+
+## D-099 · Casilla «Compuesto por otros productos» (22/12)
+- **Estado:** Aceptada (pedido del dueño: la receta y la producción solo en los productos tildados). v1.6. Migración 0047: `productos.compuesto`, como el «fx» del prototipo.
+- La receta, el costo por receta y la elaboración de la ficha, y la lista de producción del Inicio, aparecen solo en los productos compuestos. Agregar un ingrediente tilda la casilla. Al migrar se tildan los que ya tienen receta.
+- La casilla «Integra otros productos» pasa a decir «Para integrar otros productos» (puede ser ingrediente), como en el prototipo. Importador: columna «Compuesto» (Sí/No).

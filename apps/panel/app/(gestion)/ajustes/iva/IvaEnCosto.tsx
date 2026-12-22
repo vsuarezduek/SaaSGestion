@@ -10,7 +10,7 @@ const celda = { padding: '5px 6px', borderBottom: '1px solid #d3e6de', fontSize:
 const COMPROBANTE: Record<string, string> = { factura_a: 'Factura A', factura_b: 'Factura B', remito: 'Remito', sin_comprobante: 'Sin comprobante' };
 const $ = (n: string) => formatearPesos(aCentavos(n));
 
-export default function IvaEnCosto({ activo, desde, candidatos }: { activo: boolean; desde: string | null; candidatos: CandidatoIvaEnCosto[] }) {
+export default function IvaEnCosto({ activo, desde, candidatos, porCondicion = false }: { activo: boolean; desde: string | null; candidatos: CandidatoIvaEnCosto[]; porCondicion?: boolean }) {
   const [elegidos, setElegidos] = useState<Set<string>>(() => new Set(candidatos.filter((c) => c.propuesto).map((c) => c.id)));
   const [filtro, setFiltro] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -37,10 +37,10 @@ export default function IvaEnCosto({ activo, desde, candidatos }: { activo: bool
           es el costo con el IVA; la factura B se carga con el costo final, IVA incluido. La rentabilidad de Estadísticas es precio cobrado − costo. La alícuota de cada producto se sigue usando para los comprobantes.
         </p>
         {msg && <div style={estiloError}>{msg}</div>}
-        <button type="button" style={botonSecundario} disabled={pend} onClick={() => {
+        {porCondicion ? <p style={gris}>Como el comercio es monotributista o exento (Ajustes → Empresa), el IVA va siempre al costo.</p> : <button type="button" style={botonSecundario} disabled={pend} onClick={() => {
           if (!window.confirm('¿Volver a sumar el IVA al precio? Los costos no se revierten: quedan como están.')) return;
           iniciar(async () => { const r = await desactivarIvaEnCostoAccion(); if (r.error) setMsg(r.error); });
-        }}>Volver a sumar el IVA al precio</button>
+        }}>Volver a sumar el IVA al precio</button>}
       </div>
     );
   }
@@ -48,7 +48,8 @@ export default function IvaEnCosto({ activo, desde, candidatos }: { activo: bool
   return (
     <>
       <div style={tarjeta}>
-        <b>Sumar el IVA de las compras al costo</b>
+        <b>{porCondicion ? 'Ajuste único de los costos' : 'Sumar el IVA de las compras al costo'}</b>
+        {porCondicion && <p style={{ ...gris, color: '#1c9764', fontWeight: 600 }}>Como el comercio es monotributista o exento, el IVA ya va al costo: la rentabilidad se calcula sobre el costo tal cual, sin sumar IVA al precio. Falta solo, una vez, sumar el IVA al costo de los productos que lo tienen cargado sin IVA (los de factura A).</p>}
         <p style={gris}>
           Para un comercio que no toma el IVA de sus compras como crédito fiscal (por ejemplo, monotributo). Al activarlo:
         </p>
@@ -66,7 +67,7 @@ export default function IvaEnCosto({ activo, desde, candidatos }: { activo: bool
             const r = await activarIvaEnCostoAccion([...elegidos]);
             if (r.error) setMsg(r.error); else setOk(`Listo: se ajustó el costo de ${r.ajustados} producto${r.ajustados === 1 ? '' : 's'}.`);
           });
-        }}>Activar y ajustar {elegidos.size} producto{elegidos.size === 1 ? '' : 's'}</button>
+        }}>{porCondicion ? 'Ajustar' : 'Activar y ajustar'} {elegidos.size} producto{elegidos.size === 1 ? '' : 's'}</button>
       </div>
       <div style={tarjeta}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>

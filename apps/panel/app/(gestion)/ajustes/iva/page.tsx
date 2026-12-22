@@ -13,7 +13,7 @@ export default async function PreciosEIva() {
   return (
     <main style={{ maxWidth: 900, margin: '0 auto', padding: 24 }}>
       <h1 style={{ fontFamily: 'Georgia, serif' }}>Precios e IVA</h1>
-      <IvaEnCosto activo={e.activo} desde={e.desde ? fecha(e.desde) : null} candidatos={e.candidatos} />
+      <IvaEnCosto activo={e.activo} desde={e.desde ? fecha(e.desde) : null} candidatos={e.candidatos} porCondicion={e.porCondicion} />
     </main>
   );
 }

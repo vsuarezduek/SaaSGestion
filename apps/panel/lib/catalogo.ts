@@ -222,16 +222,18 @@ export interface DetalleProducto {
   stockIdeal: string;
   proveedorId: string | null;
   extras: Record<string, string>;
+  descripcion: string | null;
+  compuesto: boolean;
 }
 
 async function detalleEn(c: PoolClient, id: string): Promise<DetalleProducto | null> {
   const r = await c.query<{
     id: string; codigo: string | null; nombre: string; rubro_id: string | null; tipo: string | null; unidad: string; costo: string; iva: string;
     vendible: boolean; comprable: boolean; integrable: boolean; publicado_web: boolean; url_web: string | null; activo: boolean; precios: Record<string, string>; stock: string; stock_minimo: string; stock_ideal: string;
-    proveedor_id: string | null; datos_extra: Record<string, string>;
+    proveedor_id: string | null; datos_extra: Record<string, string>; descripcion: string | null; compuesto: boolean;
   }>(
     `SELECT p.id, p.codigo, p.nombre, p.rubro_id, p.tipo, p.unidad, p.costo::text AS costo, p.iva::text AS iva, p.vendible, p.comprable,
-            p.integrable, p.publicado_web, p.url_web, p.activo, ${STOCK_SQL}::text AS stock, p.stock_minimo::text AS stock_minimo, p.stock_ideal::text AS stock_ideal, p.proveedor_id, p.datos_extra,
+            p.integrable, p.publicado_web, p.url_web, p.activo, ${STOCK_SQL}::text AS stock, p.stock_minimo::text AS stock_minimo, p.stock_ideal::text AS stock_ideal, p.proveedor_id, p.datos_extra, p.descripcion, p.compuesto,
             COALESCE((SELECT jsonb_object_agg(pp.lista_id, pp.precio::text) FROM producto_precios pp WHERE pp.producto_id = p.id), '{}'::jsonb) AS precios
        FROM productos p WHERE p.id = $1`,
     [id],
@@ -242,6 +244,7 @@ async function detalleEn(c: PoolClient, id: string): Promise<DetalleProducto | n
     id: f.id, codigo: f.codigo, nombre: f.nombre, rubroId: f.rubro_id, tipo: f.tipo, unidad: f.unidad, costo: f.costo, iva: Number(f.iva),
     vendible: f.vendible, comprable: f.comprable, integrable: f.integrable, publicadoWeb: f.publicado_web, urlWeb: f.url_web, activo: f.activo,
     precios: f.precios, stock: f.stock, stockMinimo: f.stock_minimo, stockIdeal: f.stock_ideal, proveedorId: f.proveedor_id, extras: f.datos_extra ?? {},
+    descripcion: f.descripcion, compuesto: f.compuesto,
   };
 }
 
@@ -309,6 +312,8 @@ export async function guardarProducto(s: SesionActiva, id: string | null, entrad
         pid = r.rows[0]!.id;
       }
       if (d.proveedorId !== undefined) await c.query('UPDATE productos SET proveedor_id = $2 WHERE id = $1', [pid, d.proveedorId]);
+      if (d.descripcion !== undefined) await c.query('UPDATE productos SET descripcion = $2 WHERE id = $1 AND descripcion IS DISTINCT FROM $2', [pid, d.descripcion]);
+      if (d.compuesto !== undefined) await c.query('UPDATE productos SET compuesto = $2 WHERE id = $1 AND compuesto <> $2', [pid, d.compuesto]);
       if (d.extras !== undefined) {
         const defs = new Set((await c.query<{ id: string }>('SELECT id FROM datos_extra WHERE activo')).rows.map((x) => x.id));
         const actual = (await c.query<{ e: Record<string, string> }>('SELECT datos_extra AS e FROM productos WHERE id = $1', [pid])).rows[0]!.e ?? {};
@@ -358,9 +363,9 @@ export async function duplicarProducto(s: SesionActiva, id: string): Promise<str
     const nombre = `${o.rows[0].nombre} (copia)`.slice(0, 200);
     const r = await c.query<{ id: string }>(
       `INSERT INTO productos (tenant_id, codigo, nombre, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, publicado_web, url_web,
-                             datos_extra, stock_minimo, stock_ideal, proveedor_id, rinde, instrucciones)
+                             datos_extra, stock_minimo, stock_ideal, proveedor_id, rinde, instrucciones, descripcion, compuesto)
        SELECT tenant_id, $2, $3, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, false, NULL,
-              datos_extra, stock_minimo, stock_ideal, proveedor_id, rinde, instrucciones FROM productos WHERE id = $1 RETURNING id`, [id, codigo, nombre]);
+              datos_extra, stock_minimo, stock_ideal, proveedor_id, rinde, instrucciones, descripcion, compuesto FROM productos WHERE id = $1 RETURNING id`, [id, codigo, nombre]);
     const nuevo = r.rows[0]!.id;
     await c.query('INSERT INTO producto_precios (tenant_id, producto_id, lista_id, precio) SELECT tenant_id, $2, lista_id, precio FROM producto_precios WHERE producto_id = $1', [id, nuevo]);
     await c.query('INSERT INTO receta_ingredientes (tenant_id, producto_id, ingrediente_id, cantidad, orden) SELECT tenant_id, $2, ingrediente_id, cantidad, orden FROM receta_ingredientes WHERE producto_id = $1', [id, nuevo]);

@@ -42,7 +42,7 @@ export async function listaDeProduccion(s: SesionActiva): Promise<FilaProduccion
               (SELECT COALESCE(sum(sm.cantidad), 0) FROM stock_movimientos sm WHERE sm.producto_id = p.id)::numeric(14,3)::text AS stock,
               pl.cantidad_manual::text AS manual, pl.prioridad
          FROM productos p LEFT JOIN produccion_lista pl ON pl.producto_id = p.id
-        WHERE p.activo AND EXISTS (SELECT 1 FROM receta_ingredientes ri WHERE ri.producto_id = p.id)
+        WHERE p.activo AND p.compuesto AND EXISTS (SELECT 1 FROM receta_ingredientes ri WHERE ri.producto_id = p.id)
         ORDER BY pl.prioridad NULLS LAST, lower(p.nombre), p.id`);
     return r.rows.flatMap((f) => {
       const comprometido = pedidos.get(f.id) ?? 0;
@@ -60,12 +60,12 @@ export async function listaDeProduccion(s: SesionActiva): Promise<FilaProduccion
 export async function elaboradosParaProducir(s: SesionActiva): Promise<{ id: string; nombre: string }[]> {
   exigir(s, 'productos');
   return conTenant(s.tenantId, async (c) => (await c.query<{ id: string; nombre: string }>(
-    `SELECT p.id, p.nombre FROM productos p WHERE p.activo AND EXISTS (SELECT 1 FROM receta_ingredientes ri WHERE ri.producto_id = p.id)
+    `SELECT p.id, p.nombre FROM productos p WHERE p.activo AND p.compuesto AND EXISTS (SELECT 1 FROM receta_ingredientes ri WHERE ri.producto_id = p.id)
       ORDER BY lower(p.nombre), p.id LIMIT 1000`)).rows);
 }
 
 async function elaboradoExiste(c: PoolClient, productoId: string): Promise<void> {
-  const r = await c.query('SELECT 1 FROM productos p WHERE p.id = $1 AND p.activo AND EXISTS (SELECT 1 FROM receta_ingredientes ri WHERE ri.producto_id = p.id)', [productoId]);
+  const r = await c.query('SELECT 1 FROM productos p WHERE p.id = $1 AND p.activo AND p.compuesto AND EXISTS (SELECT 1 FROM receta_ingredientes ri WHERE ri.producto_id = p.id)', [productoId]);
   if (r.rowCount === 0) throw new ErrorDeUsuario('El producto no existe o no tiene receta');
 }
 

@@ -95,6 +95,8 @@ export async function agregarIngrediente(s: SesionActiva, productoId: string, in
     await c.query(
       `INSERT INTO receta_ingredientes (tenant_id, producto_id, ingrediente_id, cantidad, orden) VALUES (app.tenant_id(), $1, $2, 1, $3)
        ON CONFLICT (producto_id, ingrediente_id) DO UPDATE SET cantidad = receta_ingredientes.cantidad + 1`, [productoId, ingredienteId, o.rows[0]!.n]);
+    // Un producto con ingredientes es compuesto (D-099).
+    await c.query('UPDATE productos SET compuesto = true WHERE id = $1 AND NOT compuesto', [productoId]);
     await auditar(c, s.usuarioId, 'modificar', 'receta', { agrega: ingredienteId }, { entidadId: productoId });
   });
 }
