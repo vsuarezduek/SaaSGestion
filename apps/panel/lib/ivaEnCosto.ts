@@ -10,12 +10,23 @@ import { z } from 'zod';
 import { auditar, ErrorDeUsuario, type SesionActiva } from './auth.ts';
 import { conTenant, marcarOrigen } from './db.ts';
 import { exigir } from './permisos.ts';
-import { aCentavos, costoConIva, deCentavos } from '../../../packages/dominio/src/index.ts';
+import { aCentavos, costoConIva, deCentavos, discriminaIva, normalizarCondicionEmpresa } from '../../../packages/dominio/src/index.ts';
 
-/** Si el comercio tiene el IVA en el costo (false si todavía no cargó la empresa). */
+/**
+ * Si el comercio tiene el IVA en el costo (false si todavía no cargó la empresa). D-097: un comercio monotributista o exento
+ * (no discrimina IVA) lo tiene siempre, aunque no haya activado el interruptor: así la rentabilidad nunca lleva un 21 % escondido.
+ */
 export async function ivaEnCostoEn(c: PoolClient): Promise<boolean> {
-  const r = await c.query<{ iva_en_costo: boolean }>('SELECT iva_en_costo FROM empresa');
-  return Boolean(r.rows[0]?.iva_en_costo);
+  const r = await c.query<{ iva_en_costo: boolean; condicion_iva: string | null }>('SELECT iva_en_costo, condicion_iva FROM empresa');
+  const f = r.rows[0];
+  if (!f) return false;
+  return f.iva_en_costo || porCondicionFiscal(f.condicion_iva);
+}
+
+/** El comercio no discrimina IVA (monotributo, exento): el IVA de sus compras es siempre un costo. */
+function porCondicionFiscal(condicion: string | null): boolean {
+  const k = normalizarCondicionEmpresa(condicion);
+  return k !== null && !discriminaIva(k);
 }
 
 /** Para las pantallas que calculan precio o utilidad (productos, compras): cualquier usuario del comercio puede leerlo. */
@@ -32,15 +43,20 @@ export interface CandidatoIvaEnCosto {
   propuesto: boolean;
 }
 
-export interface EstadoIvaEnCosto { activo: boolean; desde: Date | null; candidatos: CandidatoIvaEnCosto[] }
+export interface EstadoIvaEnCosto {
+  activo: boolean; desde: Date | null; candidatos: CandidatoIvaEnCosto[];
+  /** D-097: monotributo o exento. El IVA ya va al costo; si `activo` es false falta solo el ajuste único de los costos. */
+  porCondicion: boolean;
+}
 
 /** Estado y, si no está activo, la vista previa del ajuste: productos activos con IVA y costo, con su costo con IVA. */
 export async function estadoIvaEnCosto(s: SesionActiva): Promise<EstadoIvaEnCosto> {
   exigir(s, 'ajustes');
   return conTenant(s.tenantId, async (c) => {
-    const e = await c.query<{ iva_en_costo: boolean; iva_en_costo_desde: Date | null }>('SELECT iva_en_costo, iva_en_costo_desde FROM empresa');
+    const e = await c.query<{ iva_en_costo: boolean; iva_en_costo_desde: Date | null; condicion_iva: string | null }>('SELECT iva_en_costo, iva_en_costo_desde, condicion_iva FROM empresa');
     const activo = Boolean(e.rows[0]?.iva_en_costo);
-    if (activo) return { activo, desde: e.rows[0]!.iva_en_costo_desde, candidatos: [] };
+    const porCondicion = porCondicionFiscal(e.rows[0]?.condicion_iva ?? null);
+    if (activo) return { activo, desde: e.rows[0]!.iva_en_costo_desde, candidatos: [], porCondicion };
     const r = await c.query<{ id: string; codigo: string | null; nombre: string; proveedor: string | null; iva: string; costo: string; ultima: string | null }>(
       `SELECT p.id, p.codigo, p.nombre, pv.nombre AS proveedor, p.iva::text, p.costo::text,
               (SELECT co.comprobante FROM compra_renglones cr JOIN compras co ON co.id = cr.compra_id
@@ -49,7 +65,7 @@ export async function estadoIvaEnCosto(s: SesionActiva): Promise<EstadoIvaEnCost
         WHERE p.activo AND p.iva > 0 AND p.costo > 0
         ORDER BY lower(COALESCE(pv.nombre, '')), lower(p.nombre), p.id`);
     return {
-      activo, desde: null,
+      activo, desde: null, porCondicion,
       candidatos: r.rows.map((f) => ({
         id: f.id, codigo: f.codigo, nombre: f.nombre, proveedor: f.proveedor, iva: Number(f.iva), costo: f.costo,
         costoConIva: deCentavos(costoConIva(aCentavos(f.costo), Number(f.iva))), ultimaCompra: f.ultima,
@@ -98,8 +114,14 @@ export async function activarIvaEnCosto(s: SesionActiva, entrada: unknown): Prom
 export async function desactivarIvaEnCosto(s: SesionActiva): Promise<void> {
   exigir(s, 'ajustes');
   await conTenant(s.tenantId, async (c) => {
+    if (porCondicionFiscal(await condicionDe(c))) throw new ErrorDeUsuario('Un comercio monotributista o exento no toma el IVA de sus compras: el IVA va siempre al costo');
     const r = await c.query("UPDATE empresa SET iva_en_costo = false, actualizado_en = now() WHERE iva_en_costo");
     if (r.rowCount === 0) throw new ErrorDeUsuario('El IVA como costo no está activo');
     await auditar(c, s.usuarioId, 'modificar', 'iva_en_costo', { activo: false }, { antes: { activo: true } });
   });
+}
+
+async function condicionDe(c: PoolClient): Promise<string | null> {
+  const r = await c.query<{ condicion_iva: string | null }>('SELECT condicion_iva FROM empresa');
+  return r.rows[0]?.condicion_iva ?? null;
 }

@@ -25,7 +25,7 @@ export const MAX_DETALLE = 300;
 const ETIQUETAS_CAMPO: Record<string, string> = {
   nombre: 'Nombre', telefono: 'Teléfono', email: 'Email', domicilio: 'Domicilio', localidad: 'Localidad', cuit: 'CUIT', condicion_iva: 'Condición IVA', contacto: 'Contacto',
   categoria: 'Categoría', codigo: 'Código', tipo: 'Tipo', unidad: 'Unidad', costo: 'Costo', iva: 'IVA', stock_minimo: 'Stock mínimo', stock_ideal: 'Stock ideal',
-  vendible: 'Se vende', comprable: 'Se compra', integrable: 'Integra otros', publicado_web: 'Publicado web',
+  vendible: 'Se vende', comprable: 'Se compra', integrable: 'Integra otros', publicado_web: 'Publicado web', compuesto: 'Compuesto', descripcion: 'Descripción',
 };
 const ES_NUMERO = /^-?\d+([.,]\d+)?$/;
 function mismoValor(a: unknown, b: unknown): boolean {
@@ -107,6 +107,9 @@ const ALIAS: Record<string, string[]> = {
   comprable: ['secompra', 'comprable', 'disponiblecompra', 'disponibleparalacompra'],
   integrable: ['integraotros', 'integrable', 'paraintegrarotrosproductos'],
   publicadoweb: ['publicadoweb', 'publicadoenweb', 'publicadoenlaweb', 'tiendaonline'],
+  compuesto: ['compuesto', 'compuestoporotrosproductos'],
+  // D-098: «descripcion» sola es el nombre (planillas de siempre); el texto libre de la ficha va con otro encabezado. Puede tener varias líneas.
+  descripcionproducto: ['descripciondelproducto', 'descripcionlarga', 'detalledelproducto'],
 };
 
 interface Tabla { columnas: Map<string, number>; encabezados: string[]; filas: { n: number; celdas: string[] }[] }
@@ -343,12 +346,14 @@ async function importarProductos(c: PoolClient, s: SesionActiva, t: Tabla, actua
       const marcas = {
         vendible: siNo(celda(t, f, 'vendible'), 'Se vende'), comprable: siNo(celda(t, f, 'comprable'), 'Se compra'),
         integrable: siNo(celda(t, f, 'integrable'), 'Integra otros'), publicadoWeb: siNo(celda(t, f, 'publicadoweb'), 'Publicado web'),
+        compuesto: siNo(celda(t, f, 'compuesto'), 'Compuesto'),
       };
+      const descripcion = celda(t, f, 'descripcionproducto').replace(/\r\n?/g, '\n');
       const v = esquemaProducto.safeParse({
         codigo: celda(t, f, 'codigo'), nombre, rubroId, tipo: celda(t, f, 'tipo'), unidad: celda(t, f, 'unidad') || 'unidad', costo: celda(t, f, 'costo'),
         stockMinimo: cant('stockminimo', 'Stock mínimo'), stockIdeal: cant('stockideal', 'Stock ideal'), iva: alicuotaDe(celda(t, f, 'iva')),
         vendible: marcas.vendible ?? true, comprable: marcas.comprable ?? true, integrable: marcas.integrable ?? true, publicadoWeb: marcas.publicadoWeb ?? false,
-        urlWeb: '', precios, proveedorId, extras,
+        urlWeb: '', precios, proveedorId, extras, descripcion, compuesto: marcas.compuesto ?? false,
       });
       if (!v.success) throw new ErrorDeUsuario(primerError(v.error));
       const d = v.data;
@@ -368,7 +373,7 @@ async function importarProductos(c: PoolClient, s: SesionActiva, t: Tabla, actua
         poner('nombre', 'nombre', d.nombre); poner('codigo', 'codigo', d.codigo); poner('tipo', 'tipo', d.tipo); poner('unidad', 'unidad', d.unidad); poner('costo', 'costo', d.costo);
         poner('iva', 'iva', d.iva); poner('stock_minimo', 'stockminimo', d.stockMinimo); poner('stock_ideal', 'stockideal', d.stockIdeal);
         poner('vendible', 'vendible', d.vendible); poner('comprable', 'comprable', d.comprable); poner('integrable', 'integrable', d.integrable);
-        poner('publicado_web', 'publicadoweb', d.publicadoWeb);
+        poner('publicado_web', 'publicadoweb', d.publicadoWeb); poner('compuesto', 'compuesto', d.compuesto); poner('descripcion', 'descripcionproducto', d.descripcion);
         if (rubroId) cambios.push(['rubro_id', rubroId]);
         if (proveedorId) cambios.push(['proveedor_id', proveedorId]);
         if (Object.keys(extras).length) cambios.push(['datos_extra', JSON.stringify(extras)]);
@@ -384,9 +389,9 @@ async function importarProductos(c: PoolClient, s: SesionActiva, t: Tabla, actua
         res.actualizados++;
       } else {
         const r = await c.query<{ id: string }>(
-          `INSERT INTO productos (tenant_id, codigo, nombre, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, publicado_web, url_web, stock_minimo, stock_ideal, proveedor_id, datos_extra)
-           VALUES (app.tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb) RETURNING id`,
-          [d.codigo, d.nombre, d.rubroId, d.tipo, d.unidad, d.costo, d.iva, d.vendible, d.comprable, d.integrable, d.publicadoWeb, d.urlWeb, d.stockMinimo, d.stockIdeal, proveedorId ?? null, JSON.stringify(extras)]);
+          `INSERT INTO productos (tenant_id, codigo, nombre, rubro_id, tipo, unidad, costo, iva, vendible, comprable, integrable, publicado_web, url_web, stock_minimo, stock_ideal, proveedor_id, datos_extra, descripcion, compuesto)
+           VALUES (app.tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18) RETURNING id`,
+          [d.codigo, d.nombre, d.rubroId, d.tipo, d.unidad, d.costo, d.iva, d.vendible, d.comprable, d.integrable, d.publicadoWeb, d.urlWeb, d.stockMinimo, d.stockIdeal, proveedorId ?? null, JSON.stringify(extras), d.descripcion ?? null, d.compuesto ?? false]);
         id = r.rows[0]!.id;
         await auditar(c, s.usuarioId, 'crear', 'producto', { importado: true, ...d }, { entidadId: id });
         anotarDetalle(res, { fila: f.n, nombre: d.nombre, accion: 'crear', cambios: [...(d.costo && d.costo !== '0' ? [`Costo ${d.costo}`] : []), ...Object.entries(precios).map(([lid, pr]) => `Precio ${listas.find((l) => l.id === lid)?.nombre ?? ''} ${pr}`), ...(stockInicial && Number(stockInicial) !== 0 ? [`Stock inicial ${stockInicial}`] : [])] });

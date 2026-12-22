@@ -15,4 +15,5 @@ Formato **SaaS Gestión vMAYOR.MENOR.ARREGLO** (D-096). La versión publicada es
 | v1.2 | 14/12/2026 | Producción de Primal, IVA como costo, pedidos, producción y venta | #76, #77 | 0040–0043 |
 | v1.3 | 15/12/2026 | Factura B con costo final, stock en «Editar», IVA solo en la factura, elaboración en emergente | #79–#81 | — |
 | v1.4 | 16/12/2026 | Estadísticas por tema, recargo, descuento por total en compras, ajustes del Inicio | #82 | 0044, 0045 |
-| v1.5 | 21/12/2026 | Historial completo del cliente, crédito por mercadería a retirar, recibos y órdenes de pago en emergente, caja por defecto por medio de pago, número de versión al pie | #84, #85, este | 0046 (aplicada en Neon el 21/12) |
+| v1.5 | 21/12/2026 | Historial completo del cliente, crédito por mercadería a retirar, recibos y órdenes de pago en emergente, caja por defecto por medio de pago, número de versión al pie | #84–#87 | 0046 (aplicada en Neon el 21/12) |
+| v1.6 | 22/12/2026 | Rentabilidad sin IVA escondido (monotributo con IVA como costo y aviso en la ficha), casilla «Compuesto» (receta y elaboración solo en compuestos), «Descripción» del producto con enlaces, también en el importador | este | 0047 |

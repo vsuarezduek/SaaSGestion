@@ -14,6 +14,8 @@ export interface Inicial {
   /** Stock actual: al guardar, si cambió, se registra un ajuste por la diferencia (D-082). */
   stock?: string;
   proveedorId: string; extras: Record<string, string>;
+  /** D-098 y D-099. */
+  descripcion: string; compuesto: boolean;
 }
 interface Props {
   inicial: Inicial;
@@ -63,6 +65,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
         precios: Object.fromEntries(Object.entries(d.precios).filter(([, v]) => v.trim() !== '')),
         proveedorId: d.proveedorId || null,
         extras: Object.fromEntries(datosExtra.map((x) => [x.id, d.extras[x.id] ?? ''])),
+        descripcion: d.descripcion, compuesto: d.compuesto,
       }, stockCambio ? d.stock : undefined);
       if (r?.error) { setMsg(r.error); return; }
       if (esNuevo) {
@@ -79,7 +82,7 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
     });
   const cancelar = () => { if (onTerminar) { onTerminar(); return; } setD(base); setMsg(null); setEditando(false); };
 
-  const casilla = (k: 'vendible' | 'comprable' | 'integrable' | 'publicadoWeb', texto: string) => (
+  const casilla = (k: 'vendible' | 'comprable' | 'integrable' | 'compuesto' | 'publicadoWeb', texto: string) => (
     <label style={{ marginRight: 14, fontSize: 14 }}>
       <input type="checkbox" checked={d[k]} onChange={(e) => set(k, e.target.checked)} /> {texto}
     </label>
@@ -139,9 +142,15 @@ export default function FormularioProducto({ inicial, listas, rubros, proveedore
           </label>
         </div>
       ))}
+      {!ivaEnCosto && d.iva > 0 && listas.length > 0 && (
+        <p style={{ fontSize: 12, color: '#5c6d66', margin: '0 0 6px' }}>La utilidad se calcula sin el IVA: el precio suma {String(d.iva).replace('.', ',')} % de IVA encima. Para que no lo sume (monotributo), Ajustes → Precios e IVA.</p>
+      )}
       <div style={{ margin: '10px 0' }}>
-        {casilla('vendible', 'Se vende')}{casilla('comprable', 'Se compra')}{casilla('integrable', 'Integra otros productos')}{casilla('publicadoWeb', 'Publicado en la tienda')}
+        {casilla('vendible', 'Se vende')}{casilla('comprable', 'Se compra')}{casilla('integrable', 'Para integrar otros productos')}{casilla('compuesto', 'Compuesto por otros productos (la receta se carga en la ficha)')}{casilla('publicadoWeb', 'Publicado en la tienda')}
       </div>
+      <label style={etiqueta}>Descripción (opcional: medidas, materiales, enlaces…)
+        <textarea style={{ ...campo, minHeight: 80, fontFamily: 'inherit' }} maxLength={2000} value={d.descripcion} onChange={(e) => set('descripcion', e.target.value)} />
+      </label>
       <label style={etiqueta}>Enlace en la tienda online (opcional)<input style={campo} value={d.urlWeb} onChange={(e) => set('urlWeb', e.target.value)} /></label>
       {datosExtra.length > 0 && (
         <>

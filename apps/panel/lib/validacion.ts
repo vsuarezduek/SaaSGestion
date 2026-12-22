@@ -48,6 +48,9 @@ export const esquemaProducto = z.object({
   // Opcionales: si no vienen, al modificar se conserva lo que el producto ya tenía.
   proveedorId: z.string().uuid().nullable().optional(),
   extras: z.record(z.string().uuid(), z.string().trim().max(120, 'Un dato extra es demasiado largo')).optional(),   // id del dato → valor ('' = sin valor)
+  // D-098: texto libre de la ficha ('' = sin descripción). D-099: compuesto por otros productos (muestra receta y elaboración).
+  descripcion: z.string().trim().max(2000, 'La descripción es demasiado larga (hasta 2000 letras)').transform((v) => v || null).nullable().optional(),
+  compuesto: z.boolean().optional(),
 });
 
 export type DatosProducto = z.infer<typeof esquemaProducto>;
