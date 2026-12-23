@@ -28,6 +28,16 @@ Usar valores distintos en Preview/staging y en Producción.
 3. **Permisos de API → Microsoft Graph → Delegados**: `Mail.Send`, `offline_access`, `openid`, `email`. No requiere consentimiento de administrador.
 4. **Certificados y secretos → Nuevo secreto de cliente**. Copiar el *valor* (se muestra una vez). Vence como máximo a los 24 meses: anotar la fecha para renovarlo.
 
+## Aviso de comercios nuevos (D-104)
+Para recibir un mail por cada alta de prueba gratuita, en Vercel (Producción):
+
+| Variable | Qué es |
+|---|---|
+| `AVISO_ALTAS_DESDE` | Identificador del comercio cuya casilla conectada (Ajustes → Correo) manda el aviso. |
+| `AVISO_ALTAS_PARA` | Correo que recibe los avisos. |
+
+Sin las dos no se manda nada. Si el envío falla, el alta sigue igual y el error queda en la auditoría de ese comercio.
+
 ## Seguridad
 - Solo el permiso de enviar. El token de renovación se guarda cifrado (AES-256-GCM) y atado al comercio: copiado a otro comercio no se puede abrir.
 - El flujo de conexión usa un *estado* firmado, con vencimiento de 10 minutos y atado a la persona, al comercio y al navegador (cookie); sin eso se rechaza.
