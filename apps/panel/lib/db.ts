@@ -88,6 +88,15 @@ export async function sinTenant<T>(fn: (cliente: PoolClient) => Promise<T>): Pro
   return enTransaccion('BEGIN; SET LOCAL ROLE app_user', fn);
 }
 
+/**
+ * Para el panel de la plataforma (D-105): corre como plataforma_user, un rol sin acceso a ninguna tabla que solo puede
+ * llamar a las funciones app.plataforma_* (cantidades entre comercios, consultas y comunicados). app_user no puede
+ * llamarlas. Quién puede entrar acá lo decide `esAdminPlataforma` (lib/plataforma.ts), siempre en el servidor.
+ */
+export async function conPlataforma<T>(fn: (cliente: PoolClient) => Promise<T>): Promise<T> {
+  return enTransaccion('BEGIN; SET LOCAL ROLE plataforma_user', fn);
+}
+
 /** Origen de un cambio en un producto, para su historial (D-054): el trigger de la base lo lee junto con el usuario. Vale solo en esta transacción. */
 export type OrigenCambio = 'manual' | 'compra' | 'masiva' | 'importacion' | 'receta';
 export async function marcarOrigen(c: PoolClient, usuarioId: string | null, origen: OrigenCambio): Promise<void> {

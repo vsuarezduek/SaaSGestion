@@ -31,7 +31,7 @@ export function configAviso(env: NodeJS.ProcessEnv = process.env): ConfigAviso |
   return { desde, para };
 }
 
-const fechaHoraAr = (d: Date): string =>
+export const fechaHoraAr = (d: Date): string =>
   d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** Asunto, texto y HTML del aviso. Todo dato que escribió la persona que se dio de alta se escapa en el HTML. */
@@ -59,13 +59,29 @@ export function mensajeDeAviso(a: DatosAlta): { asunto: string; texto: string; h
  * Manda el aviso. Nunca lanza: el alta ya quedó hecha y un problema con el correo no puede frenarla.
  * Devuelve qué pasó, deja constancia en la auditoría del comercio que envía y los errores también en el log del servidor.
  */
-export async function avisarAlta(a: DatosAlta, f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env): Promise<'enviado' | 'sin_configurar' | 'error'> {
+export async function avisarAlta(a: DatosAlta, f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env): Promise<ResultadoAviso> {
+  return enviarAvisoPlataforma(mensajeDeAviso(a), 'aviso_alta', { comercio: a.slug }, f, env);
+}
+
+export type ResultadoAviso = 'enviado' | 'sin_configurar' | 'error';
+
+/**
+ * Manda un aviso al dueño de la plataforma (alta de un comercio, consulta de soporte…) con la configuración de arriba.
+ * Nunca lanza. Deja constancia en la auditoría del comercio que envía, con `entidad` y los datos de `constancia`.
+ */
+export async function enviarAvisoPlataforma(
+  m: { asunto: string; texto: string; html: string },
+  entidad: string,
+  constancia: Record<string, unknown>,
+  f: Fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ResultadoAviso> {
   const cfg = configAviso(env);
   if (!cfg) return 'sin_configurar';
   try {
     const remitente = await comercioPorSlug(cfg.desde);
     if (!remitente) {
-      console.error(`[aviso de alta] No existe el comercio ${cfg.desde} (AVISO_ALTAS_DESDE)`);
+      console.error(`[${entidad}] No existe el comercio ${cfg.desde} (AVISO_ALTAS_DESDE)`);
       return 'error';
     }
     const cx = await conTenant(remitente.id, async (c) => {
@@ -73,10 +89,9 @@ export async function avisarAlta(a: DatosAlta, f: Fetch = fetch, env: NodeJS.Pro
       return r.rows[0] ?? null;
     });
     if (!cx) {
-      console.error(`[aviso de alta] El comercio ${cfg.desde} no tiene casilla conectada en Ajustes → Correo`);
+      console.error(`[${entidad}] El comercio ${cfg.desde} no tiene casilla conectada en Ajustes → Correo`);
       return 'error';
     }
-    const m = mensajeDeAviso(a);
     let resultado: 'enviado' | 'error' = 'enviado';
     let detalle: string | null = null;
     try {
@@ -85,14 +100,14 @@ export async function avisarAlta(a: DatosAlta, f: Fetch = fetch, env: NodeJS.Pro
     } catch (e) {
       resultado = 'error';
       detalle = e instanceof ErrorDeCorreo ? e.message.slice(0, 300) : 'Error inesperado al enviar';
-      console.error('[aviso de alta] No se pudo enviar', e);
+      console.error(`[${entidad}] No se pudo enviar`, e);
     }
     await conTenant(remitente.id, (c) =>
-      auditar(c, null, resultado === 'enviado' ? 'enviar' : 'error_envio', 'aviso_alta', { para: cfg.para, comercio: a.slug, detalle }),
+      auditar(c, null, resultado === 'enviado' ? 'enviar' : 'error_envio', entidad, { para: cfg.para, ...constancia, detalle }),
     );
     return resultado;
   } catch (e) {
-    console.error('[aviso de alta] Error inesperado', e);
+    console.error(`[${entidad}] Error inesperado`, e);
     return 'error';
   }
 }
