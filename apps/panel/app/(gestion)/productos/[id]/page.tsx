@@ -5,12 +5,9 @@ import { datosExtraConValores, proveedoresParaProducto } from '../../../../lib/e
 import { historialCompleto, historialDeProducto, type MovimientoHistorial } from '../../../../lib/historialProducto.ts';
 import HistorialCompleto from './HistorialCompleto.tsx';
 import { sesionObligatoria } from '../../../../lib/sesion.ts';
-import { movimientosDeStock } from '../../../../lib/stock.ts';
 import { estaMarcadoParaPedir } from '../../../../lib/aPedir.ts';
 import { tarjeta } from '../../../../lib/estilos.ts';
 import FichaProducto from '../FichaProducto.tsx';
-import RecetaProducto from '../receta/RecetaProducto.tsx';
-import StockProducto from '../StockProducto.tsx';
 import { formaParteDe, obtenerReceta } from '../../../../lib/recetas.ts';
 import { ivaEnCosto } from '../../../../lib/ivaEnCosto.ts';
 import { aCentavos, estadoStock, formatearCantidad, formatearPesos, ivaDelPrecio, utilidadDesdePrecio } from '../../../../../../packages/dominio/src/index.ts';
@@ -40,7 +37,7 @@ export default async function FichaDeProducto({ params, searchParams }: { params
   const { id } = await params;
   const { duplicado } = await searchParams;
   const s = await sesionObligatoria();
-  const [p, listas, rubros, movs, proveedores, datosExtra, hist, receta, marcado, usos, conIvaEnCosto] = await Promise.all([obtenerProducto(s, id), listasDePrecios(s), listarRubros(s), movimientosDeStock(s, id), proveedoresParaProducto(s), datosExtraConValores(s), historialDeProducto(s, id), obtenerReceta(s, id), estaMarcadoParaPedir(s, id), formaParteDe(s, id), ivaEnCosto(s)]);
+  const [p, listas, rubros, proveedores, datosExtra, hist, receta, marcado, usos, conIvaEnCosto] = await Promise.all([obtenerProducto(s, id), listasDePrecios(s), listarRubros(s), proveedoresParaProducto(s), datosExtraConValores(s), historialDeProducto(s, id), obtenerReceta(s, id), estaMarcadoParaPedir(s, id), formaParteDe(s, id), ivaEnCosto(s)]);
   const completo = await historialCompleto(s, id);
   if (!p) notFound();
   const proveedor = proveedores.find((x) => x.id === p.proveedorId);
@@ -114,18 +111,13 @@ export default async function FichaDeProducto({ params, searchParams }: { params
       {duplicado && <div style={{ background: '#d9f1f2', color: '#1b5f63', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>Producto duplicado con stock en 0. Revisá el nombre y el código con «Editar».</div>}
       <FichaProducto
         cabecera={cabecera} numeros={numeros} marcado={p.comprable ? marcado : null}
+        receta={receta && p.compuesto ? { r: receta, nombre: p.nombre, unidad: p.unidad } : null}
         formulario={{
           ivaEnCosto: conIvaEnCosto,
           listas, proveedores, datosExtra, rubros: rubros.filter((r) => r.activo || r.id === p.rubroId),
           inicial: { ...p, stock: paraEditar(p.stock), stockMinimo: paraEditar(p.stockMinimo), stockIdeal: paraEditar(p.stockIdeal), id: p.id, codigo: p.codigo ?? '', rubroId: p.rubroId ?? '', tipo: p.tipo ?? '', urlWeb: p.urlWeb ?? '', proveedorId: p.proveedorId ?? '', descripcion: p.descripcion ?? '' },
         }}
       />
-      <StockProducto
-        productoId={p.id} stock={p.stock} minimo={p.stockMinimo} unidad={p.unidad}
-        filas={movs.map((m) => ({ id: m.id, fecha: m.creadoEn.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }), tipo: m.tipo, cantidad: m.cantidad, concepto: m.concepto ?? '', revertido: m.revertido, usuario: m.usuario ?? '' }))}
-      />
-      {/* D-099: la receta y la elaboración, solo en los productos tildados como compuestos. */}
-      {receta && p.compuesto && <RecetaProducto r={receta} nombre={p.nombre} unidad={p.unidad} />}
       <HistorialCompleto filas={completo.map((h) => ({ ...h, fecha: h.fecha.toLocaleString('es-AR', { hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) }))} />
       <Historial titulo="Ventas de este producto" total={hist.totalVendido} filas={hist.ventas} base="/ventas" unidad={p.unidad} />
       <Historial titulo="Compras de este producto" total={hist.totalComprado} filas={hist.compras} base="/compras" unidad={p.unidad} />

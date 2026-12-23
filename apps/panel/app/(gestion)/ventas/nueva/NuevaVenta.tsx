@@ -132,8 +132,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
     else { setDescTotal(String(pctEquivalente || 0)); setModoDesc('pct'); }
   };
 
-  // ───────── Guardado automático (venta abierta) ─────────
-  // Apenas hay un producto cargado, la venta queda guardada como abierta: cualquier usuario puede retomarla.
+  // ───────── Venta abierta ─────────
+  // Se guarda como abierta (cualquier usuario puede retomarla) solo con «Dejar abierta» o «Guardar como pedido» (D-100).
   const [abiertaId, setAbiertaId] = useState<string | null>(abierta?.id ?? null);
   const abiertaRef = useRef<string | null>(abierta?.id ?? null);
   const versionRef = useRef(abierta?.version ?? 0);
@@ -166,7 +166,8 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
       versionRef.current = r.version!;
       setAbiertaId(r.id!);
       if (typeof window !== 'undefined') window.history.replaceState(null, '', `/ventas/nueva?abierta=${r.id}`);
-      setGuardado(`Guardada automáticamente · ${new Date().toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })}`);
+      huellaGuardada.current = JSON.stringify(borradorRef.current);
+      setGuardado(`Guardada · ${new Date().toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })}`);
       return true;
     });
     cola.current = tarea.catch(() => false);
@@ -174,12 +175,16 @@ export default function NuevaVenta({ listas, medios, cajas, categorias, clienteI
   };
   const huella = JSON.stringify(borrador);
   const huellaGuardada = useRef(huella); // lo que se cargó al abrir ya está guardado: no se vuelve a guardar sin cambios
+  // v2.0 (D-100): ya no se guarda sola mientras se cargan productos (cada guardado refrescaba la pantalla y podía sacar al
+  // usuario de donde estaba). Se guarda al cerrar, al «Dejar abierta» o al «Guardar como pedido». Si se quiere salir con
+  // cambios sin guardar, el navegador pregunta antes.
+  const sinGuardar = renglones.length > 0 && !detenido.current && huella !== huellaGuardada.current;
   useEffect(() => {
-    if (renglones.length === 0 || detenido.current || huella === huellaGuardada.current) return;
-    const t = setTimeout(() => { huellaGuardada.current = huella; void guardarAhora(); }, 1500);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [huella]);
+    if (!sinGuardar) return;
+    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [sinGuardar]);
   const dejarAbierta = () => iniciar(async () => {
     setMsg(null);
     if (renglones.length === 0) { setMsg('Cargá al menos un producto para dejar la venta abierta'); return; }

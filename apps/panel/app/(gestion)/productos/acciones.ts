@@ -5,7 +5,7 @@ import { marcarParaPedir } from '../../../lib/aPedir.ts';
 import { archivarProducto, duplicarProducto, eliminarProducto, guardarProducto, listarProductos, type FilaProducto } from '../../../lib/catalogo.ts';
 import { ErrorDeUsuario } from '../../../lib/auth.ts';
 import { ErrorDePermiso } from '../../../lib/permisos.ts';
-import { fijarStockDesdeFicha, registrarStock, revertirStock } from '../../../lib/stock.ts';
+import { fijarStockDesdeFicha } from '../../../lib/stock.ts';
 import { modificacionMasiva, type EntradaMasiva, type ResultadoMasiva } from '../../../lib/masiva.ts';
 import { sesionObligatoria } from '../../../lib/sesion.ts';
 import { esquemaStockFicha, primerError } from '../../../lib/validacion.ts';
@@ -67,30 +67,6 @@ export async function eliminarProductoAccion(id: string): Promise<Resultado> {
   }
   revalidatePath('/productos', 'layout');
   redirect('/productos');
-}
-
-export async function movimientoStockAccion(productoId: string, datos: unknown): Promise<Resultado> {
-  const s = await sesionObligatoria();
-  try {
-    await registrarStock(s, productoId, datos);
-  } catch (e) {
-    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
-    throw e;
-  }
-  revalidatePath(`/productos/${productoId}`);
-  return {};
-}
-
-export async function revertirStockAccion(productoId: string, movimientoId: string): Promise<Resultado> {
-  const s = await sesionObligatoria();
-  try {
-    await revertirStock(s, productoId, movimientoId);
-  } catch (e) {
-    if (e instanceof ErrorDeUsuario || e instanceof ErrorDePermiso) return { error: e.message };
-    throw e;
-  }
-  revalidatePath(`/productos/${productoId}`);
-  return {};
 }
 
 export async function masivaAccion(entrada: EntradaMasiva, simular: boolean): Promise<{ error?: string; resultado?: ResultadoMasiva }> {

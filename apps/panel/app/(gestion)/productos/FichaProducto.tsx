@@ -3,6 +3,7 @@ import { BotonEditar } from '../Edicion.tsx';
 import { useState, useTransition, type ComponentProps, type ReactNode } from 'react';
 import { botonSecundario as base, error as estiloError } from '../../../lib/estilos.ts';
 import FormularioProducto from './FormularioProducto.tsx';
+import RecetaProducto from './receta/RecetaProducto.tsx';
 import { archivarProductoAccion, duplicarProductoAccion, eliminarProductoAccion, marcarParaPedirAccion } from './acciones.ts';
 
 const botonSecundario = { ...base, fontSize: 14, fontFamily: 'inherit' } as const;
@@ -15,18 +16,20 @@ interface Props {
   formulario: Omit<ComponentProps<typeof FormularioProducto>, 'onTerminar'>;
   /** null si el producto no se compra (no se puede marcar para pedir). */
   marcado: boolean | null;
+  /** Solo productos compuestos (D-099): la receta, en lectura; con «Editar», editable (D-101). */
+  receta?: ComponentProps<typeof RecetaProducto> | null;
 }
 
 /**
  * La parte de arriba de la ficha del producto como el prototipo: el resumen con «Marcar para pedir», «✏️ Editar»
  * y «Eliminar». «Editar» cambia el resumen y las tarjetas por el formulario, con la barra fija Guardar / Cancelar.
  */
-export default function FichaProducto({ cabecera, numeros, formulario, marcado }: Props) {
+export default function FichaProducto({ cabecera, numeros, formulario, marcado, receta = null }: Props) {
   const [editando, setEditando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [pend, iniciar] = useTransition();
   const { id, nombre, activo } = formulario.inicial;
-  if (editando) return <FormularioProducto {...formulario} onTerminar={() => setEditando(false)} />;
+  if (editando) return <><FormularioProducto {...formulario} onTerminar={() => setEditando(false)} />{receta && <RecetaProducto {...receta} editable />}</>;
   return (
     <>
       <div style={{ background: '#fff', border: '1px solid #d3e6de', borderRadius: 12, padding: 16, marginBottom: 14 }}>
@@ -54,6 +57,7 @@ export default function FichaProducto({ cabecera, numeros, formulario, marcado }
         </div>
       </div>
       {numeros}
+      {receta && <RecetaProducto {...receta} editable={false} />}
     </>
   );
 }
