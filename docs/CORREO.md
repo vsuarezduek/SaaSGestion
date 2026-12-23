@@ -38,6 +38,13 @@ Para recibir un mail por cada alta de prueba gratuita, en Vercel (Producción):
 
 Sin las dos no se manda nada. Si el envío falla, el alta sigue igual y el error queda en la auditoría de ese comercio.
 
+Las mismas dos variables mandan también un aviso por cada **consulta de soporte** nueva y cada mensaje nuevo en una consulta (D-105).
+
+## Panel de la plataforma (D-105)
+| Variable | Qué es |
+|---|---|
+| `PLATAFORMA_COMERCIO` | Identificador del comercio cuyos administradores ven «Plataforma» en el menú (comercios, consultas y comunicados). Conviene el mismo de `AVISO_ALTAS_DESDE`. Sin ella no hay panel. |
+
 ## Seguridad
 - Solo el permiso de enviar. El token de renovación se guarda cifrado (AES-256-GCM) y atado al comercio: copiado a otro comercio no se puede abrir.
 - El flujo de conexión usa un *estado* firmado, con vencimiento de 10 minutos y atado a la persona, al comercio y al navegador (cookie); sin eso se rechaza.
