@@ -29,10 +29,14 @@ export default async function Bienvenida({ searchParams }: { searchParams: Promi
       ) : null}
       <div style={tarjeta}>
         <b>Por dónde empezar</b>
-        <div style={paso}><span>1.</span><span><Link href="/ajustes" style={vinculo}>Ajustes</Link>: datos de la empresa y logo, cajas, medios de pago y rubros.</span></div>
-        <div style={paso}><span>2.</span><span><Link href="/productos" style={vinculo}>Productos</Link>: cargalos uno por uno o importalos desde una planilla (Ajustes → Importar).</span></div>
+        <p style={{ margin: '6px 0 4px', color: '#3d5a4f' }}>
+          Ya te dejamos dos cajas abiertas (Efectivo y Banco) y los medios de pago Efectivo, Transferencia, Débito y Crédito, para que puedas hacer tu primera venta. Cambialos cuando quieras en Ajustes.
+        </p>
+        <div style={paso}><span>1.</span><span><Link href="/productos" style={vinculo}>Productos</Link>: cargalos uno por uno o importalos desde una planilla (Ajustes → Importar).</span></div>
+        <div style={paso}><span>2.</span><span><Link href="/ventas" style={vinculo}>Ventas</Link>: hacé una venta de prueba y mirá cómo queda en la caja y en el Inicio.</span></div>
         <div style={paso}><span>3.</span><span><Link href="/clientes" style={vinculo}>Clientes</Link> y <Link href="/proveedores" style={vinculo}>proveedores</Link>, con sus saldos iniciales.</span></div>
-        <div style={{ ...paso, borderBottom: 0 }}><span>4.</span><span>Sumá a tu equipo desde Ajustes → Usuarios, con los permisos de cada uno.</span></div>
+        <div style={paso}><span>4.</span><span><Link href="/ajustes" style={vinculo}>Ajustes</Link>: datos de la empresa y logo, cajas, medios de pago y rubros.</span></div>
+        <div style={{ ...paso, borderBottom: 0 }}><span>5.</span><span>Sumá a tu equipo desde Ajustes → Usuarios, con los permisos de cada uno.</span></div>
       </div>
       <p style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <Link href="/ajustes" style={enlace}>Empezar a configurar</Link>

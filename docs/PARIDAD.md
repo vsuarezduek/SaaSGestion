@@ -162,7 +162,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | Función | Estado | Nota |
 |---|---|---|
 | **Página principal pública** (one page: qué hace, cómo empezar, preguntas) con ingreso | ✅ | D-060. Reemplaza el «Sistema en construcción» de la raíz |
-| **Prueba gratuita**: alta de comercio desde la página, con ingreso automático y bienvenida | 🟡 | D-060. Abierta en staging/Preview; en producción falta aplicar la migración 0034 y poner `PRUEBA_GRATUITA=activa`. Sin vencimiento ni cobro todavía |
+| **Prueba gratuita**: alta de comercio desde la página, con ingreso automático, bienvenida y cajas y medios de pago listos para vender | 🟡 | D-060, D-103. Abierta en todos los entornos desde la v2.0 (`PRUEBA_GRATUITA=cerrada` la cierra). Sin vencimiento ni cobro todavía |
 | **Términos y condiciones**: página pública `/terminos`, aceptación obligatoria en el alta de prueba con constancia (versión, administrador, fecha, hash de IP) | 🟡 | D-069. Migración 0038. Falta: revisión de un abogado, pedir aceptación a los comercios ya creados y a cada versión nueva, y botones de baja y arrepentimiento cuando haya planes pagos |
 | **Sumar los datos de otro gestor** a un comercio que ya opera (insumos, costos, precios, recetas, clientes con saldo y notas) | ✅ | D-073. `scripts/sumar-carpeta.ts`; se usó para pasar la producción de Primal a Mística |
 | **IVA como costo** (Ajustes → Precios e IVA): el precio no suma IVA, las compras con factura A dejan el costo con IVA (la B, D-081), ajuste único de costos al activarlo | ✅ | D-074. Migración 0040 |
