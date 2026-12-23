@@ -109,7 +109,7 @@ async function cargarConfiguracionInicial(c: PoolClient, usuarioId: string): Pro
  * Todo en una sola transacción: el comercio, el registro del alta, la aceptación de los términos y la configuración inicial
  * entran juntos o no entra nada.
  */
-export async function crearComercioDePrueba(a: AltaPrueba): Promise<{ id: string; slug: string }> {
+export async function crearComercioDePrueba(a: AltaPrueba): Promise<{ id: string; slug: string; rubro: string }> {
   const p = Entrada.safeParse(a);
   if (!p.success) throw new ErrorDeUsuario(p.error.issues[0]?.message ?? 'Revisá los datos');
   const d = p.data;
@@ -168,6 +168,6 @@ export async function crearComercioDePrueba(a: AltaPrueba): Promise<{ id: string
     ]);
     await cargarConfiguracionInicial(c, adminId);
     await c.query("SELECT set_config('app.tenant_id', '', true)");
-    return creado;
+    return { ...creado, rubro };
   });
 }

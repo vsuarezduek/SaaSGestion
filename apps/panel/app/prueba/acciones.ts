@@ -2,8 +2,10 @@
 
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { ErrorDeUsuario, ingresar } from '../../lib/auth.ts';
 import { crearComercioDePrueba, pruebaGratuitaAbierta } from '../../lib/altaPrueba.ts';
+import { avisarAlta } from '../../lib/avisoAlta.ts';
 import { COOKIE_SESION, ipDe } from '../../lib/sesion.ts';
 
 const conError = (mensaje: string): never => redirect(`/?prueba=${encodeURIComponent(mensaje)}#prueba`);
@@ -17,8 +19,9 @@ export async function crearPruebaAccion(datos: FormData): Promise<void> {
 
   const ip = ipDe(await headers());
   let slug = '';
+  let rubro = '';
   try {
-    ({ slug } = await crearComercioDePrueba({
+    ({ slug, rubro } = await crearComercioDePrueba({
       nombre: campo('nombre'),
       rubro: campo('rubro'),
       nombreAdmin: campo('nombreAdmin'),
@@ -32,6 +35,10 @@ export async function crearPruebaAccion(datos: FormData): Promise<void> {
     if (!(e instanceof ErrorDeUsuario)) throw e;
     conError(e.message);
   }
+
+  // Aviso al dueño de la plataforma (D-104): sale después de responder, así no demora el alta, y si falla no la frena.
+  const aviso = { nombre: campo('nombre').trim(), slug, rubro, nombreAdmin: campo('nombreAdmin').trim(), email: campo('email').trim(), fecha: new Date() };
+  after(() => avisarAlta(aviso));
 
   const r = await ingresar({ slug, email: campo('email'), contrasena: campo('contrasena'), ip });
   if (!r.ok) redirect(`/ingresar?creado=${encodeURIComponent(slug)}`);

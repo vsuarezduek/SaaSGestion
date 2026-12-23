@@ -785,3 +785,13 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - **Plazo de la prueba:** no se fija todavía. Los términos (D-069, punto 3) ya cubren ese caso: sin plazo informado, la prueba dura hasta que la plataforma avise el fin por correo con 15 días de anticipación.
 - **Pendiente (igual que en D-060):** plazo y qué pasa al vencer (junto con planes y cobro), confirmación del correo, aviso al dueño por cada alta y plantillas por rubro.
 - **Tests:** `apps/panel/test/altaPrueba.test.ts` (abierta en producción y cierre con `cerrada`, cajas y medios iniciales con su caja por defecto, primera venta en efectivo sin tocar Ajustes, aislamiento entre comercios).
+
+## D-104 · Aviso por mail de cada comercio nuevo (23/12)
+- **Estado:** Aceptada (el dueño respondió «sí» a que el sistema le mande un mail cada vez que se registra un comercio). Sin migraciones y sin dependencias ni servicios nuevos.
+- **Cómo sale:** desde la casilla conectada en **Ajustes → Correo** (Gmail u Outlook, D-032) de un comercio que se elige por configuración, el mismo mecanismo de los comprobantes. Lo más prolijo es un comercio propio de la plataforma (por ejemplo, uno dado de alta con la prueba gratuita) con la casilla de SaaS Gestión conectada.
+- **Configuración (variables de entorno en Vercel, nunca en el repo):** `AVISO_ALTAS_DESDE` = identificador del comercio que envía; `AVISO_ALTAS_PARA` = correo que recibe los avisos. Sin las dos, no se manda nada.
+- **Qué dice:** nombre del comercio, identificador, rubro, administrador, su correo y fecha y hora de Argentina. Los datos que escribió quien se dio de alta se escapan en el HTML.
+- **Nunca frena el alta:** se manda después de responder (`after` de Next), así no demora la bienvenida. Si la casilla no está conectada, venció o el envío falla, el alta queda igual; el error va al log del servidor y a la auditoría del comercio que envía (`aviso_alta`, `enviar` o `error_envio`). La cantidad la limita el tope de altas de D-060 (50 por día).
+- **Límite conocido:** con la app de Google en modo Prueba, el permiso de Gmail vence a los 7 días (docs/CORREO.md); con Outlook no pasa.
+- **Tests:** `apps/panel/test/avisoAlta.test.ts` (configuración, mensaje escapado y con hora de Argentina, envío desde la casilla elegida con constancia, fallas que no lanzan).
+
