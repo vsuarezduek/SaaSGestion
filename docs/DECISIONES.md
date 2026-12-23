@@ -763,6 +763,20 @@ La base de producción (Neon, rama `main`) está reservada y vacía a propósito
 - La receta, el costo por receta y la elaboración de la ficha, y la lista de producción del Inicio, aparecen solo en los productos compuestos. Agregar un ingrediente tilda la casilla. Al migrar se tildan los que ya tienen receta.
 - La casilla «Integra otros productos» pasa a decir «Para integrar otros productos» (puede ser ingrediente), como en el prototipo. Importador: columna «Compuesto» (Sí/No).
 
+## D-100 · La venta no se guarda sola (23/12)
+- **Estado:** Aceptada (pedido del dueño: «se me refresca la página cuando cargo un producto… que no se guarde automáticamente sino al cerrar, dejar abierta o guardar como pedido»). v2.0. Sin migraciones. Reemplaza el guardado automático de las ventas abiertas (PR #15).
+- **Causa:** cada guardado automático (1,5 s después de un cambio) llamaba a una acción del servidor que revalida `/ventas`, y eso refrescaba la pantalla mientras se cargaban productos.
+- **Decisión:** la venta se guarda solo al **cerrarla**, con **«Dejar abierta»** o con **«Guardar como pedido»**. Si se quiere cerrar o recargar la pestaña con productos cargados sin guardar, el navegador pregunta antes. Las ventas abiertas siguen compartidas entre usuarios una vez guardadas.
+
+## D-101 · Receta plegable y editable solo desde «Editar» (23/12)
+- **Estado:** Aceptada (pedido del dueño). v2.0. Sin migraciones.
+- En la ficha de un producto compuesto (D-099) la receta aparece plegada y en modo lectura: ingredientes con cantidad y costo, rinde, instrucciones y elaboraciones. Con «✏️ Editar» del producto se abre editable debajo del formulario (agregar, quitar, cantidades, rinde, instrucciones, aplicar costo); esos cambios se guardan en el momento.
+- Registrar o anular una elaboración es una operación, no una edición: se puede desde la ficha y desde la producción del Inicio.
+
+## D-102 · Stock de la ficha solo desde «Editar» (23/12)
+- **Estado:** Aceptada (pedido del dueño: «solo al editar producto puedo editar stock como el resto de cosas»). v2.0. Sin migraciones.
+- Se saca de la ficha el desplegable de stock con «Registrar» y «Revertir» (y sus acciones del servidor). El stock actual se cambia en «Editar», junto al mínimo y el ideal (D-086): al guardar queda un ajuste por la diferencia, como siempre (libro append-only). Los movimientos se siguen viendo en el historial completo del producto.
+
 ## D-103 · Cuentas gratuitas abiertas en producción, con cajas y medios listos (23/12)
 - **Estado:** Aceptada (pedido del dueño del 23/12: «que ya se pueda en la nueva versión 2.0 crear cuentas nuevas gratuitas, para que algún comercio pueda probar el sistema»). v2.0. Sin migraciones: usa la 0034 (altas de prueba) y la 0038 (términos), ya aplicadas en producción.
 - **Producción:** el alta de prueba de la página principal (D-060) queda abierta en todos los entornos, también en producción. Cambia la regla de D-060: ya no hace falta `PRUEBA_GRATUITA=activa`. Para cerrarla sin tocar código (por ejemplo, ante abuso) se pone `PRUEBA_GRATUITA=cerrada` en Vercel y se vuelve a desplegar; la página vuelve a decir «escribinos y te damos acceso». Siguen los límites de D-060 (campo trampa, 3 altas por IP y 50 en total cada 24 horas).

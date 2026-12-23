@@ -11,7 +11,13 @@ import {
 
 const plata = (t: string) => formatearPesos(aCentavos(t));
 
-export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombre: string; unidad: string }) {
+/**
+ * Receta del producto compuesto (v2.0, D-101): plegada de entrada. En la ficha se ve en modo lectura; los ingredientes, las cantidades,
+ * el rinde, las instrucciones y el costo se cambian solo con «✏️ Editar» del producto (`editable`). Registrar o anular una elaboración
+ * es una operación, no una edición: se puede siempre.
+ */
+export default function RecetaProducto({ r, nombre, unidad, editable = false }: { r: Receta; nombre: string; unidad: string; editable?: boolean }) {
+  const [abierta, setAbierta] = useState(editable);
   const [tab, setTab] = useState<'ing' | 'ins'>('ing');
   const [msg, setMsg] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -33,7 +39,13 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
 
   return (
     <div style={tarjeta}>
-      <b>Receta</b>
+      <button type="button" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}
+        style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit', fontWeight: 700, color: '#1c9764', fontSize: 16, textAlign: 'left' }}>
+        {abierta ? '▾' : '▸'} Receta · {r.ingredientes.length} ingrediente{r.ingredientes.length === 1 ? '' : 's'}{editable ? ' (editando)' : ''}
+      </button>
+      {abierta && <>
+      {!editable && <div style={{ color: '#5c6d66', fontSize: 12, marginTop: 4 }}>Para cambiar la receta, tocá «✏️ Editar» en el producto.</div>}
+      {editable && <div style={{ color: '#5c6d66', fontSize: 12, marginTop: 4 }}>Los cambios de la receta se guardan en el momento.</div>}
       <div style={{ margin: '8px 0', display: 'flex', gap: 8 }}>
         <button type="button" style={tab === 'ing' ? boton : botonSecundario} onClick={() => setTab('ing')}>Ingredientes</button>
         <button type="button" style={tab === 'ins' ? boton : botonSecundario} onClick={() => setTab('ins')}>Instrucciones</button>
@@ -42,26 +54,32 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
       {ok && <div style={estiloAviso}>{ok}</div>}
       {tab === 'ins' ? (
         <>
-          <textarea rows={12} style={{ ...campo, fontFamily: 'inherit' }} value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="Pasos de la elaboración…" />
-          <button type="button" style={boton} disabled={pend} onClick={() => correr(() => instruccionesAccion(r.productoId, instr))}>Guardar instrucciones</button>
+          {editable ? <>
+            <textarea rows={12} style={{ ...campo, fontFamily: 'inherit' }} value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="Pasos de la elaboración…" />
+            <button type="button" style={boton} disabled={pend} onClick={() => correr(() => instruccionesAccion(r.productoId, instr))}>Guardar instrucciones</button>
+          </> : <div style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{r.instrucciones || <span style={{ color: '#5c6d66' }}>Sin instrucciones.</span>}</div>}
         </>
       ) : (
         <>
           <div style={{ color: '#5c6d66', fontSize: 13 }}>Cantidades para una tanda completa.</div>
-          <label style={{ display: 'block', fontSize: 12, color: '#5c6d66', margin: '8px 0' }}>La tanda rinde (unidades de {nombre})
-            <input style={{ ...campo, maxWidth: 160 }} inputMode="decimal" defaultValue={formatearCantidad(r.rinde)} onBlur={(e) => { if (e.target.value !== formatearCantidad(r.rinde)) correr(() => rindeAccion(r.productoId, e.target.value)); }} />
-          </label>
+          {editable ? (
+            <label style={{ display: 'block', fontSize: 12, color: '#5c6d66', margin: '8px 0' }}>La tanda rinde (unidades de {nombre})
+              <input style={{ ...campo, maxWidth: 160 }} inputMode="decimal" defaultValue={formatearCantidad(r.rinde)} onBlur={(e) => { if (e.target.value !== formatearCantidad(r.rinde)) correr(() => rindeAccion(r.productoId, e.target.value)); }} />
+            </label>
+          ) : <div style={{ fontSize: 13, color: '#5c6d66', margin: '8px 0' }}>La tanda rinde {formatearCantidad(r.rinde)} {unidad}</div>}
           {r.ingredientes.length === 0 && <p style={{ color: '#5c6d66' }}>Sin ingredientes todavía.</p>}
           {r.ingredientes.map((i) => (
             <div key={i.id + i.cantidad} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0', borderTop: '1px solid #eef5f1' }}>
               <span style={{ flex: 1 }}>{i.nombre}<br /><small style={{ color: '#5c6d66' }}>costo {plata(i.costo)} · stock {formatearCantidad(i.stock)} {i.unidad}</small></span>
-              <input style={{ ...campo, width: 80, marginTop: 0 }} inputMode="decimal" defaultValue={formatearCantidad(i.cantidad)} onBlur={(e) => { if (e.target.value !== formatearCantidad(i.cantidad)) correr(() => cantidadIngredienteAccion(r.productoId, i.id, e.target.value)); }} />
+              {editable
+                ? <input style={{ ...campo, width: 80, marginTop: 0 }} inputMode="decimal" defaultValue={formatearCantidad(i.cantidad)} onBlur={(e) => { if (e.target.value !== formatearCantidad(i.cantidad)) correr(() => cantidadIngredienteAccion(r.productoId, i.id, e.target.value)); }} />
+                : <span style={{ width: 80, textAlign: 'right' }}>{formatearCantidad(i.cantidad)} {i.unidad}</span>}
               <b style={{ width: 90, textAlign: 'right' }}>{plata(i.subtotal)}</b>
-              <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => quitarIngredienteAccion(r.productoId, i.id))}>×</button>
+              {editable && <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => quitarIngredienteAccion(r.productoId, i.id))}>×</button>}
             </div>
           ))}
-          <input style={campo} placeholder="Agregar ingrediente (buscar producto)" value={q} onChange={(e) => buscar(e.target.value)} />
-          {hallados.map((h) => (
+          {editable && <input style={campo} placeholder="Agregar ingrediente (buscar producto)" value={q} onChange={(e) => buscar(e.target.value)} />}
+          {editable && hallados.map((h) => (
             <button key={h.id} type="button" style={{ ...botonSecundario, display: 'block', width: '100%', textAlign: 'left', margin: '4px 0' }} onClick={() => correr(() => agregarIngredienteAccion(r.productoId, h.id), () => { setQ(''); setHallados([]); })}>
               {h.nombre} <small>· costo {plata(h.costo)} · stock {formatearCantidad(h.stock)}</small>
             </button>
@@ -73,10 +91,12 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
                 Ingredientes {plata(r.costoIngredientes)}{r.costoFijoActivo ? ` + costo fijo ${plata(r.costoFijo)}` : ' (costo fijo desactivado: Productos → Costos fijos)'}
               </div>
               <div style={{ color: '#5c6d66', fontSize: 13 }}>Costo actual cargado: {plata(r.costoActual)}{difiere ? ' · difiere de la receta' : ''}</div>
-              <div style={{ display: 'flex', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
-                <button type="button" style={boton} disabled={pend} onClick={() => correr(() => aplicarCostoAccion(r.productoId, true))}>Aplicar costo (mantener utilidad)</button>
-                <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => aplicarCostoAccion(r.productoId, false))}>Aplicar solo el costo</button>
-              </div>
+              {editable && (
+                <div style={{ display: 'flex', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+                  <button type="button" style={boton} disabled={pend} onClick={() => correr(() => aplicarCostoAccion(r.productoId, true))}>Aplicar costo (mantener utilidad)</button>
+                  <button type="button" style={botonSecundario} disabled={pend} onClick={() => correr(() => aplicarCostoAccion(r.productoId, false))}>Aplicar solo el costo</button>
+                </div>
+              )}
               <hr style={{ border: 0, borderTop: '1px solid #d3e6de' }} />
               <button type="button" style={boton} disabled={pend} onClick={() => { setMsg(null); setOk(null); setElaborando(true); }}>Registrar elaboración</button>
             </>
@@ -95,6 +115,7 @@ export default function RecetaProducto({ r, nombre, unidad }: { r: Receta; nombr
           ))}
         </>
       )}
+      </>}
       {elaborando && (
         <DialogoElaboracion productoId={r.productoId} nombre={nombre} unidad={unidad} cantidadInicial={r.rinde}
           registrar={(clave, cant) => elaborarAccion(r.productoId, clave, cant, '')}

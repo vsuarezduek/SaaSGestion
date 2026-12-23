@@ -183,6 +183,9 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 | Rentabilidad sin IVA escondido: monotributo con el IVA en el costo; aviso si el precio suma IVA | ✅ | D-097 |
 | **Descripción** libre del producto con enlaces (también en el importador) | ✅ | D-098. Migración 0047 |
 | Casilla **«Compuesto por otros productos»**: receta y elaboración solo en compuestos | ✅ | D-099. Migración 0047 |
+| Venta sin guardado automático: se guarda al cerrar, dejar abierta o guardar como pedido | ✅ | D-100 |
+| Receta plegable, editable solo desde «Editar» | ✅ | D-101 |
+| Stock de la ficha solo desde «Editar» (sin registrar/revertir aparte) | ✅ | D-102 |
 | **Crédito por mercadería a retirar**: se factura y cobra por adelantado, queda saldo a favor; el retiro se deja en cuenta corriente y lo descuenta. Cartel en la ficha del cliente | ✅ | D-093. Migración 0046 |
 | Cliente con **«Permite revendedor»**; en la venta, el revendedor es un botón y solo para esos clientes | ✅ | D-075. Migración 0041 |
 | **Pedidos de clientes en el Inicio, ordenados por prioridad** (▲▼); «Guardar como pedido» lleva al Inicio | ✅ | D-076. Migración 0042 |
