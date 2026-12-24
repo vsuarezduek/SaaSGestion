@@ -45,6 +45,9 @@ export async function comercioPorSlug(slug: string): Promise<ComercioPublico | n
   return r.rows[0] ?? null;
 }
 
+/** Un comercio suspendido o dado de baja desde la plataforma (D-106) no puede ingresar ni usar una sesión abierta. */
+export const comercioHabilitado = (estado: string): boolean => estado !== 'suspendido' && estado !== 'baja';
+
 export interface AltaComercio {
   slug: string;
   nombre: string;
@@ -112,7 +115,7 @@ export async function ingresar(e: { slug: string; email: string; contrasena: str
   const email = normalizarEmail(e.email);
   if (e.contrasena.length === 0 || e.contrasena.length > LARGO_MAXIMO_CONTRASENA) return { ok: false, motivo: 'credenciales' };
   const comercio = await comercioPorSlug(e.slug);
-  if (!comercio || comercio.estado === 'suspendido') {
+  if (!comercio || !comercioHabilitado(comercio.estado)) {
     await verificar(e.contrasena, await relleno());
     return { ok: false, motivo: 'credenciales' };
   }
@@ -187,7 +190,7 @@ export async function sesionDesdeCookie(valor: string | undefined): Promise<Sesi
          FROM sesiones s
          JOIN usuarios u ON u.tenant_id = s.tenant_id AND u.id = s.usuario_id
          JOIN tenants t ON t.id = s.tenant_id
-        WHERE s.token_hash = $1 AND s.expira_en > now() AND u.activo`,
+        WHERE s.token_hash = $1 AND s.expira_en > now() AND u.activo AND t.estado NOT IN ('suspendido', 'baja')`,
       [hashDeToken(p.token)],
     );
     const f = r.rows[0];

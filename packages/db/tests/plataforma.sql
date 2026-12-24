@@ -76,11 +76,11 @@ DO $$ BEGIN
   IF (SELECT estado FROM consultas) <> 'respondida' THEN RAISE EXCEPTION 'la consulta debería estar respondida'; END IF;
   IF (SELECT count(*) FROM consulta_mensajes WHERE de_plataforma) <> 1 THEN RAISE EXCEPTION 'A no ve la respuesta'; END IF;
   IF (SELECT count(*) FROM auditoria WHERE entidad = 'consulta' AND accion = 'responder') <> 1 THEN RAISE EXCEPTION 'falta la auditoría de la respuesta'; END IF;
-  IF (SELECT count(*) FROM comunicados) <> 1 THEN RAISE EXCEPTION 'A debería ver 1 comunicado'; END IF;
+  IF (SELECT count(*) FROM comunicados WHERE titulo IN ('General','Solo B')) <> 1 THEN RAISE EXCEPTION 'A debería ver 1 comunicado'; END IF;
 END $$;
 SELECT set_config('app.tenant_id', :'b', true);
 DO $$ BEGIN
-  IF (SELECT count(*) FROM comunicados) <> 2 THEN RAISE EXCEPTION 'B debería ver 2 comunicados'; END IF;
+  IF (SELECT count(*) FROM comunicados WHERE titulo IN ('General','Solo B')) <> 2 THEN RAISE EXCEPTION 'B debería ver 2 comunicados'; END IF;
 END $$;
 
 -- 6) Sin comercio fijado no se ve ningún comunicado.

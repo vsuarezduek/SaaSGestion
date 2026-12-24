@@ -1,26 +1,22 @@
 import Link from 'next/link';
 import { tarjeta } from '../../lib/estilos.ts';
-import { resumenPlataforma, tamanoLegible, type ComercioUso } from '../../lib/plataforma.ts';
+import { ESTADOS_COMERCIO, resumenPlataforma, tamanoLegible, type EstadoComercio } from '../../lib/plataforma.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
+import { COLUMNAS, ordenarComercios } from './columnas.ts';
 import { fecha, fechaHora, haceCuanto, numero } from './formato.ts';
 
 export const dynamic = 'force-dynamic';
 
-const ORDENES: Record<string, { nombre: string; fn: (a: ComercioUso, b: ComercioUso) => number }> = {
-  actividad: { nombre: 'Última actividad', fn: (a, b) => (b.ultimaActividad?.getTime() ?? 0) - (a.ultimaActividad?.getTime() ?? 0) },
-  alta: { nombre: 'Más nuevos', fn: (a, b) => b.creadoEn.getTime() - a.creadoEn.getTime() },
-  datos: { nombre: 'Más datos', fn: (a, b) => b.bytes - a.bytes },
-  ventas: { nombre: 'Más ventas (30 días)', fn: (a, b) => b.ventas30 - a.ventas30 },
-};
-
-const ESTADOS: Record<string, string> = { prueba: 'En prueba', activo: 'Activo', atrasado: 'Atrasado', suspendido: 'Suspendido' };
-
-export default async function Comercios({ searchParams }: { searchParams: Promise<{ orden?: string }> }) {
+export default async function Comercios({ searchParams }: { searchParams: Promise<{ orden?: string; inv?: string; bajas?: string }> }) {
   const s = await sesionObligatoria();
-  const { orden: o } = await searchParams;
-  const orden = o && ORDENES[o] ? o : 'actividad';
+  const q = await searchParams;
+  const orden = q.orden && COLUMNAS[q.orden] ? q.orden : 'actividad';
+  const invertido = q.inv === '1';
+  const verBajas = q.bajas === '1';
   const r = await resumenPlataforma(s);
-  const lista = [...r.comercios].sort(ORDENES[orden]!.fn);
+  const bajas = r.comercios.filter((c) => c.estado === 'baja').length;
+  const lista = ordenarComercios(r.comercios.filter((c) => (c.estado === 'baja') === verBajas), orden, invertido);
+  const enlaceOrden = (k: string) => `/plataforma?orden=${k}${k === orden && !invertido ? '&inv=1' : ''}${verBajas ? '&bajas=1' : ''}`;
   const t = r.totales;
   const cifra = (titulo: string, valor: string, nota?: string) => (
     <div style={{ ...tarjeta, flex: '1 1 150px', marginBottom: 0 }}>
@@ -42,31 +38,30 @@ export default async function Comercios({ searchParams }: { searchParams: Promis
         {cifra('Datos', tamanoLegible(t.bytesDatos), `${numero(t.registros)} registros`)}
         {cifra('Base completa', tamanoLegible(r.bytesBase), 'con índices e historial')}
       </div>
-      <div style={{ fontSize: 13, marginBottom: 8 }}>
-        Ordenar por:{' '}
-        {Object.entries(ORDENES).map(([k, v], i) => (
-          <span key={k}>{i > 0 && ' · '}{k === orden ? <b>{v.nombre}</b> : <Link href={`/plataforma?orden=${k}`} style={{ color: '#1c9764' }}>{v.nombre}</Link>}</span>
-        ))}
+      <div style={{ fontSize: 13, marginBottom: 8, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <span style={{ color: '#5c6d66' }}>Tocá un encabezado para ordenar; tocalo otra vez para invertir. Tocá un comercio para ver su ficha.</span>
+        {verBajas ? <Link href="/plataforma" style={{ color: '#1c9764' }}>← Volver a los comercios</Link>
+          : bajas > 0 && <Link href="/plataforma?bajas=1" style={{ color: '#1c9764' }}>Ver dados de baja ({bajas})</Link>}
       </div>
       <div style={{ overflowX: 'auto', background: '#fff', border: '1px solid #d3e6de', borderRadius: 12 }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
-              <th style={th}>Comercio</th><th style={th}>Alta</th><th style={th}>Estado</th>
-              <th style={th}>Última actividad</th><th style={{ ...th, textAlign: 'right' }}>Días activos (30)</th>
-              <th style={{ ...th, textAlign: 'right' }}>Usuarios</th><th style={{ ...th, textAlign: 'right' }}>Productos</th>
-              <th style={{ ...th, textAlign: 'right' }}>Clientes</th><th style={{ ...th, textAlign: 'right' }}>Proveedores</th>
-              <th style={{ ...th, textAlign: 'right' }}>Ventas (30 d)</th><th style={{ ...th, textAlign: 'right' }}>Ventas</th>
-              <th style={{ ...th, textAlign: 'right' }}>Compras</th><th style={{ ...th, textAlign: 'right' }}>Datos</th>
-              <th style={{ ...th, textAlign: 'right' }}>Consultas</th>
+              {Object.entries(COLUMNAS).map(([k, c]) => (
+                <th key={k} style={{ ...th, textAlign: c.numero ? 'right' : 'left' }}>
+                  <Link href={enlaceOrden(k)} style={{ color: k === orden ? '#1d2b25' : '#5c6d66', textDecoration: 'none', fontWeight: k === orden ? 700 : 400 }}>
+                    {c.titulo}{k === orden && (invertido ? ' ▲' : ' ▼')}
+                  </Link>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {lista.map((c) => (
               <tr key={c.id}>
-                <td style={td}><b>{c.nombre}</b><div style={{ fontSize: 12, color: '#8a9a93' }}>{c.slug} · {c.rubro}</div></td>
+                <td style={td}><Link href={`/plataforma/comercios/${c.id}`} style={{ color: '#1c9764', fontWeight: 700, textDecoration: 'none' }}>{c.nombre}</Link>{c.id === s.tenantId && <span style={{ fontSize: 11, color: '#8a9a93' }}> (plataforma)</span>}<div style={{ fontSize: 12, color: '#8a9a93' }}>{c.slug} · {c.rubro}</div></td>
                 <td style={td}>{fecha(c.creadoEn)}<div style={{ fontSize: 12, color: '#8a9a93' }}>{c.altaPublica ? 'prueba gratuita' : 'alta manual'}</div></td>
-                <td style={td}>{ESTADOS[c.estado] ?? c.estado}</td>
+                <td style={{ ...td, color: c.estado === 'suspendido' || c.estado === 'baja' ? '#b4571a' : undefined }}>{ESTADOS_COMERCIO[c.estado as EstadoComercio] ?? c.estado}</td>
                 <td style={td} title={fechaHora(c.ultimaActividad)}>{haceCuanto(c.ultimaActividad)}<div style={{ fontSize: 12, color: '#8a9a93' }}>ingreso: {haceCuanto(c.ultimoIngreso)}</div></td>
                 <td style={num}>{c.diasActivos30}</td>
                 <td style={num}>{numero(c.usuarios)}</td>

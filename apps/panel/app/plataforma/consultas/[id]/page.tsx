@@ -36,9 +36,8 @@ export default async function ConsultaPlataforma({ params, searchParams }: { par
       </form>
       <form action={estadoConsultaAccion}>
         <input type="hidden" name="id" value={c.id} />
-        {c.estado === 'cerrada'
-          ? <button name="estado" value="abierta" style={botonSecundario}>Reabrir</button>
-          : <button name="estado" value="cerrada" style={botonSecundario}>Cerrar consulta</button>}
+        <input type="hidden" name="estado" value={c.estado === 'cerrada' ? 'abierta' : 'cerrada'} />
+        <button style={botonSecundario}>{c.estado === 'cerrada' ? 'Reabrir' : 'Cerrar consulta'}</button>
       </form>
     </main>
   );
