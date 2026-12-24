@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { consultasSinLeerPlataforma, esAdminPlataforma } from '../../lib/plataforma.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
+import { pagosPorRevisar } from '../../lib/suscripcion.ts';
 import PieMarca from '../PieMarca.tsx';
 import { salirAccion } from '../ingresar/acciones.ts';
 
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export default async function Plataforma({ children }: { children: ReactNode }) {
   const s = await sesionObligatoria();
   if (!(await esAdminPlataforma(s))) notFound();
-  const sinLeer = await consultasSinLeerPlataforma(s);
+  const [sinLeer, pagos] = await Promise.all([consultasSinLeerPlataforma(s), pagosPorRevisar(s)]);
   const enlace = { color: '#1c9764', textDecoration: 'none', fontWeight: 600 as const };
   return (
     <div>
@@ -21,6 +22,7 @@ export default async function Plataforma({ children }: { children: ReactNode }) 
         <Link href="/plataforma" style={{ ...enlace, color: '#9fe0c3' }}>Comercios</Link>
         <Link href="/plataforma/consultas" style={{ ...enlace, color: '#9fe0c3' }}>Consultas{sinLeer > 0 && <Globo n={sinLeer} />}</Link>
         <Link href="/plataforma/comunicados" style={{ ...enlace, color: '#9fe0c3' }}>Comunicados</Link>
+        <Link href="/plataforma/pagos" style={{ ...enlace, color: '#9fe0c3' }}>Pagos{pagos > 0 && <Globo n={pagos} />}</Link>
         <span style={{ flex: 1 }} />
         <Link href="/ajustes/correo" style={{ ...enlace, color: '#fff', fontWeight: 400 }} title="Casilla que manda los avisos de altas y consultas">Correo de avisos</Link>
         <Link href="/cuenta" style={{ ...enlace, color: '#fff', fontWeight: 400 }}>Mi cuenta</Link>

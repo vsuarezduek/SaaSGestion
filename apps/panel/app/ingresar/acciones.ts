@@ -21,7 +21,7 @@ export async function ingresarAccion(datos: FormData): Promise<void> {
     path: '/',
     expires: r.expiraEn,
   });
-  redirect('/panel');
+  redirect(r.suspendido ? '/suscripcion' : '/panel');
 }
 
 export async function salirAccion(): Promise<void> {

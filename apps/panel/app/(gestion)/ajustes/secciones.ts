@@ -23,5 +23,6 @@ export function seccionesDeAjustes(s: SesionActiva): SeccionAjustes[] {
       { href: '/ajustes/correo', texto: 'Correo' },
       { href: '/ajustes/arca', texto: 'ARCA' },
     ] : []),
+    ...(s.rol === 'administrador' ? [{ href: '/suscripcion', texto: 'Mi suscripción' }] : []),
   ];
 }

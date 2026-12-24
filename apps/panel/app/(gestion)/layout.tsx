@@ -7,6 +7,7 @@ import { obtenerEmpresa } from '../../lib/empresa.ts';
 import { esAdminPlataforma } from '../../lib/plataforma.ts';
 import { rutaPermitidaAPlataforma } from '../../lib/rutasPlataforma.ts';
 import { pendientesDelComercio } from '../../lib/soporte.ts';
+import { cartelDeSuscripcion } from '../../lib/suscripcion.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
 import PieMarca from '../PieMarca.tsx';
 import Historial from './Historial.tsx';
@@ -30,7 +31,7 @@ export default async function Gestion({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  const [empresa, pendientes] = await Promise.all([obtenerEmpresa(s), pendientesDelComercio(s)]);
+  const [empresa, pendientes, cartel] = await Promise.all([obtenerEmpresa(s), pendientesDelComercio(s), cartelDeSuscripcion(s)]);
   const enlace = { color: '#1c9764', textDecoration: 'none', fontWeight: 600 as const };
   return (
     <div>
@@ -53,6 +54,11 @@ export default async function Gestion({ children }: { children: ReactNode }) {
       {pendientes.importantes > 0 && (
         <div style={{ background: '#fbeae0', color: '#8a3f10', padding: '8px 24px', fontSize: 14 }}>
           Hay {pendientes.importantes === 1 ? 'un comunicado importante' : `${pendientes.importantes} comunicados importantes`} de SaaS Gestión sin leer. <Link href="/novedades" style={{ color: 'inherit', fontWeight: 600 }}>Leer</Link>
+        </div>
+      )}
+      {cartel && (
+        <div style={{ background: cartel.urgente ? '#fbeae0' : '#d9f1f2', color: cartel.urgente ? '#8a3f10' : '#1b5f63', padding: '8px 24px', fontSize: 14 }}>
+          {cartel.texto} <Link href="/suscripcion" style={{ color: 'inherit', fontWeight: 600 }}>Mi suscripción</Link>
         </div>
       )}
       {/* ← → debajo del menú, para no cargar la barra (D-084) */}

@@ -2,8 +2,8 @@
 const config = {
   poweredByHeader: false,
   // Permite importar el paquete compartido packages/seguridad (fuera de apps/panel).
-  // El logo puede pesar hasta 1 MB; la subida lleva un poco más (formulario), así que el tope de las acciones se sube a 2 MB.
-  experimental: { externalDir: true, serverActions: { bodySizeLimit: '2mb' } },
+  // El logo pesa hasta 1 MB y el comprobante de un pago hasta 4 MB (D-107); el tope de las acciones es 4,5 MB, el máximo que acepta Vercel.
+  experimental: { externalDir: true, serverActions: { bodySizeLimit: '4.5mb' } },
   async headers() {
     return [
       {

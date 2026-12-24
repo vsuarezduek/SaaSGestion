@@ -1,7 +1,7 @@
 // Utilidades de sesión que usan Next (cookies y encabezados). La lógica está en auth.ts.
 import { cookies } from 'next/headers';
 import { cache } from 'react';
-import { sesionDesdeCookie, type SesionActiva } from './auth.ts';
+import { sesionDesdeCookie, sesionSuspendidaDesdeCookie, type SesionActiva } from './auth.ts';
 
 export const COOKIE_SESION = 'sg_sesion';
 
@@ -23,6 +23,22 @@ export function ipDe(h: Headers): string {
 export async function sesionObligatoria(): Promise<SesionActiva> {
   const { redirect } = await import('next/navigation');
   const s = await sesionActual();
-  if (!s) redirect('/ingresar');
+  if (!s) redirect((await sesionSuspendida()) ? '/suscripcion' : '/ingresar');
   return s as SesionActiva;
+}
+
+/** Administrador de un comercio suspendido (D-107): solo para «Mi suscripción». */
+export const sesionSuspendida = cache(async (): Promise<SesionActiva | null> => {
+  const c = await cookies();
+  return sesionSuspendidaDesdeCookie(c.get(COOKIE_SESION)?.value);
+});
+
+/** Para «Mi suscripción»: la sesión normal o, si el comercio está suspendido, la de su administrador. */
+export async function sesionParaSuscripcion(): Promise<{ sesion: SesionActiva; suspendido: boolean }> {
+  const { redirect } = await import('next/navigation');
+  const s = await sesionActual();
+  if (s) return { sesion: s, suspendido: false };
+  const x = await sesionSuspendida();
+  if (!x) redirect('/ingresar');
+  return { sesion: x as SesionActiva, suspendido: true };
 }

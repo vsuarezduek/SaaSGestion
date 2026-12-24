@@ -7,6 +7,14 @@ export interface Version { version: string; fecha: string; cambios: string[] }
 
 export const VERSIONES: Version[] = [
   {
+    version: '2.3', fecha: '24/12/2026', cambios: [
+      'Nueva sección «Mi suscripción» en Ajustes (para administradores): estado de tu cuenta, precios y datos para pagar por transferencia.',
+      'Desde ahí informás cada pago con el comprobante, y te avisamos por mail cuando lo confirmamos.',
+      'Las cuentas nuevas tienen 2 meses de prueba gratis. Antes de cada vencimiento te avisamos por mail y con un cartel arriba.',
+      'Actualizamos los términos y condiciones: pago por transferencia con comprobante y 15 días de atraso antes de una suspensión.',
+    ],
+  },
+  {
     version: '2.2', fecha: '24/12/2026', cambios: [
       'La administración de SaaS Gestión puede ver cómo se usa cada comercio para darte mejor soporte.',
     ],

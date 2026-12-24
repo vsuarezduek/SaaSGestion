@@ -3,6 +3,7 @@ import { RUBROS, pruebaGratuitaAbierta } from '../lib/altaPrueba.ts';
 import { sesionActual } from '../lib/sesion.ts';
 import { ingresarAccion } from './ingresar/acciones.ts';
 import { crearPruebaAccion } from './prueba/acciones.ts';
+import { mesesDePrueba } from '../lib/suscripcion.ts';
 import e from './inicio.module.css';
 import Logo from './Logo.tsx';
 import { MARCA } from '../lib/marca.ts';
@@ -59,6 +60,9 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const sp = await searchParams;
   const sesion = await sesionActual();
   const abierta = pruebaGratuitaAbierta();
+  // El plazo de la prueba se informa al momento del alta (términos, punto 3; D-107).
+  const meses = await mesesDePrueba().catch(() => null);
+  const plazo = meses ? `${meses} ${meses === 1 ? 'mes' : 'meses'} gratis, sin medios de pago. ` : '';
   const errorPrueba = sp.prueba ? sp.prueba.slice(0, 200) : null;
 
   return (
@@ -184,7 +188,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
           <div className={e.alta}>
             <div className={`${e.tarjeta} ${e.tarjetaDestacada}`}>
               <h3>Prueba gratuita</h3>
-              <p>Tu comercio queda creado al instante y vos como administrador.</p>
+              <p>{plazo}Tu comercio queda creado al instante y vos como administrador.</p>
               {errorPrueba ? <div className={e.error} role="alert">{errorPrueba}</div> : null}
               {abierta ? (
                 <form action={crearPruebaAccion}>
