@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { consultasSinLeerPlataforma, esAdminPlataforma } from '../../lib/plataforma.ts';
 import { sesionObligatoria } from '../../lib/sesion.ts';
 import PieMarca from '../PieMarca.tsx';
+import { salirAccion } from '../ingresar/acciones.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,9 @@ export default async function Plataforma({ children }: { children: ReactNode }) 
         <Link href="/plataforma/consultas" style={{ ...enlace, color: '#9fe0c3' }}>Consultas{sinLeer > 0 && <Globo n={sinLeer} />}</Link>
         <Link href="/plataforma/comunicados" style={{ ...enlace, color: '#9fe0c3' }}>Comunicados</Link>
         <span style={{ flex: 1 }} />
-        <Link href="/panel" style={{ ...enlace, color: '#fff', fontWeight: 400 }}>← Volver a {s.comercio}</Link>
+        <Link href="/ajustes/correo" style={{ ...enlace, color: '#fff', fontWeight: 400 }} title="Casilla que manda los avisos de altas y consultas">Correo de avisos</Link>
+        <Link href="/cuenta" style={{ ...enlace, color: '#fff', fontWeight: 400 }}>Mi cuenta</Link>
+        <form action={salirAccion}><button type="submit" style={{ background: 'none', border: '1px solid #5c6d66', color: '#fff', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', font: 'inherit' }}>Salir</button></form>
       </nav>
       {children}
       <PieMarca />
