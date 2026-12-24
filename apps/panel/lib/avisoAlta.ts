@@ -78,6 +78,24 @@ export async function enviarAvisoPlataforma(
 ): Promise<ResultadoAviso> {
   const cfg = configAviso(env);
   if (!cfg) return 'sin_configurar';
+  return enviarDesdePlataforma(m, cfg.para, entidad, constancia, f, env);
+}
+
+/**
+ * Manda un mail desde la casilla de la plataforma (`AVISO_ALTAS_DESDE`) a `para`: por ejemplo, los avisos de la
+ * suscripción a un comercio (D-107). Nunca lanza. Deja constancia en la auditoría del comercio que envía.
+ */
+export async function enviarDesdePlataforma(
+  m: { asunto: string; texto: string; html: string },
+  para: string,
+  entidad: string,
+  constancia: Record<string, unknown>,
+  f: Fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ResultadoAviso> {
+  const desde = (env.AVISO_ALTAS_DESDE ?? '').trim().toLowerCase();
+  if (!desde || !esMailValido(para)) return 'sin_configurar';
+  const cfg = { desde, para };
   try {
     const remitente = await comercioPorSlug(cfg.desde);
     if (!remitente) {

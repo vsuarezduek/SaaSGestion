@@ -9,6 +9,7 @@ const MENSAJES: Record<string, string> = {
   credenciales: 'Comercio, correo o contraseña incorrectos.',
   bloqueado: 'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.',
   datos: 'Completá todos los campos.',
+  suspendido: 'La cuenta del comercio está suspendida. Solo un administrador puede ingresar, para regularizar el pago.',
 };
 
 export default async function Ingresar({ searchParams }: { searchParams: Promise<{ error?: string; creado?: string }> }) {

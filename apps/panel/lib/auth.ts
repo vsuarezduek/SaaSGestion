@@ -108,14 +108,16 @@ export async function auditar(
 }
 
 export type ResultadoIngreso =
-  | { ok: true; cookie: string; expiraEn: Date }
-  | { ok: false; motivo: 'credenciales' | 'bloqueado' };
+  | { ok: true; cookie: string; expiraEn: Date; suspendido?: boolean }
+  | { ok: false; motivo: 'credenciales' | 'bloqueado' | 'suspendido' };
 
 export async function ingresar(e: { slug: string; email: string; contrasena: string; ip: string }): Promise<ResultadoIngreso> {
   const email = normalizarEmail(e.email);
   if (e.contrasena.length === 0 || e.contrasena.length > LARGO_MAXIMO_CONTRASENA) return { ok: false, motivo: 'credenciales' };
   const comercio = await comercioPorSlug(e.slug);
-  if (!comercio || !comercioHabilitado(comercio.estado)) {
+  // Suspendido (D-107): solo un administrador entra, y solo para pagar («Mi suscripción»). Dado de baja: nadie.
+  const suspendido = comercio?.estado === 'suspendido';
+  if (!comercio || (!comercioHabilitado(comercio.estado) && !suspendido)) {
     await verificar(e.contrasena, await relleno());
     return { ok: false, motivo: 'credenciales' };
   }
@@ -134,8 +136,8 @@ export async function ingresar(e: { slug: string; email: string; contrasena: str
       return { ok: false, motivo: 'bloqueado' };
     }
 
-    const u = await c.query<{ id: string; password_hash: string | null }>(
-      'SELECT id, password_hash FROM usuarios WHERE email = $1 AND activo',
+    const u = await c.query<{ id: string; password_hash: string | null; rol: string }>(
+      'SELECT id, password_hash, rol FROM usuarios WHERE email = $1 AND activo',
       [email],
     );
     const usuario = u.rows[0];
@@ -145,6 +147,7 @@ export async function ingresar(e: { slug: string; email: string; contrasena: str
       await auditar(c, usuario?.id ?? null, 'ingreso_fallido', 'sesion', { email });
       return { ok: false, motivo: 'credenciales' };
     }
+    if (suspendido && usuario.rol !== 'administrador') return { ok: false, motivo: 'suspendido' };
 
     await c.query('DELETE FROM intentos_ingreso WHERE email = $1', [email]);
     await c.query('DELETE FROM sesiones WHERE expira_en < now()');
@@ -157,7 +160,7 @@ export async function ingresar(e: { slug: string; email: string; contrasena: str
     await c.query('UPDATE usuarios SET ultimo_ingreso = now() WHERE id = $1', [usuario.id]);
     await auditar(c, usuario.id, 'ingresar', 'sesion', { email });
     // La cookie lleva el comercio y el token: el comercio no es secreto, el token sí.
-    return { ok: true, cookie: `${comercio.id}.${t.token}`, expiraEn: t.expiraEn };
+    return { ok: true, cookie: `${comercio.id}.${t.token}`, expiraEn: t.expiraEn, ...(suspendido ? { suspendido: true } : {}) };
   });
 }
 
@@ -191,6 +194,28 @@ export async function sesionDesdeCookie(valor: string | undefined): Promise<Sesi
          JOIN usuarios u ON u.tenant_id = s.tenant_id AND u.id = s.usuario_id
          JOIN tenants t ON t.id = s.tenant_id
         WHERE s.token_hash = $1 AND s.expira_en > now() AND u.activo AND t.estado NOT IN ('suspendido', 'baja')`,
+      [hashDeToken(p.token)],
+    );
+    const f = r.rows[0];
+    if (!f) return null;
+    return { usuarioId: f.id, tenantId: p.tenantId, comercio: f.comercio, nombre: f.nombre, email: f.email, rol: f.rol, permisos: f.permisos };
+  });
+}
+
+/**
+ * La sesión de un administrador de un comercio SUSPENDIDO (D-107). No sirve para nada más que «Mi suscripción»: el resto
+ * del sistema usa sesionDesdeCookie, que para un suspendido no devuelve sesión.
+ */
+export async function sesionSuspendidaDesdeCookie(valor: string | undefined): Promise<SesionActiva | null> {
+  const p = partirCookie(valor);
+  if (!p) return null;
+  return conTenant(p.tenantId, async (c) => {
+    const r = await c.query<{ id: string; nombre: string; email: string | null; rol: string; permisos: string[]; comercio: string }>(
+      `SELECT u.id, u.nombre, u.email::text AS email, u.rol, u.permisos, t.nombre AS comercio
+         FROM sesiones s
+         JOIN usuarios u ON u.tenant_id = s.tenant_id AND u.id = s.usuario_id
+         JOIN tenants t ON t.id = s.tenant_id
+        WHERE s.token_hash = $1 AND s.expira_en > now() AND u.activo AND u.rol = 'administrador' AND t.estado = 'suspendido'`,
       [hashDeToken(p.token)],
     );
     const f = r.rows[0];

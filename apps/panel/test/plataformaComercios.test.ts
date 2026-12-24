@@ -2,7 +2,7 @@
 // cada comercio sin contenido, orden de la tabla, comunicado de actualización armado por versión y vista única.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearComercio, ErrorDeUsuario, ingresar, sesionDesdeCookie, type SesionActiva } from '../lib/auth.ts';
+import { crearComercio, ErrorDeUsuario, ingresar, sesionDesdeCookie, sesionSuspendidaDesdeCookie, type SesionActiva } from '../lib/auth.ts';
 import { cerrarPool, conTenant } from '../lib/db.ts';
 import { ErrorDePermiso } from '../lib/permisos.ts';
 import {
@@ -46,9 +46,14 @@ test('suspender corta el acceso y las sesiones abiertas; reactivar lo devuelve',
 
   await cambiarEstadoComercio(P, A.tenantId, 'suspendido', env);
   assert.equal(await sesionDesdeCookie(cookie), null);
-  assert.deepEqual(await entrar(`sg2-a-${sufijo}`), { ok: false, motivo: 'credenciales' });
+  // Suspendido (D-107): el administrador entra, pero solo con la sesión de «Mi suscripción», para pagar.
+  const susp = await entrar(`sg2-a-${sufijo}`);
+  assert.ok(susp.ok && susp.suspendido);
+  assert.equal(await sesionDesdeCookie(susp.ok ? susp.cookie : ''), null);
+  assert.ok(await sesionSuspendidaDesdeCookie(susp.ok ? susp.cookie : ''));
 
   await cambiarEstadoComercio(P, A.tenantId, 'activo', env);
+  assert.equal(await sesionSuspendidaDesdeCookie(susp.ok ? susp.cookie : ''), null);
   assert.ok((await entrar(`sg2-a-${sufijo}`)).ok);
 });
 

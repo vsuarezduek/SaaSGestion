@@ -5,7 +5,7 @@
 // versión que la persona vio, y un formulario abierto con una versión vieja se rechaza para que vuelva a leer.
 import { MARCA } from './marca.ts';
 
-export const TERMINOS_VERSION = '2026-12-10';
+export const TERMINOS_VERSION = '2026-12-24';
 
 export type Seccion = { titulo: string; parrafos: string[] };
 
@@ -41,7 +41,8 @@ export const TERMINOS: Seccion[] = [
     parrafos: [
       'Cuando el servicio sea pago, el precio, la moneda, la periodicidad y lo que incluye cada plan se publican en el sitio o se informan antes de contratar. Nada se cobra sin que el Comercio lo acepte de forma expresa.',
       'El Prestador puede actualizar los precios avisando por correo con al menos 30 días de anticipación. Si el Comercio no está de acuerdo, puede dar de baja el servicio antes de que rija el precio nuevo, sin costo.',
-      'Si falta un pago, el Prestador avisa por correo y, pasados 10 días sin regularizar, puede suspender el servicio o dejarlo en solo lectura. Los datos se conservan para exportarlos durante 30 días desde la suspensión.',
+      'El pago se hace por transferencia a la cuenta que el sistema informa en «Mi suscripción». El Comercio informa cada pago desde el sistema con su comprobante, y el período queda pago cuando el Prestador confirma que el importe se acreditó. Cada período se suma a continuación del anterior.',
+      'Si falta un pago, el Prestador avisa por correo y en el sistema y, pasados 15 días sin regularizar, puede suspender el servicio. Mientras la cuenta está suspendida, un administrador del Comercio puede ingresar solo para informar el pago, y la cuenta se reactiva cuando el Prestador lo confirma. Los datos se conservan para exportarlos durante 30 días desde la suspensión.',
       'El Comercio puede dar de baja el servicio cuando quiera, por el mismo medio por el que lo contrató o escribiendo al correo de contacto. La baja rige al final del período ya pagado, sin penalidad y sin reintegro de períodos en curso, salvo lo que disponga la ley.',
       'Cuando la ley lo reconozca, el Comercio puede arrepentirse de la contratación dentro de los 10 días corridos de haberla hecho, sin costo ni explicación, avisando por el mismo medio o al correo de contacto.',
     ],
