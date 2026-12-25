@@ -126,6 +126,11 @@
 .tildes li { display: flex; gap: 10px; align-items: flex-start; }
 .tildes li::before { content: '✓'; color: var(--verde); font-weight: 700; flex: none; }
 
+/* Video del recorrido (D-108) */
+.video { max-width: 900px; margin: 0 auto 56px; }
+.navegador video { display: block; width: 100%; height: auto; background: #f0f8f5; }
+.video { scroll-margin-top: 84px; }
+
 /* Galería */
 .galeria { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 28px; }
 .figura { margin: 0; }
