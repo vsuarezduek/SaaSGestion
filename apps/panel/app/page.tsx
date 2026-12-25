@@ -144,7 +144,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
             </p>
             <div className={e.acciones}>
               <a href="#prueba" className={e.botonPrincipal}>{llamado}</a>
-              <a href="#precios" className={e.botonSecundario}>Ver precios</a>
+              <a href="#video" className={e.botonSecundario}>Ver el video</a>
             </div>
             <p className={e.notaChica}>Sin tarjeta · Sin instalar nada · Traés tus planillas</p>
           </div>
@@ -190,7 +190,17 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       <section className={`${e.seccion} ${e.seccionAlterna}`}>
         <div className={e.contenedor}>
           <h2 className={e.seccionTitulo}>Así se ve por dentro</h2>
-          <p className={e.seccionBajada}>Capturas del sistema real, con un comercio de ejemplo.</p>
+          <p className={e.seccionBajada}>
+            Un recorrido de poco más de un minuto: una venta, el stock, una cuenta corriente, las estadísticas y la factura ARCA.
+            Sistema real, con un comercio de ejemplo.
+          </p>
+          <div id="video" className={e.video}>
+            <Navegador>
+              <video controls preload="none" poster="/portada/recorrido.jpg" width={1280} height={720} playsInline>
+                <source src="/portada/recorrido.mp4" type="video/mp4" />
+              </video>
+            </Navegador>
+          </div>
           <div className={e.galeria}>
             {CAPTURAS.map((c) => (
               <figure key={c.src} className={e.figura}>
