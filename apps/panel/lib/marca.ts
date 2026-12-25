@@ -9,5 +9,5 @@ export const MARCA = {
   cuit: '20-34068404-5',
   domicilio: 'Mendoza, Argentina',
   /** Versión publicada (docs/VERSIONES.md): cada lote sube el número del medio; un arreglo urgente, el último. */
-  version: '2.3',
+  version: '2.4',
 } as const;

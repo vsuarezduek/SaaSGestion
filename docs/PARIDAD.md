@@ -161,7 +161,7 @@ Comparación del artefacto del 03/12/2026 contra `main`. Ordenado por prioridad.
 ## Más allá del prototipo (Etapa 2: SaaS)
 | Función | Estado | Nota |
 |---|---|---|
-| **Página principal pública** (one page: qué hace, cómo empezar, preguntas) con ingreso | ✅ | D-060. Reemplaza el «Sistema en construcción» de la raíz |
+| **Página principal pública** (one page: qué hace, cómo empezar, preguntas) con ingreso | ✅ | D-060. Reemplaza el «Sistema en construcción» de la raíz. Desde la v2.4 (D-108): capturas reales con datos de ejemplo, beneficios, importación, precios desde Plataforma → Pagos (migración 0051), seguridad y soporte; el ingreso pasa a `/ingresar`. Faltan fotos, testimonios y video (los provee el dueño) |
 | **Prueba gratuita**: alta de comercio desde la página, con ingreso automático, bienvenida y cajas y medios de pago listos para vender | 🟡 | D-060, D-103, D-104. Abierta en todos los entornos desde la v2.0 (`PRUEBA_GRATUITA=cerrada` la cierra). Aviso por mail al dueño por cada alta (`AVISO_ALTAS_DESDE`, `AVISO_ALTAS_PARA`). Prueba de 2 meses y cobro desde la v2.3 (D-107) |
 | **Panel de la plataforma** (solo el dueño de SaaS Gestión): comercios con cantidades de uso y de datos, consultas de soporte y comunicados | ✅ | D-105. Migración 0048. `PLATAFORMA_COMERCIO` elige el comercio cuyos administradores entran |
 | **Cobro de la suscripción por transferencia**: «Mi suscripción» con alias y comprobante, Plataforma → Pagos («Me llegó» / «No me llegó»), atrasado y avisos por mail automáticos, suspendido que solo puede pagar | ✅ | D-107. Migración 0050. `CRON_SECRET` para el aviso diario |
