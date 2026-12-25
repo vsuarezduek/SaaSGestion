@@ -602,3 +602,36 @@ export async function mesesDePrueba(): Promise<number> {
   const r = await sinTenant((c) => c.query<{ m: number }>('SELECT app.meses_prueba() AS m'));
   return r.rows[0]!.m;
 }
+
+// ───────── Precios para la página principal (D-108) ─────────
+
+export interface PreciosPublicos {
+  /** Importes como texto de numeric ('35000.00'): nunca float. */
+  mensual: string;
+  anual: string;
+  mesesPrueba: number;
+}
+
+/** Precio mensual, anual y meses de prueba que carga el dueño en Plataforma → Pagos. Nunca la cuenta para transferir. */
+export async function preciosPublicos(): Promise<PreciosPublicos> {
+  const r = await sinTenant((c) =>
+    c.query<{ precio_mensual: string; precio_anual: string; meses_prueba: number }>(
+      'SELECT precio_mensual::text AS precio_mensual, precio_anual::text AS precio_anual, meses_prueba FROM app.precios_publicos()',
+    ));
+  const x = r.rows[0]!;
+  return { mensual: x.precio_mensual, anual: x.precio_anual, mesesPrueba: x.meses_prueba };
+}
+
+/** Cuánto se ahorra con el plan anual frente a doce meses, en pesos y en meses enteros (los que el anual regala). */
+export function ahorroAnual(p: Pick<PreciosPublicos, 'mensual' | 'anual'>): { ahorro: string; meses: number } | null {
+  const mensual = aCentavos(p.mensual);
+  const ahorro = mensual * 12 - aCentavos(p.anual);
+  if (mensual <= 0 || ahorro <= 0) return null;
+  return { ahorro: formatearPesos(ahorro), meses: Math.floor(ahorro / mensual) };
+}
+
+/** «$ 35.000» (sin centavos cuando son cero), para mostrar un precio en la página. */
+export function precioRedondo(importe: string): string {
+  const t = formatearPesos(aCentavos(importe));
+  return t.endsWith(',00') ? t.slice(0, -3) : t;
+}
